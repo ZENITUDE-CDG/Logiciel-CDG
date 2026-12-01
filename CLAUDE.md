@@ -45,7 +45,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (555 tests au lot 34 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (556 tests au lot 35 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -379,4 +379,11 @@ Décision : `docs/decisions/0026-rapports-simplifies-et-rapport-mensuel.md`. Mis
 - `promptControler` (et `prompt.controler`) : à l'utilisation, seuls les champs à compléter sont contrôlés.
 - Rapport : `rapPageHtml` (tableau de bord `rapFeux`, `rapCartesHtml` avec `rapSpark`, `rapMessages` ; `rapResidencesHtml` ; `rapTableIndic` ; `rapTableCR` ; `rapChargesMouvements` ; `rapPersonnelHtml` ; `rapTreso`/`rapTresoHtml` ; `rapGraphesHtml` ; `rapAttentionHtml` ; `rapGlossaireHtml`). Comparaisons N-1, mois précédent (mode mois) et cumul de l'exercice (`rapAnalyse`, `rapLigne`, `rapLigneCR`), toujours sur les résidences complètes sur les deux périodes. Seuils des feux : `RAP_SEUILS`. Impression : règles `@media print`, A4.
 - Tests : `tests/test_lot25_page.py` (parcours par Prompts Claude), `tests/test_lot32_page.py`, `tests/test_lot32_page_en_ligne.py`, `tests/test_lot33_page.py` (5) adaptés.
+
+## Lot 35 - STATUT : réalisé (rapport mensuel : sans écarts comptables, cartes lisibles)
+Décision : `docs/decisions/0027-rapport-mensuel-sans-ecarts-comptables-et-cartes-lisibles.md`.
+- Retirés : section « Points d'attention », `rapAttentionHtml`, `rapEcartsAttente`, `rapSpark`. `rapQualite` (complétude seulement) alimente le feu « Fiabilité des données » ; `rapObjectifs` (seuils du catalogue) passe dans « À surveiller ».
+- `rapRef12` : moyenne des mois précédents (jusqu'à 12, mode mois), ratio de sommes ou montant mensuel moyen (`rapCumulatif`) ; repli des feux (`rapFeux(A, T)`) et de `rapMessages` quand N-1 manque.
+- Cartes : `rapMiniBarres` (12 barres, mois du rapport en orange, moyenne en pointillé, axe et plage en HTML), comparaisons M-1, N-1, moyenne.
+- Tests : `tests/test_lot33_page.py` (6).
 

@@ -24,3 +24,7 @@ Aucune migration, la base n'est pas touchée.
 ## 3. Limites
 - Effectifs et absentéisme (DSN) : administrateurs seulement.
 - Seuils des feux à valider (décision 0026, point 4).
+
+## Lot 35 (décision 0027)
+Même dépôt que ci-dessus, sans migration. À vérifier : plus de section « Points d'attention » ; chiffres clés avec
+barres sur 12 mois, M-1, N-1 et moyenne des mois précédents ; feux renseignés même sans N-1.

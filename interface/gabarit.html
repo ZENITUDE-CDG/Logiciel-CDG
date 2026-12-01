@@ -616,7 +616,9 @@ dl.fiche dd .btn-petit { margin-left:6px; padding:0 7px; }
 .rap-mini-feux .pt { margin:0 2px; width:10px; height:10px; }
 .pt.vert { background:#2E9E6B; } .pt.orange { background:#E59B2D; } .pt.rouge { background:#C8343E; } .pt.gris { background:#C8CED3; }
 .rap-feu.rouge { border-color:#F1C6C9; background:#FDF5F5; } .rap-feu.orange { border-color:#F4DEB8; background:#FEFAF2; }
-.rap-spark { display:block; width:100%; height:26px; margin:2px 0 3px; }
+.rap-mini { display:block; width:100%; height:44px; margin:4px 0 0; } .rap-axe { display:flex; justify-content:space-between; font-size:9px; color:#6B7782; margin:1px 0 0; white-space:nowrap; } .rap-plage { font-size:9.5px; color:#6B7782; margin:0 0 5px; white-space:nowrap; } .rap-axe .der { color:#DE7233; font-weight:700; } .rap-mini.vide { height:auto; font-size:10px; color:#9AA4AD; margin:8px 0; }
+.rap-cmp { display:grid; grid-template-columns:auto 1fr auto; gap:6px; align-items:baseline; font-size:10.5px; color:#6B7782; border-top:1px dashed #EEF1F3; padding:2px 0; white-space:nowrap; } .rap-cmp span:nth-child(2) { color:#333E48; text-align:right; } .rap-cmp b { font-weight:600; min-width:44px; text-align:right; }
+.rap-note { font-size:10.5px; color:#B5541B; margin:0 0 6px; } .rap-leg { font-size:9.5px !important; color:#9AA4AD !important; margin:4px 0 0 !important; }
 .rap-deux { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
 .rap-msg { border-radius:6px; padding:7px 10px; font-size:11.5px; } .rap-msg.ok { background:#EEF7F2; } .rap-msg.ko { background:#FCF1F1; } .rap-msg ul { margin:4px 0 0; padding-left:16px; }
 .rap-page h4 { font-size:11.5px; color:#333E48; margin:10px 0 4px; }
@@ -3916,46 +3918,72 @@ function rapTreso(A) {
       retard60: cr ? cr[3] + cr[4] : null, total: cr ? somme(cr) : null };
   } catch (e) { return null; }
 }
-function rapEcartsAttente(A) {
-  try {
-    anCacheValide();
-    var X = anCalculer(A.dP, A.ms, anReference(), anSeuils(), A.aj);
-    return (X.constats || []).map(function (c) { var s = anSuiviDe(c.cle); return { c: c, st: s ? s.statut : "a_analyser" }; })
-      .filter(function (x) { return x.st === "a_analyser" || x.st === "a_corriger"; }).sort(function (a, b) { return Math.abs(b.c.impact || 0) - Math.abs(a.c.impact || 0); });
-  } catch (e) { return []; }
-}
-
 /* ---------- Feux par domaine ---------- */
 function rapFeuEcart(e, type) { if (!e || e.x === null) return "gris"; var s = RAP_SEUILS[type], perte = e.cl === "ko" ? Math.abs(e.x) : 0; return perte <= s[0] ? "vert" : perte <= s[1] ? "orange" : "rouge"; }
-function rapFeux(A, T, attente) {
-  var L = function (c) { return rapLigne(A, rapInd(c)); }, to = L("TO"), ca = L("CA"), mg = L("EBITDA_CA"), pe = L("PERS_CA"), eb = L("EBITDA");
-  var f = [];
-  f.push(["Activité", to.v === null ? L("REVPAR") : to, to.v === null ? "RevPAR " : "Taux d’occupation "]);
-  f.push(["Chiffre d’affaires", ca, "CA "]);
-  f.push(["Rentabilité", mg, "Marge d’EBITDA "]);
-  f.push(["Masse salariale", pe, "Personnel / CA "]);
-  var out = f.map(function (x) { var l = x[1], ind = rapInd(x[0] === "Activité" && to.v === null ? "REVPAR" : x[0] === "Activité" ? "TO" : x[0] === "Chiffre d’affaires" ? "CA" : x[0] === "Rentabilité" ? "EBITDA_CA" : "PERS_CA");
-    var c = l.v === null ? "gris" : rapFeuEcart(l.e, ind[3] === "%" ? "pts" : "pct");
-    if (x[0] === "Rentabilité" && eb.v !== null && eb.v < 0) c = "rouge";
-    return { dom: x[0], feu: c, txt: x[2] + rapFmt(l.v, ind[3]) + (l.e.txt ? " (" + l.e.txt + " vs N-1)" : l.v === null ? "" : " (N-1 n.d.)") }; });
+function rapFeux(A, T) {
+  var choix = [["Activité", "TO", "Taux d’occupation "], ["Chiffre d’affaires", "CA", "CA "], ["Rentabilité", "EBITDA_CA", "Marge d’EBITDA "], ["Masse salariale", "PERS_CA", "Personnel / CA "]];
+  if (rapVal(rapInd("TO"), A.P) === null) choix[0] = ["Activité", "REVPAR", "RevPAR "];
+  var eb = rapVal(rapInd("EBITDA"), A.P);
+  var out = choix.map(function (x) {
+    var ind = rapInd(x[1]), l = rapLigne(A, ind), r = rapRef12(A, ind), e = l.e.x !== null ? l.e : r ? r.e : null, ref = l.e.x !== null ? " vs N-1" : r ? " vs moy. 12 mois" : "";
+    var c = l.v === null || !e || e.x === null ? "gris" : rapFeuEcart(e, ind[3] === "%" ? "pts" : "pct");
+    if (x[0] === "Rentabilité" && eb !== null && eb < 0) c = "rouge";
+    return { dom: x[0], feu: c, txt: x[2] + rapFmt(l.v, ind[3]) + (e && e.txt ? " (" + e.txt + ref + ")" : l.v === null ? "" : " (pas de comparaison)") };
+  });
   if (T && T.total !== null) {
     var part = T.total ? T.retard60 / T.total : 0, s = RAP_SEUILS.creances60;
     out.push({ dom: "Trésorerie", feu: T.solde < 0 ? "rouge" : part <= s[0] ? "vert" : part <= s[1] ? "orange" : "rouge", txt: "Solde " + eurC(T.solde) + " ; créances de plus de 60 j : " + (part * 100).toFixed(0) + " %" });
   } else out.push({ dom: "Trésorerie", feu: "gris", txt: "Non disponible (comptes de disponibilités ou lettrage absents)" });
-  var manque = A.ds.length - A.dP.length;
-  out.push({ dom: "Fiabilité des données", feu: manque ? "rouge" : attente.length ? "orange" : "vert", txt: manque ? manque + " résidence(s) sans comptabilité complète" : attente.length ? attente.length + " écart(s) comptable(s) à expliquer" : "Données complètes, aucun écart en attente" });
+  var q = rapQualite(A);
+  out.push({ dom: "Fiabilité des données", feu: q.rouge ? "rouge" : q.notes.length ? "orange" : "vert", txt: q.rouge ? q.notes[0] : q.notes.length ? q.notes[0] : "Comptabilité et données d’exploitation complètes" });
   return out;
+}
+/* Complétude des données du rapport (pas les écarts comptables, qui relèvent de la comptabilité). */
+function rapQualite(A) {
+  var n = [], manque = A.ds.length - A.dP.length;
+  if (manque) n.push(manque + " résidence(s) sans comptabilité complète, hors des montants : " + A.ds.filter(function (d) { return A.dP.indexOf(d) < 0; }).map(nomResidence).join(", "));
+  if (!A.n1) n.push("N-1 non disponible : les données ne remontent pas aux mêmes mois de l’année précédente");
+  else if (A.dC.length < A.dP.length) n.push("Comparaison N-1 sur " + A.dC.length + " résidence(s) sur " + A.dP.length);
+  if (A.P && A.dP.length && rapVal(rapInd("TO"), A.P) === null) n.push("Taux d’occupation non calculable : données d’exploitation absentes ou incomplètes");
+  return { rouge: manque > 0, notes: n };
 }
 function rapFeuxHtml(F) { return '<div class="rap-feux">' + F.map(function (x) { return '<div class="rap-feu ' + x.feu + '"><span class="pt ' + x.feu + '"></span><div><b>' + esc(x.dom) + "</b><div>" + esc(x.txt) + "</div></div></div>"; }).join("") + "</div>"; }
 
-/* ---------- Petites courbes de tendance (12 mois) ---------- */
-function rapSpark(vals) {
-  var v = vals.filter(function (x) { return x !== null; }); if (v.length < 2) return "";
-  var mi = Math.min.apply(null, v), ma = Math.max.apply(null, v), W = 120, H = 26, n = vals.length, pts = [], seg = [];
-  vals.forEach(function (x, i) { if (x === null) { if (seg.length) pts.push(seg); seg = []; return; } seg.push((i * W / (n - 1)).toFixed(1) + "," + (H - 3 - (ma === mi ? 0.5 : (x - mi) / (ma - mi)) * (H - 6)).toFixed(1)); });
-  if (seg.length) pts.push(seg);
-  var der = vals[n - 1] === null ? "" : '<circle cx="' + W + '" cy="' + pts[pts.length - 1][pts[pts.length - 1].length - 1].split(",")[1] + '" r="2.5" fill="#DE7233"/>';
-  return '<svg class="rap-spark" viewBox="-3 0 ' + (W + 6) + " " + H + '" preserveAspectRatio="none" aria-hidden="true">' + pts.map(function (s) { return '<polyline fill="none" stroke="#007298" stroke-width="1.6" points="' + s.join(" ") + '"/>'; }).join("") + der + "</svg>";
+/* ---------- Référence des 12 mois précédents (mode mois) : ratio de sommes, ou moyenne mensuelle d'un montant ---------- */
+function rapCumulatif(ind) { return ind[3] === "€" || ind[3] === "nb"; }
+function rapRef12(A, ind) {
+  if (A.ms.length !== 1 || !A.P) return null;
+  A._r12 = A._r12 || (function () {
+    var i = idxMois(A.ms[0]), ms = MOIS.slice(Math.max(0, i - 12), i).filter(function (m) { return m <= D.meta.dernier_mois_importe; });
+    if (ms.length < 3) return null;
+    var dr = A.dP.filter(function (d) { return rapCouvre(d, ms); }); if (!dr.length) return null;
+    return { ms: ms, ref: rapCtx(dr, ms, A.aj), cur: dr.length === A.dP.length ? null : rapCtx(dr, A.ms, A.aj) };
+  })();
+  var R = A._r12; if (!R) return null;
+  var r = rapVal(ind, R.ref), v = R.cur ? rapVal(ind, R.cur) : rapVal(ind, A.P);
+  if (r === null) return null;
+  if (rapCumulatif(ind)) r = r / R.ms.length;
+  return { v: r, e: rapEcart(v, r, ind[3], ind[4]), n: R.ms.length };
+}
+/* Petit graphique en barres des 12 derniers mois : mois du rapport en orange, moyenne en pointillé, premier et dernier
+   mois écrits sous l'axe, valeur de chaque barre au survol. */
+function rapMiniBarres(vals, ms, ind, moyenne) {
+  var v = vals.filter(function (x) { return x !== null; }); if (!v.length) return '<div class="rap-mini vide">Pas d’historique mensuel</div>';
+  var tout = v.concat(moyenne === null ? [] : [moyenne]), hi = Math.max.apply(null, tout), lo = Math.min.apply(null, tout);
+  var W = 220, H = 58, hb = 12, top = 4, ma = Math.max(0, hi), mi = Math.min(0, lo);
+  if (!rapCumulatif(ind) && lo > 0) { var ec = (hi - lo) || Math.abs(hi) * 0.1 || 1; mi = Math.max(0, lo - ec * 0.8); ma = hi + ec * 0.1; } /* ratios et prix : plage resserrée */
+  var y = function (x) { return top + (ma - x) / ((ma - mi) || 1) * (H - hb - top); }, n = ms.length, pas = W / n, s = "";
+  vals.forEach(function (x, i) {
+    var cx = i * pas + 1.5, w = pas - 3, der = i === n - 1;
+    if (x === null) { s += '<rect x="' + cx.toFixed(1) + '" y="' + (y(0) - 1).toFixed(1) + '" width="' + w.toFixed(1) + '" height="2" fill="#D3D9DE"><title>' + esc(moisLong(ms[i]) + " : non disponible") + "</title></rect>"; return; }
+    var a = y(Math.max(0, x)), b = y(Math.min(0, x));
+    s += '<rect x="' + cx.toFixed(1) + '" y="' + a.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(1, b - a).toFixed(1) + '" rx="1.5" fill="' + (der ? "#DE7233" : x < 0 ? "#E8A1A6" : "#9FC5D6") + '"><title>' + esc(moisLong(ms[i]) + " : " + rapFmt(x, ind[3])) + "</title></rect>";
+  });
+  if (mi < 0) s += '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#9AA4AD" stroke-width=".8"/>';
+  if (moyenne !== null) s += '<line x1="0" x2="' + W + '" y1="' + y(moyenne).toFixed(1) + '" y2="' + y(moyenne).toFixed(1) + '" stroke="#0F506C" stroke-width="1" stroke-dasharray="3 2"><title>Moyenne des 12 mois précédents : ' + esc(rapFmt(moyenne, ind[3])) + "</title></line>";
+  return '<svg class="rap-mini" viewBox="0 0 ' + W + " " + (H - hb + 2) + '" preserveAspectRatio="none" role="img" aria-label="' + esc(ind[2] + ", 12 derniers mois") + '">' + s + "</svg>" +
+    '<div class="rap-axe"><span>' + esc(moisCourt(ms[0])) + '</span><span class="der">' + esc(moisCourt(ms[n - 1])) + "</span></div>" +
+    '<div class="rap-plage">12 mois : de ' + esc(rapFmt(Math.min.apply(null, v), ind[3])) + " à " + esc(rapFmt(Math.max.apply(null, v), ind[3])) + "</div>";
 }
 function rapDouzeMois(A) { var i = idxMois(A.ms[A.ms.length - 1]); return MOIS.slice(Math.max(0, i - 11), i + 1); }
 
@@ -4053,23 +4081,29 @@ function rapGraphesHtml(A) {
 }
 /* Ce qui va bien / à surveiller : les évolutions les plus marquées par rapport à N-1, dans le sens de chaque indicateur. */
 function rapMessages(A) {
-  var l = RAP_IND.filter(function (i) { return i[4]; }).map(function (ind) { return [ind, rapLigne(A, ind)]; })
+  var l = RAP_IND.filter(function (i) { return i[4]; }).map(function (ind) {
+      var x = rapLigne(A, ind), r = x.e.x === null ? rapRef12(A, ind) : null;
+      if (r) { x = Object.assign({}, x, { e: r.e, ref: " vs moy. " + r.n + " mois" }); } else x.ref = " vs N-1";
+      return [ind, x]; })
     .filter(function (x) { return x[1].e.x !== null && Math.abs(x[1].e.x) >= (x[0][3] === "%" ? 0.5 : 2); });
-  var txt = function (x) { return x[0][2] + " : " + rapFmt(x[1].v, x[0][3]) + " (" + x[1].e.txt + " vs N-1)"; };
+  var txt = function (x) { return x[0][2] + " : " + rapFmt(x[1].v, x[0][3]) + " (" + x[1].e.txt + x[1].ref + ")"; };
   var tri = function (a, b) { return Math.abs(b[1].e.x) - Math.abs(a[1].e.x); };
   return { bien: l.filter(function (x) { return x[1].e.cl === "ok"; }).sort(tri).slice(0, 4).map(txt), surveiller: l.filter(function (x) { return x[1].e.cl === "ko"; }).sort(tri).slice(0, 4).map(txt) };
 }
 function rapCartesHtml(A) {
-  var C = rapCtxMois(A.dP.length ? A.dP : A.ds, rapDouzeMois(A), A.aj), ms = rapDouzeMois(A);
+  var ms = rapDouzeMois(A), C = rapCtxMois(A.dP.length ? A.dP : A.ds, ms, A.aj);
+  var ligne = function (lib, val, e, ind, tip) { return '<div class="rap-cmp" title="' + esc(tip) + '"><span>' + esc(lib) + "</span><span>" + esc(val === null ? "n.d." : rapFmt(val, ind[3])) + '</span><b class="rap-ev ' + (e ? e.cl : "") + '">' + esc(e && e.txt ? e.txt : "") + "</b></div>"; };
   return '<div class="rap-cartes">' + RAP_CARTES.map(function (c) {
-    var ind = rapInd(c), l = rapLigne(A, ind), serie = ms.map(function (m) { return C[m] ? rapVal(ind, C[m]) : null; });
-    return '<div class="rap-carte" title="' + esc(ind[6]) + '"><div class="n">' + esc(ind[2]) + '</div><div class="v">' + esc(rapFmt(l.v, ind[3])) + "</div>" + rapSpark(serie) +
-      '<div class="c"><span class="rap-ev ' + l.e.cl + '">' + esc(l.e.txt ? l.e.txt + " vs N-1" : "N-1 n.d.") + "</span>" + (l.em.txt ? ' · <span class="rap-ev ' + l.em.cl + '">' + esc(l.em.txt) + " vs M-1</span>" : "") + "</div></div>";
-  }).join("") + "</div>";
+    var ind = rapInd(c), l = rapLigne(A, ind), r = rapRef12(A, ind), serie = ms.map(function (m) { return C[m] ? rapVal(ind, C[m]) : null; });
+    return '<div class="rap-carte" title="' + esc(ind[6]) + '"><div class="n">' + esc(ind[2]) + '</div><div class="v">' + esc(rapFmt(l.v, ind[3])) + "</div>" +
+      rapMiniBarres(serie, ms, ind, r ? r.v : null) +
+      (A.m1 ? ligne("M-1", l.m1, l.em, ind, "Mois précédent : " + moisLong(A.m1[0])) : "") + ligne("N-1", l.n1, l.e, ind, "Même période de l’année précédente") +
+      (r ? ligne("Moy. " + r.n + " m", r.v, r.e, ind, "Moyenne des " + r.n + " mois précédents" + (rapCumulatif(ind) ? " (montant mensuel moyen)" : " (calculée sur les sommes)")) : "") + "</div>";
+  }).join("") + "</div>" + '<p class="legende rap-leg">Barres : 12 derniers mois, le mois du rapport en orange, pointillé = moyenne des mois précédents, sous le graphique la plus petite et la plus grande valeur des 12 mois (survol : chaque mois). M-1 : mois précédent ; N-1 : même mois l’an dernier ; Moy. : moyenne des mois précédents. Écart en vert s’il est favorable, en rouge sinon.</p>';
 }
 function rapResidencesHtml(A) {
   var lignes = A.ds.map(function (d) {
-    var a = rapAnalyse({ id: d, libelle: nomResidence(d), dossiers: [d], type: "residence" }, A.ms, A.aj), T = rapTreso(a), F = rapFeux(a, T, []);
+    var a = rapAnalyse({ id: d, libelle: nomResidence(d), dossiers: [d], type: "residence" }, A.ms, A.aj), T = rapTreso(a), F = rapFeux(a, T);
     var g = function (c) { return rapLigne(a, rapInd(c)); };
     return { d: d, ok: a.dP.length === 1, F: F, ca: g("CA"), to: g("TO"), eb: g("EBITDA"), mg: g("EBITDA_CA"), pe: g("PERS_CA") };
   }).sort(function (a, b) { return (b.ca.v === null ? -1e18 : b.ca.v) - (a.ca.v === null ? -1e18 : a.ca.v); });
@@ -4080,37 +4114,31 @@ function rapResidencesHtml(A) {
     '<tr class="tot"><td>Total ' + esc(A.per.libelle) + "</td><td></td>" + cell(rapLigne(A, rapInd("CA")), "€") + cell(rapLigne(A, rapInd("TO")), "%") + cell(rapLigne(A, rapInd("EBITDA")), "€") + cell(rapLigne(A, rapInd("EBITDA_CA")), "%") + cell(rapLigne(A, rapInd("PERS_CA")), "%") + "</tr></tbody></table>" +
     '<p class="legende">Feux, dans l’ordre : activité, chiffre d’affaires, rentabilité, masse salariale, trésorerie (survol : détail).</p>';
 }
-function rapAttentionHtml(A, attente) {
+/* Objectifs du catalogue (seuils des indicateurs suivis) non atteints sur la période. */
+function rapObjectifs(A) {
   var t = [];
-  A.ds.filter(function (d) { return A.dP.indexOf(d) < 0; }).forEach(function (d) { var man = A.ms.filter(function (m) { return !(COUV[d] && COUV[d][m]); }); t.push(nomResidence(d) + " : comptabilité absente pour " + libMois(man) + ", résidence hors des montants."); });
-  if (A.n1 && A.dC.length < A.dP.length) t.push("Comparaison N-1 sur " + A.dC.length + " résidence(s) sur " + A.dP.length + " (comptabilité N-1 incomplète pour les autres).");
-  if (!A.n1) t.push("N-1 non disponible : les données ne remontent pas aux mêmes mois de l’année précédente.");
-  ["TO", "PM", "REVPAR"].forEach(function (c) { var ind = rapInd(c); if (A.P && rapVal(ind, A.P) === null && A.dP.length) t.push(ind[2] + " non calculable : données d’exploitation absentes ou incomplètes sur la période."); });
   try {
     if (catDispo()) CAT.filter(function (x) { return x.type === "indicateur" && x.actif && x.seuil !== null && x.seuil !== undefined && x.seuil !== "" && A.ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(x, m0); }); }).forEach(function (ind) {
       var r = valeurIndicateur(ind, A.ds, A.ms); if (r.nc) return;
-      if (ind.sens === "bas" ? r.v > +ind.seuil : r.v < +ind.seuil) t.push(ind.libelle + " : " + formatUnite(r.v, ind.unite) + ", objectif " + (ind.sens === "bas" ? "≤ " : "≥ ") + formatUnite(+ind.seuil, ind.unite) + " non atteint.");
+      if (ind.sens === "bas" ? r.v > +ind.seuil : r.v < +ind.seuil) t.push(ind.libelle + " : " + formatUnite(r.v, ind.unite) + ", objectif " + (ind.sens === "bas" ? "≤ " : "≥ ") + formatUnite(+ind.seuil, ind.unite) + " non atteint");
     });
   } catch (e) {}
-  var h = t.length ? "<ul>" + t.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
-  if (attente.length) h += "<h4>Écarts comptables à expliquer (" + attente.length + ")</h4><table class=\"rap-tab\"><thead><tr><th>Résidence</th><th>Écart</th><th>Objet</th><th class=\"num\">Effet</th><th>Statut</th></tr></thead><tbody>" +
-    attente.slice(0, 6).map(function (x) { var c = x.c; return "<tr><td>" + esc(nomResidence(c.dossier)) + "</td><td>" + esc(AN_CODES[c.code][1]) + "</td><td>" + esc(anObjet(c)) + '</td><td class="num">' + (c.impact ? esc(eurC(c.impact)) : "") + "</td><td>" + (x.st === "a_corriger" ? "À corriger" : "À analyser") + "</td></tr>"; }).join("") +
-    "</tbody></table>" + (attente.length > 6 ? '<p class="legende">Liste complète : Analyse des écarts, Écarts à expliquer.</p>' : "");
-  return h || '<p class="mut">Aucun point d’attention : données complètes, objectifs atteints, pas d’écart en attente d’explication.</p>';
+  return t;
 }
 function rapGlossaireHtml() {
   return '<div class="rap-glossaire">' + RAP_IND.map(function (i) { return "<div><b>" + esc(i[2]) + "</b> : " + esc(i[6]) + "</div>"; }).join("") +
-    "<div><b>Feux</b> : vert si l’indicateur est stable ou meilleur que N-1 ; orange au-delà de " + RAP_SEUILS.pts[0] + " pt ou " + RAP_SEUILS.pct[0] + " % de recul ; rouge au-delà de " + RAP_SEUILS.pts[1] + " pt ou " + RAP_SEUILS.pct[1] + " %, ou EBITDA négatif. Trésorerie : part des créances de plus de 60 jours.</div></div>";
+    "<div><b>Feux</b> : comparaison à N-1, à défaut à la moyenne des 12 mois précédents ; vert si l’indicateur est stable ou meilleur ; orange au-delà de " + RAP_SEUILS.pts[0] + " pt ou " + RAP_SEUILS.pct[0] + " % de recul ; rouge au-delà de " + RAP_SEUILS.pts[1] + " pt ou " + RAP_SEUILS.pct[1] + " %, ou EBITDA négatif. Trésorerie : part des créances de plus de 60 jours.</div></div>";
 }
 function rapPageHtml(per, ms, aj, principal) {
-  var A = rapAnalyse(per, ms, aj), u = D.enLigne ? D.enLigne.email || "" : (etat.utilisateur && etat.utilisateur.mail) || "", T = rapTreso(A), attente = rapEcartsAttente(A), F = rapFeux(A, T, attente), M = rapMessages(A);
+  var A = rapAnalyse(per, ms, aj), u = D.enLigne ? D.enLigne.email || "" : (etat.utilisateur && etat.utilisateur.mail) || "", T = rapTreso(A), F = rapFeux(A, T), M = rapMessages(A), Q = rapQualite(A);
+  M.surveiller = rapObjectifs(A).concat(M.surveiller).slice(0, 5);
   var groupe = per.dossiers.length > 1, act = !groupe && residence(per.dossiers[0]) ? residence(per.dossiers[0]).activite : per.dossiers.length + " résidences", n = 0, titre = function (t) { n++; return "<h3>" + n + ". " + esc(t) + "</h3>"; };
   var h = '<section class="rap-page"><header class="rap-tete"><div><img src="' + LOGO + '" alt="Zenitude"><div class="rap-titre">Rapport mensuel de pilotage</div><div class="rap-sous">' + esc(per.libelle) + " · " + esc(act) + '</div></div><div class="rap-cartouche">' +
     "<b>" + esc(RAP_MODES.find(function (x) { return x[0] === RAP.mode; })[1]) + " : " + esc(rapLibMois(ms)) + "</b><br>Comparé à : " + esc(A.n1 ? rapLibMois(A.n1) : "N-1 non disponible") + (A.m1 ? " et " + esc(moisLong(A.m1[0])) : "") +
     "<br>Comptabilité arrêtée à fin " + esc(moisLong(D.meta.dernier_mois_importe)) + " · vue " + (aj ? "ajustée" : "réelle") + "<br>Édité le " + esc(new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })) + (u ? " par " + esc(u) : "") + "</div></header>";
-  h += '<div class="rap-bloc">' + titre("Tableau de bord") + rapFeuxHtml(F) + rapCartesHtml(A) +
-    '<div class="rap-deux"><div class="rap-msg ok"><b>Ce qui progresse</b>' + (M.bien.length ? "<ul>" + M.bien.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucune progression marquée par rapport à N-1.</p>') + "</div>" +
-    '<div class="rap-msg ko"><b>À surveiller</b>' + (M.surveiller.length ? "<ul>" + M.surveiller.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucun recul marqué par rapport à N-1.</p>') + "</div></div></div>";
+  h += '<div class="rap-bloc">' + titre("Tableau de bord") + rapFeuxHtml(F) + (Q.notes.length > 1 ? '<p class="rap-note">' + esc("À noter aussi : " + Q.notes.slice(1).join(" ; ") + ".") + "</p>" : "") + rapCartesHtml(A) +
+    '<div class="rap-deux"><div class="rap-msg ok"><b>Ce qui progresse</b>' + (M.bien.length ? "<ul>" + M.bien.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucune progression marquée.</p>') + "</div>" +
+    '<div class="rap-msg ko"><b>À surveiller</b>' + (M.surveiller.length ? "<ul>" + M.surveiller.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucun recul marqué.</p>') + "</div></div></div>";
   if (groupe) h += '<div class="rap-bloc">' + titre("Résidences du périmètre") + rapResidencesHtml(A) + "</div>";
   h += '<div class="rap-bloc">' + titre("Activité") + rapTableIndic(A, ["TO", "PM", "REVPAR", "TREVPAR", "LNV", "LND", "DMS", "PDJ"], rapSuiviLignes(A)) + "</div>";
   h += '<div class="rap-bloc">' + titre("Chiffre d’affaires par nature") + rapTableCR(A, rapLignesCA().filter(function (l) { return l.niveau >= 2 || l.code === "CA"; }), "CA") + "</div>";
@@ -4119,7 +4147,6 @@ function rapPageHtml(per, ms, aj, principal) {
   h += '<div class="rap-bloc">' + titre("Personnel") + rapPersonnelHtml(A) + "</div>";
   h += '<div class="rap-bloc">' + titre("Trésorerie et encaissements") + rapTresoHtml(A, T) + "</div>";
   h += '<div class="rap-bloc">' + titre("Évolution sur 12 mois") + rapGraphesHtml(A) + "</div>";
-  h += '<div class="rap-bloc">' + titre("Points d’attention") + rapAttentionHtml(A, attente) + "</div>";
   if (principal) h += '<div class="rap-bloc">' + titre("Définitions") + rapGlossaireHtml() + "</div>";
   h += '<footer class="rap-pied">Chiffres du logiciel de pilotage Zenitude : comptabilité Pennylane, données d’exploitation importées' + (enLigne() && !estAdmin() ? "" : ", DSN") + ". Ratios calculés sur les sommes du périmètre, jamais en moyenne de ratios. n.c. : non calculable (donnée absente, jamais comptée comme zéro) ; n.d. : période de comparaison non disponible. Comparaison au budget : avec le module Budgets.</footer></section>";
   return h;

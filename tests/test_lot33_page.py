@@ -36,7 +36,7 @@ def test_montants_egaux_au_tableau_ebitda(site):
     assert "Chiffre d’affaires total" in carte and pg.evaluate("eur(%r)" % r["ca"]) in carte
     texte = pg.inner_text("#rap-doc")
     for t in ("TABLEAU DE BORD", "RÉSIDENCES DU PÉRIMÈTRE", "ACTIVITÉ", "CHIFFRE D’AFFAIRES PAR NATURE", "COMPTE DE RÉSULTAT DE GESTION", "CHARGES ET RENTABILITÉ", "PERSONNEL",
-              "TRÉSORERIE ET ENCAISSEMENTS", "ÉVOLUTION SUR 12 MOIS", "POINTS D’ATTENTION", "DÉFINITIONS", "Ce qui progresse", "À surveiller", "Effort de loyer", "EBITDA par nuitée disponible"):
+              "TRÉSORERIE ET ENCAISSEMENTS", "ÉVOLUTION SUR 12 MOIS", "DÉFINITIONS", "Ce qui progresse", "À surveiller", "Effort de loyer", "EBITDA par nuitée disponible"):
         assert t in texte.upper() or t in texte, t
     # Cumul de l'exercice et réglette
     pg.click("[data-rap-mode='cumul']")
@@ -57,7 +57,8 @@ def test_comptabilite_incomplete_ecartee(site):
     assert r["retenues"] == r["total"] - 1 and r["ca"] == r["attendu"]
     aller(pg)
     t = pg.inner_text("#rap-doc")
-    assert "Le Belvédère : comptabilité absente" in t and "comptabilité incomplète" in t and "1 résidence(s) sans comptabilité complète" in t
+    assert "1 résidence(s) sans comptabilité complète, hors des montants : Le Belvédère" in t and "comptabilité incomplète" in t
+    assert "POINTS D’ATTENTION" not in t.upper() and "écart(s) comptable(s)" not in t  # lot 35 : plus d'écarts comptables dans le rapport
     assert erreurs == []
     pg.close()
 
@@ -104,11 +105,30 @@ def test_mois_precedent_feux_et_compte_de_resultat(site):
     dm = site["donnees"]["meta"]["dernier_mois_importe"]
     r = pg.evaluate("""(dm) => { var p = perimetre('DEMO-2001'), A = rapAnalyse(p, [dm], ajuste()), m1 = MOIS[idxMois(dm) - 1];
       var T = function (ms) { return tableauJS(D.lignes_ebitda, p.dossiers, ms, ajuste(), VUES_FIN.ebitda.ratio).total; };
-      var l = rapLigne(A, rapInd('CA')), cr = rapLigneCR(A, 'EBITDA', 1), F = rapFeux(A, rapTreso(A), []);
+      var l = rapLigne(A, rapInd('CA')), cr = rapLigneCR(A, 'EBITDA', 1), F = rapFeux(A, rapTreso(A));
       return { m1: l.m1, attM1: T([m1]).CA / 100, n1: l.n1, attN1: T([socleMoinsDouze(dm)]).CA / 100, eb: cr.v, attEb: T([dm]).EBITDA / 100,
                ecart: cr.ecart, attEcart: (T([dm]).EBITDA - T([socleMoinsDouze(dm)]).EBITDA) / 100, feux: F.map(function (f) { return [f.dom, ['vert', 'orange', 'rouge', 'gris'].indexOf(f.feu) >= 0]; }) }; }""", dm)
     assert r["m1"] == r["attM1"] and r["n1"] == r["attN1"] and r["eb"] == r["attEb"] and abs(r["ecart"] - r["attEcart"]) < 1e-6
     assert r["feux"] == [[d, True] for d in ("Activité", "Chiffre d’affaires", "Rentabilité", "Masse salariale", "Trésorerie", "Fiabilité des données")]
-    assert pg.evaluate("document.querySelectorAll('.rap-feu').length") == 6 and pg.evaluate("document.querySelectorAll('.rap-spark').length") >= 6
+    assert pg.evaluate("document.querySelectorAll('.rap-feu').length") == 6 and pg.evaluate("document.querySelectorAll('svg.rap-mini').length") == 8
+    assert erreurs == []
+    pg.close()
+
+
+def test_cartes_lisibles_et_moyenne_12_mois(site):
+    pg, erreurs = ouvrir(site, "DEMO-2001")
+    aller(pg)
+    dm = site["donnees"]["meta"]["dernier_mois_importe"]
+    r = pg.evaluate("""(dm) => { var p = perimetre('DEMO-2001'), A = rapAnalyse(p, [dm], ajuste()), i = idxMois(dm), ms = MOIS.slice(i - 12, i);
+      var T = tableauJS(D.lignes_ebitda, p.dossiers, ms, ajuste(), VUES_FIN.ebitda.ratio).total, ca = rapRef12(A, rapInd('CA')), mg = rapRef12(A, rapInd('EBITDA_CA'));
+      return { ca: ca.v, attCa: T.CA / 100 / ms.length, mg: mg.v, attMg: T.EBITDA / T.CA, n: ca.n }; }""", dm)
+    assert r["n"] == 12 and abs(r["ca"] - r["attCa"]) < 1e-6 and abs(r["mg"] - r["attMg"]) < 1e-12  # montant : moyenne mensuelle ; ratio : ratio de sommes
+    carte = pg.inner_text(".rap-carte >> nth=0")
+    assert "M-1" in carte and "N-1" in carte and "Moy. " in carte and " à " in carte
+    assert pg.evaluate("document.querySelectorAll('.rap-carte')[0].querySelectorAll('svg rect').length") == 12
+    assert pg.evaluate("document.querySelector('.rap-carte svg rect:last-of-type').getAttribute('fill')") == "#DE7233"  # mois du rapport en orange
+    # Sans N-1, le feu se compare à la moyenne des 12 mois précédents
+    f = pg.evaluate("""(dm) => { var A = rapAnalyse(perimetre('DEMO-2001'), [dm], ajuste()); A.cN = { ds: [], ref: null, cur: null }; return rapFeux(A, null)[1]; }""", dm)
+    assert "vs moy. 12 mois" in f["txt"] and f["feu"] in ("vert", "orange", "rouge")
     assert erreurs == []
     pg.close()

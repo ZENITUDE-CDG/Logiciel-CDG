@@ -91,3 +91,25 @@ def test_en_ligne_migration_absente(site):
         assert "Migration 022 non appliquée" in pg.inner_text("#contenu")
     assert erreurs == []
     pg.close()
+
+
+def test_en_ligne_import_par_la_fonction_de_la_base(site):
+    """Lot 40 : l'import passe par loyers_importer (tout ou rien, droits de la personne)."""
+    pg, erreurs = demarrer(site, tables_en_plus=tables39())
+    brancher_rpc(pg)
+    pg.evaluate("choisir('DEMO-2007'); allerA('loyers', 'lo_references')")
+    c = {"Loyers": [["Code résidence", "Résidence", "Hypothèse", "Type", "Paiement", "Terme", "Décalage (mois)", "Première période", "TVA (%)", "À partir de", "Montant annuel HT (€)", "Motif"],
+                    ["DEMO-2007", "", "Bail", "Loyer initial (bail)", "Mensuel", "À échoir", 1, "2025-10", 0, "2025-10", 100000, ""]],
+         "Loyer officiel": [["Code résidence", "Résidence", "Hypothèse officielle", "À partir de", "Motif"], ["DEMO-2007", "", "Bail", "2025-10", ""]]}
+    pg.evaluate("""(c) => { window.XLSX = { read: function () { return { SheetNames: Object.keys(c), Sheets: c }; }, utils: { sheet_to_json: function (s) { return s; } } }; return true; }""", c)
+    pg.set_input_files("#lo-xl-imp", files=[{"name": "loyers.xlsx", "mimeType": "application/octet-stream", "buffer": b"fictif"}])
+    pg.click("#lo-mod-imp-ok")
+    pg.wait_for_function("appelsRpc.length === 1")
+    a = pg.evaluate("appelsRpc[0]")
+    assert a["nom"] == "loyers_importer"
+    p = a["args"]["p"]
+    assert [h["libelle"] for h in p["hypotheses"]] == ["Bail"] and p["hypotheses"][0]["id"] is None
+    assert p["paliers"] == [{"cle_hyp": "DEMO-2007|bail", "mois_effet": "2025-10", "montant_annuel": 10000000, "motif": ""}]
+    assert p["officiels"] == [{"cle_hyp": "DEMO-2007|bail", "dossier": "DEMO-2007", "mois_effet": "2025-10", "motif": ""}]
+    assert erreurs == []
+    pg.close()

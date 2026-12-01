@@ -7284,6 +7284,8 @@ function fluxPrevus(d, ref, fin, mode, echues) {
   TP.previsions.filter(function (pv) { return pv.dossier === d; }).forEach(function (pv) {
     occurrences(pv, ref, fin).forEach(function (dt) { F.items.push({ type: "prevision", compte: pv.compte, date: dt, montant: pv.sens === "enc" ? +pv.montant : -pv.montant, lib: pv.libelle + (pv.recurrence === "mensuelle" ? " (mensuel)" : ""), id: pv.id }); });
   });
+  /* Lot 40 : échéances du loyer officiel des mois pas encore importés (les loyers déjà comptabilisés sont dans les pièces fournisseurs) */
+  if (princ && typeof loDecaissementsPrevus === "function") loDecaissementsPrevus(d, ref, fin).forEach(function (x) { F.items.push({ type: "loyer", compte: princ, date: x.date, montant: -x.montant, lib: x.lib }); });
   TP.virements.filter(function (v) { return v.dossier === d; }).forEach(function (v) {
     var der = derniereEcriture(d, v.compte_de); if (der && v.date_virement <= der) return; /* déjà comptabilisé (ou antérieur à la dernière écriture) */
     F.items.push({ type: "virement", compte: v.compte_de, date: v.date_virement < ref ? ref : v.date_virement, montant: -v.montant, lib: "Virement fait vers " + v.compte_vers + ", pas encore comptabilisé", id: v.id });
@@ -7351,13 +7353,14 @@ EXPLIQUER.tp = function (s) {
   parts.sort(function (a, b) { return a.lib < b.lib ? -1 : 1; });
   var lib = { enc: "Encaissements prévus", dec: "Décaissements prévus", vir: "Virements faits non comptabilisés" }[s.k];
   return { titre: lib + (s.cpt ? " · compte " + s.cpt : ""), sous: libPerim(s.d) + ", du " + dateFr(R.ref) + " au " + dateFr(R.fin), valeur: eurC(tot),
-    formule: { enc: "Pièces clients ouvertes à échéance dans l’horizon (sur le compte principal) + prévisions d’encaissement saisies", dec: "Pièces fournisseurs ouvertes à échéance dans l’horizon (sur le compte principal) + prévisions de décaissement saisies", vir: "Virements marqués faits, datés après la dernière écriture du compte débité" }[s.k],
+    formule: { enc: "Pièces clients ouvertes à échéance dans l’horizon (sur le compte principal) + prévisions d’encaissement saisies", dec: "Pièces fournisseurs ouvertes à échéance dans l’horizon (sur le compte principal) + échéances du loyer officiel des mois non encore importés (case « Loyers à venir ») + prévisions de décaissement saisies", vir: "Virements marqués faits, datés après la dernière écriture du compte débité" }[s.k],
     partsTitre: "Éléments (" + parts.length + ")", parts: parts, ecritures: rows.length ? rows : undefined };
 };
 PAGES.tr_previsions = function (p) {
   var outils = '<label for="tp-h">Horizon <select id="tp-h">' + [7, 15, 30, 60, 90].map(function (n) { return '<option value="' + n + '"' + (n === tpHorizon() ? " selected" : "") + ">" + n + " jours</option>"; }).join("") + "</select></label>" +
     '<label for="tr-delai">Échéance <select id="tr-delai">' + [["30", "Pièce + 30 jours"], ["45", "Pièce + 45 jours"], ["60", "Pièce + 60 jours"], ["piece", "Échéance de la pièce"]].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (etat.delai || "30") ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
-    '<label><input type="checkbox" id="tp-echues"' + (etat.tpEchues ? " checked" : "") + "> Inclure les pièces échues</label>";
+    '<label><input type="checkbox" id="tp-echues"' + (etat.tpEchues ? " checked" : "") + "> Inclure les pièces échues</label>" +
+    (typeof loMigration === "function" && loMigration() ? '<label title="Échéances du loyer officiel dues après le dernier mois importé (lot 40)"><input type="checkbox" id="tp-loyers"' + (etat.tpLoyers !== false ? " checked" : "") + "> Loyers à venir</label>" : "");
   var h = enTete("Prévisions et virements", p, "Soldes actualisés, flux prévus et virements de compte à compte", outils);
   if (enLigne() && !estAdmin()) { el("contenu").innerHTML = h + blocNC("Vue réservée aux administrateurs."); return; }
   if (!cpMigration()) { el("contenu").innerHTML = h + blocMigration24(); return; }
@@ -7408,6 +7411,7 @@ PAGES.tr_previsions = function (p) {
   el("tp-h").addEventListener("change", function () { etat.tpHorizon = this.value; majContenu(); });
   el("tr-delai").addEventListener("change", function () { etat.delai = this.value; majContenu(); });
   el("tp-echues").addEventListener("change", function () { etat.tpEchues = this.checked; majContenu(); });
+  if (el("tp-loyers")) el("tp-loyers").addEventListener("change", function () { etat.tpLoyers = this.checked; majContenu(); });
   el("tp-alerte").addEventListener("change", function () { etat.tpAlerte = this.checked; majContenu(); });
   var fp = el("tp-faits-plus"); if (fp) fp.addEventListener("click", function () { etat.tpFaitsTout = !etat.tpFaitsTout; majContenu(); });
   el("tp-csv").addEventListener("click", function () { telecharger("virements-" + R.ref + ".csv", "\ufeff" + [["residence", "dossier", "du_compte", "vers_compte", "montant", "motif"].join(";")].concat(props.map(function (v) { return [nomResidence(v.d), v.d, v.de, v.vers, (v.montant / 100).toFixed(2).replace(".", ","), v.motif].join(";"); })).join("\n"), "text/csv;charset=utf-8"); });
@@ -8869,7 +8873,10 @@ function loExercices(d) {
 }
 PAGES.lo_references = function (p) {
   var ms = fenetre(), ref = ms[ms.length - 1], ds = p.dossiers;
-  var h = enTete("Loyers de référence", p, "Hypothèses de loyer et loyer officiel, en vigueur en " + moisLong(ref), ds.length === 1 && loSaisit() && loMigration() ? '<button class="btn btn-principal" id="lo-nv-hyp">Nouvelle hypothèse</button>' : "");
+  var xl = loMigration() ? '<button class="btn btn-ligne" id="lo-xl-exp">Exporter en Excel</button>' + (loSaisit() ? '<label class="btn btn-ligne" for="lo-xl-imp" style="cursor:pointer">Importer un fichier</label><input type="file" id="lo-xl-imp" accept=".xlsx,.xls" style="display:none">' : "") : "";
+  var h = enTete("Loyers de référence", p, "Hypothèses de loyer et loyer officiel, en vigueur en " + moisLong(ref), xl + (ds.length === 1 && loSaisit() && loMigration() ? '<button class="btn btn-principal" id="lo-nv-hyp">Nouvelle hypothèse</button>' : ""));
+  var brancherXl = function () { var e = el("lo-xl-exp"); if (e) e.addEventListener("click", function () { loExporter(p); });
+    var f = el("lo-xl-imp"); if (f) f.addEventListener("change", function () { if (f.files && f.files[0]) loImporterFichier(f.files[0], p); f.value = ""; }); };
   if (!loMigration()) { el("contenu").innerHTML = h + loBlocMigration(); return; }
   if (ds.length > 1) {
     h += '<div class="bloc"><div class="bloc-tete"><h2>Loyers par résidence</h2><span class="legende">Montants annuels HT en vigueur en ' + esc(moisLong(ref)) + ". Choisissez une résidence pour saisir ses hypothèses.</span></div>" +
@@ -8883,7 +8890,7 @@ PAGES.lo_references = function (p) {
         loCellEcart(mn === null ? null : mx - mn) + '<td class="num">' + (nc ? '<span class="pastille att">' + nc + "</span>" : "0") + '</td><td><button class="btn-petit" data-lo-res="' + esc(d) + '">Ouvrir</button></td></tr>';
     });
     h += '<tr class="bq-total bq-grand"><td colspan="2">Total ' + esc(p.libelle) + "</td>" + loCell(vu ? tot : null, null, true) + '<td colspan="6"></td></tr></tbody></table></div></div>';
-    el("contenu").innerHTML = h;
+    el("contenu").innerHTML = h; brancherXl();
     document.querySelectorAll("[data-lo-res]").forEach(function (b) { b.addEventListener("click", function () { choisir(b.dataset.loRes); }); });
     var nv = el("lo-nv-hyp"); if (nv) nv.addEventListener("click", function () { loModaleHyp(null, ds[0]); });
     return;
@@ -8918,7 +8925,7 @@ PAGES.lo_references = function (p) {
         : '<p class="mut">Aucun montant : ajoutez le montant annuel et son mois d’effet.</p>') + "</div>";
   });
   if (hs.some(function (x) { return x.archivee; })) h += '<p><button class="btn-petit" id="lo-arch-voir">' + (voirArch ? "Masquer les hypothèses archivées" : "Voir les hypothèses archivées") + "</button></p>";
-  el("contenu").innerHTML = h;
+  el("contenu").innerHTML = h; brancherXl();
   var on = function (sel, f) { document.querySelectorAll(sel).forEach(function (b) { b.addEventListener("click", function () { f(b); }); }); };
   var nv = el("lo-nv-hyp"); if (nv) nv.addEventListener("click", function () { loModaleHyp(null, d); });
   var av = el("lo-arch-voir"); if (av) av.addEventListener("click", function () { etat.loArch = !etat.loArch; majContenu(); });
@@ -9170,6 +9177,162 @@ function loModaleReglage(d) {
     loAgir(function () { return sb(ZCLIENT.from("loyers_residences").upsert(row, { onConflict: "dossier" }).select("dossier")).then(verifierTouche); },
       function () { var a = LO.res[d] ? JSON.parse(JSON.stringify(LO.res[d])) : null; LO.res[d] = loTrace(row); loJournalLocal("loyers_residences", row, a ? "update" : "insert", a); }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
   });
+}
+
+/* ======================================================================================
+   Lot 40 : import et export Excel des loyers (décision 0032). Un classeur : feuille « Loyers » (une ligne par
+   montant daté d'une hypothèse) et feuille « Loyer officiel » (choix datés). Tout le fichier est contrôlé avant
+   d'appliquer quoi que ce soit ; une seule erreur bloque tout (jamais d'import partiel). L'import ajoute ou modifie,
+   il ne supprime jamais. En ligne, la fonction loyers_importer (migration 023) applique tout ou rien avec les droits.
+   ====================================================================================== */
+var LO_XL_COLS = ["Code résidence", "Résidence", "Hypothèse", "Type", "Paiement", "Terme", "Décalage (mois)", "Première période", "TVA (%)", "À partir de", "Montant annuel HT (€)", "Motif"];
+var LO_XL_OFF = ["Code résidence", "Résidence", "Hypothèse officielle", "À partir de", "Motif"];
+var LO_PER_LIB = { M: "Mensuel", T: "Trimestriel", S: "Semestriel", A: "Annuel" };
+function loCodeRes(d) { var r = residence(d); return r && r.code ? r.code : d; }
+function loExportFeuilles(ds) {
+  var H = function (t) { return { v: t, e: "entete" }; }, L = [LO_XL_COLS.map(H)], O = [LO_XL_OFF.map(H)];
+  ds.slice().sort(loTriNom).forEach(function (d) {
+    loHypDe(d).filter(function (h) { return !h.archivee; }).forEach(function (h) {
+      var base = [loCodeRes(d), nomResidence(d), h.libelle, LO_TYPES[h.type], LO_PER_LIB[h.periodicite], h.terme === "echu" ? "Échu" : "À échoir", h.decalage, h.mois_depart, +h.taux_tva];
+      var ps = LO.palPar[h.id] || [];
+      if (!ps.length) L.push(base.concat(["", "", ""]));
+      ps.forEach(function (q) { L.push(base.concat([q.mois_effet, { v: q.montant_annuel / 100, k: "eur" }, q.motif || ""])); });
+    });
+    (LO.offPar[d] || []).forEach(function (o) { var h = LO.H[o.hypothese_id]; if (h) O.push([loCodeRes(d), nomResidence(d), h.libelle, o.mois_effet, o.motif || ""]); });
+  });
+  var lis = [[{ v: "Loyers de référence : modèle d’import", e: "titre" }], [{ v: "Feuille Loyers : une ligne par montant annuel HT daté d’une hypothèse. Les colonnes de l’hypothèse (type, paiement, terme, décalage, première période, TVA) doivent être identiques sur toutes ses lignes.", e: "note" }],
+    [{ v: "Type : " + Object.keys(LO_TYPES).map(function (k) { return LO_TYPES[k]; }).join(", ") + ". Paiement : Mensuel, Trimestriel, Semestriel, Annuel. Terme : À échoir ou Échu. Mois au format AAAA-MM.", e: "note" }],
+    [{ v: "Feuille Loyer officiel : à partir de tel mois, telle hypothèse fait foi (personnes habilitées seulement).", e: "note" }],
+    [{ v: "L’import ajoute ou modifie ; il ne supprime rien. Une seule erreur bloque tout le fichier.", e: "note" }]];
+  return [{ nom: "Loyers", gel: 1, filtre: 1, lignes: L }, { nom: "Loyer officiel", gel: 1, filtre: 1, lignes: O }, { nom: "Lisez-moi", lignes: lis }];
+}
+function loExporter(p) {
+  var nom = "Zenitude_Loyers_" + String(p.libelle).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40) + ".xlsx";
+  return ecrireXlsx(loExportFeuilles(p.dossiers)).then(function (blob) { telechargerXl(blob, nom); });
+}
+function loValeurCellule(c) { return c && typeof c === "object" && !(c instanceof Date) && "v" in c ? c.v : c; }
+function loTexte(v) { return v === null || v === undefined ? "" : String(v instanceof Date ? normaliserMois(v) : v).trim(); }
+function loNombreXl(v) {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") return isFinite(v) ? v : NaN;
+  var t = String(v).replace(/[\s\u00a0\u202f€%]/g, "").replace(",", "."); return /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN;
+}
+function loChoix(v, table) { var t = normaliserEntete(v); if (!t) return null; var k = Object.keys(table).find(function (x) { return normaliserEntete(x) === t || normaliserEntete(table[x]) === t; }); return k || undefined; }
+/* Analyse un classeur ({ nom de feuille: lignes }) pour les résidences ds. Rien n'est modifié ici. */
+function loImportAnalyser(classeur, ds) {
+  var E = [], parCode = {};
+  D.residences.forEach(function (r) { parCode[normaliserEntete(r.dossier)] = r.dossier; if (r.code) parCode[normaliserEntete(r.code)] = r.dossier; parCode[normaliserEntete(r.nom)] = parCode[normaliserEntete(r.nom)] || r.dossier; });
+  if (typeof SOC !== "undefined" && SOC && SOC.ids) SOC.ids.forEach(function (i) { var d = socDossier(i.residence_id); if (d && !parCode[normaliserEntete(i.code)]) parCode[normaliserEntete(i.code)] = d; });
+  var feuille = function (nom) { var k = Object.keys(classeur).find(function (x) { return normaliserEntete(x) === normaliserEntete(nom); }); return k ? classeur[k] : null; };
+  var lire = function (rows, cols, nomF) {
+    rows = (rows || []).map(function (r) { return (r || []).map(loValeurCellule); });
+    var i = rows.findIndex(function (r, n) { return n < 10 && r.some(function (x) { return normaliserEntete(x) === "code residence"; }); });
+    if (i < 0) { E.push({ f: nomF, l: null, m: "en-tête « Code résidence » introuvable dans les 10 premières lignes" }); return []; }
+    var pos = {}; cols.forEach(function (c) { pos[c] = rows[i].findIndex(function (x) { return normaliserEntete(x) === normaliserEntete(c); }); });
+    var manque = cols.filter(function (c) { return pos[c] < 0 && c !== "Résidence" && c !== "Motif"; }); if (manque.length) { E.push({ f: nomF, l: i + 1, m: "colonnes absentes : " + manque.join(", ") }); return []; }
+    return rows.slice(i + 1).map(function (r, n) { var o = { ligne: i + n + 2 }; cols.forEach(function (c) { o[c] = pos[c] < 0 ? null : r[pos[c]]; }); return o; })
+      .filter(function (o) { return cols.some(function (c) { return loTexte(o[c]) !== ""; }); });
+  };
+  var res = function (o, nomF) { var t = loTexte(o["Code résidence"]), d = parCode[normaliserEntete(t)];
+    if (!t) { E.push({ f: nomF, l: o.ligne, m: "code résidence vide" }); return null; }
+    if (!d) { E.push({ f: nomF, l: o.ligne, m: "résidence inconnue : " + t }); return null; }
+    if (ds.indexOf(d) < 0) { E.push({ f: nomF, l: o.ligne, m: nomResidence(d) + " n’est pas dans le périmètre affiché" }); return null; }
+    return d; };
+  var fL = feuille("Loyers") || (Object.keys(classeur).length ? classeur[Object.keys(classeur)[0]] : null);
+  if (!fL) return { erreurs: [{ f: "Loyers", l: null, m: "feuille « Loyers » absente" }], hyps: [], pals: [], offs: [] };
+  var hyps = {}, ordre = [], pals = [], vusPal = {};
+  lire(fL, LO_XL_COLS, "Loyers").forEach(function (o) {
+    var d = res(o, "Loyers"), lib = loTexte(o["Hypothèse"]), err = function (m) { E.push({ f: "Loyers", l: o.ligne, m: m }); };
+    if (!d) return; if (!lib || lib.length > 120) return err("hypothèse : un libellé de 1 à 120 caractères");
+    var type = loChoix(o["Type"], LO_TYPES), per = loChoix(o["Paiement"], LO_PER_LIB), terme = loChoix(o["Terme"], { echoir: "À échoir", echu: "Échu" });
+    var dec = loNombreXl(o["Décalage (mois)"]), dep = normaliserMois(o["Première période"]), tva = loNombreXl(o["TVA (%)"]);
+    if (!type) return err("type inconnu : « " + loTexte(o["Type"]) + " »"); if (!per) return err("paiement : Mensuel, Trimestriel, Semestriel ou Annuel");
+    if (!terme) return err("terme : À échoir ou Échu"); if (dec === null) dec = 0; if (!(dec === Math.round(dec) && dec >= -3 && dec <= 12)) return err("décalage : un nombre entier de mois entre −3 et 12");
+    if (!dep) return err("première période : un mois (AAAA-MM)"); if (tva === null) tva = +LO.param.tva_defaut; if (!(tva >= 0 && tva <= 30) || Math.round(tva * 100) !== tva * 100) return err("TVA : un pourcentage entre 0 et 30, deux décimales au plus");
+    var def = { dossier: d, libelle: lib, type: type, periodicite: per, terme: terme, decalage: dec, mois_depart: dep, taux_tva: String(tva) };
+    var cle = d + "|" + lib.toLowerCase();
+    if (!hyps[cle]) {
+      var ex = loHypDe(d).find(function (h) { return !h.archivee && h.libelle.toLowerCase() === lib.toLowerCase(); }) || null;
+      var change = !ex || ["type", "periodicite", "terme", "decalage", "mois_depart"].some(function (k) { return String(ex[k]) !== String(def[k]); }) || loPoints(ex.taux_tva) !== loPoints(def.taux_tva);
+      hyps[cle] = Object.assign({ cle: cle, id: ex ? ex.id : null, action: !ex ? "creer" : change ? "modifier" : "inchangee", ligne: o.ligne }, def); ordre.push(cle);
+    } else { var h0 = hyps[cle]; if (["type", "periodicite", "terme", "decalage", "mois_depart"].some(function (k) { return String(h0[k]) !== String(def[k]); }) || loPoints(h0.taux_tva) !== loPoints(def.taux_tva)) return err("« " + lib + " » : définition différente de la ligne " + h0.ligne + " (type, paiement, terme, décalage, première période, TVA)"); }
+    var me = normaliserMois(o["À partir de"]), mnt = loNombreXl(o["Montant annuel HT (€)"]);
+    if (me === null && mnt === null) return; /* hypothèse sans montant */
+    if (!me) return err("« À partir de » : un mois (AAAA-MM)"); if (mnt === null || isNaN(mnt) || mnt < 0) return err("montant annuel : un nombre positif");
+    var ct = Math.round(mnt * 100); if (Math.abs(ct - mnt * 100) > 1e-6) return err("montant annuel : deux décimales au plus");
+    if (vusPal[cle + "|" + me]) return err("« " + lib + " » : deux montants à partir de " + me + " (lignes " + vusPal[cle + "|" + me] + " et " + o.ligne + ")");
+    vusPal[cle + "|" + me] = o.ligne;
+    var motif = loTexte(o["Motif"]).slice(0, 500), hex = hyps[cle].id ? (LO.palPar[hyps[cle].id] || []).find(function (q) { return q.mois_effet === me; }) : null;
+    pals.push({ cle_hyp: cle, mois_effet: me, montant_annuel: ct, motif: motif, action: !hex ? "creer" : hex.montant_annuel !== ct || (hex.motif || "") !== motif ? "modifier" : "inchangee" });
+  });
+  var offs = [], fO = feuille("Loyer officiel"), vusOff = {};
+  if (fO) lire(fO, LO_XL_OFF, "Loyer officiel").forEach(function (o) {
+    var d = res(o, "Loyer officiel"), err = function (m) { E.push({ f: "Loyer officiel", l: o.ligne, m: m }); }; if (!d) return;
+    var lib = loTexte(o["Hypothèse officielle"]), me = normaliserMois(o["À partir de"]), cle = d + "|" + lib.toLowerCase();
+    if (!me) return err("« À partir de » : un mois (AAAA-MM)");
+    var ex = hyps[cle] ? null : loHypDe(d).find(function (h) { return !h.archivee && h.libelle.toLowerCase() === lib.toLowerCase(); });
+    if (!hyps[cle] && !ex) return err("hypothèse « " + lib + " » ni dans la feuille Loyers ni dans le logiciel");
+    if (!hyps[cle]) { hyps[cle] = Object.assign({ cle: cle, id: ex.id, action: "inchangee", ligne: null }, { dossier: d, libelle: ex.libelle, type: ex.type, periodicite: ex.periodicite, terme: ex.terme, decalage: ex.decalage, mois_depart: ex.mois_depart, taux_tva: ex.taux_tva }); ordre.push(cle); }
+    if (vusOff[d + "|" + me]) return err("deux loyers officiels à partir de " + me + " pour " + nomResidence(d));
+    vusOff[d + "|" + me] = 1;
+    var cur = (LO.offPar[d] || []).find(function (x) { return x.mois_effet === me; }), hid = hyps[cle].id;
+    offs.push({ dossier: d, cle_hyp: cle, mois_effet: me, motif: loTexte(o["Motif"]).slice(0, 500), action: !cur ? "creer" : cur.hypothese_id !== hid || hid === null ? "modifier" : "inchangee" });
+  });
+  var aChanger = offs.filter(function (x) { return x.action !== "inchangee"; });
+  if (aChanger.length && !loHabilite()) E.push({ f: "Loyer officiel", l: null, m: "seule une personne habilitée (administrateur, président) change le loyer officiel : retirez ces lignes ou demandez-lui l’import" });
+  return { erreurs: E, hyps: ordre.map(function (k) { return hyps[k]; }), pals: pals, offs: offs };
+}
+function loImportCompte(A) {
+  var n = function (L, a) { return L.filter(function (x) { return x.action === a; }).length; };
+  return { hc: n(A.hyps, "creer"), hm: n(A.hyps, "modifier"), pc: n(A.pals, "creer"), pm: n(A.pals, "modifier"), oc: n(A.offs, "creer") + n(A.offs, "modifier"), vide: !A.hyps.some(function (x) { return x.action !== "inchangee"; }) && !A.pals.some(function (x) { return x.action !== "inchangee"; }) && !A.offs.some(function (x) { return x.action !== "inchangee"; }) };
+}
+/* Contenu envoyé à la base (et appliqué tel quel en local) : seulement ce qui change. */
+function loImportCharge(A) {
+  return { hypotheses: A.hyps.filter(function (h) { return h.action !== "inchangee" || A.pals.some(function (q) { return q.cle_hyp === h.cle && q.action !== "inchangee"; }) || A.offs.some(function (o) { return o.cle_hyp === h.cle && o.action !== "inchangee"; }); })
+      .map(function (h) { return { cle: h.cle, id: h.id, modifier: h.action === "modifier", dossier: h.dossier, libelle: h.libelle, type: h.type, periodicite: h.periodicite, terme: h.terme, decalage: h.decalage, mois_depart: h.mois_depart, taux_tva: h.taux_tva }; }),
+    paliers: A.pals.filter(function (q) { return q.action !== "inchangee"; }).map(function (q) { return { cle_hyp: q.cle_hyp, mois_effet: q.mois_effet, montant_annuel: q.montant_annuel, motif: q.motif }; }),
+    officiels: A.offs.filter(function (o) { return o.action !== "inchangee"; }).map(function (o) { return { cle_hyp: o.cle_hyp, dossier: o.dossier, mois_effet: o.mois_effet, motif: o.motif }; }) };
+}
+function loImportLocal(C) {
+  var ids = {};
+  C.hypotheses.forEach(function (h) {
+    var x = h.id ? LO.H[h.id] : null, def = { libelle: h.libelle, type: h.type, periodicite: h.periodicite, terme: h.terme, decalage: h.decalage, mois_depart: h.mois_depart, taux_tva: h.taux_tva };
+    if (x) { if (h.modifier) { var a = JSON.parse(JSON.stringify(x)); loTrace(Object.assign(x, def)); loJournalLocal("loyers_hypotheses", x, "update", a); } ids[h.cle] = x.id; }
+    else { var n = loTrace(Object.assign({ id: loNouvelId(LO.hyp), dossier: h.dossier, commentaire: "Import Excel", archivee: false }, def), true); LO.hyp.push(n); LO.H[n.id] = n; loJournalLocal("loyers_hypotheses", n, "insert"); ids[h.cle] = n.id; }
+  });
+  C.paliers.forEach(function (q) { var hid = ids[q.cle_hyp], ex = LO.pal.find(function (y) { return y.hypothese_id === hid && y.mois_effet === q.mois_effet; });
+    if (ex) { var a = JSON.parse(JSON.stringify(ex)); loTrace(Object.assign(ex, { montant_annuel: q.montant_annuel, motif: q.motif })); loJournalLocal("loyers_paliers", ex, "update", a); }
+    else { var pp = loTrace({ id: loNouvelId(LO.pal), hypothese_id: hid, dossier: LO.H[hid].dossier, mois_effet: q.mois_effet, montant_annuel: q.montant_annuel, motif: q.motif, negociation_id: null }, true); LO.pal.push(pp); loJournalLocal("loyers_paliers", pp, "insert"); } });
+  C.officiels.forEach(function (o) { loOfficielLocal(o.dossier, ids[o.cle_hyp], o.mois_effet, o.motif || "Import Excel"); });
+}
+function loImporterFichier(fichier, p) {
+  return lireFichierImport(fichier).then(function (lignes) { loModaleImport(loImportAnalyser(lignes.classeur || { Loyers: lignes }, p.dossiers), fichier.name); })
+    .catch(function (e) { alert("Lecture du fichier impossible : " + ((e && e.message) || e)); });
+}
+function loModaleImport(A, nom) {
+  var K = loImportCompte(A), err = A.erreurs.length;
+  var corps = err ? '<div class="connexion-etat"><span class="info-ronde" style="width:18px;height:18px">!</span><div><b>' + err + " erreur" + (err > 1 ? "s" : "") + " : rien ne sera importé.</b> Corrigez le fichier, puis importez-le de nouveau.</div></div>" +
+      '<div class="defile" style="max-height:320px"><table class="tab"><thead><tr><th>Feuille</th><th class="num">Ligne</th><th>Motif</th></tr></thead><tbody>' + A.erreurs.slice(0, 200).map(function (e) { return "<tr><td>" + esc(e.f) + '</td><td class="num">' + (e.l || "–") + "</td><td>" + esc(e.m) + "</td></tr>"; }).join("") + "</tbody></table></div>"
+    : K.vide ? "<p>Le fichier ne change rien : toutes ses lignes sont déjà dans le logiciel.</p>"
+    : '<table class="tab"><tbody><tr><td>Hypothèses créées</td><td class="num"><b>' + K.hc + '</b></td></tr><tr><td>Hypothèses modifiées (calendrier, TVA)</td><td class="num"><b>' + K.hm + "</b></td></tr>" +
+      '<tr><td>Montants datés ajoutés</td><td class="num"><b>' + K.pc + '</b></td></tr><tr><td>Montants datés modifiés</td><td class="num"><b>' + K.pm + '</b></td></tr><tr><td>Choix du loyer officiel</td><td class="num"><b>' + K.oc + "</b></td></tr></tbody></table>" +
+      '<p class="legende" style="margin:0">Rien n’est supprimé. Tout est appliqué d’un coup, ou rien en cas d’erreur ; chaque changement est journalisé.</p>';
+  var M = loModale("lo-mod-imp", "Import des loyers", nom || "", corps, err || K.vide ? "Fermer" : "Importer");
+  M.ok(function () {
+    if (err || K.vide) return M.fermer();
+    var C = loImportCharge(A);
+    loAgir(function () { return sb(ZCLIENT.rpc("loyers_importer", { p: C })); }, function () { loImportLocal(C); }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+
+/* ---------- Trésorerie : échéances du loyer officiel des mois non encore importés ---------- */
+function loDecaissementsPrevus(d, ref, fin) {
+  if (!loMigration() || etat.tpLoyers === false) return [];
+  var out = [], dm = D.meta.dernier_mois_importe, a = loIdx(ref.slice(0, 7)), b = loIdx(fin.slice(0, 7));
+  for (var i = a; i <= b; i++) { var m = loMoisDe(i); if (m <= dm) continue;
+    loEcheancesDues(d, m).forEach(function (x) { var dt = m + "-01" < ref ? ref : m + "-01"; if (dt > fin) return;
+      out.push({ date: dt, montant: x.ttc, lib: "Loyer officiel (" + LO.H[x.hyp].libelle + "), période " + loLibPeriode(x.debut, x.fin) + ", dû en " + moisLong(m) }); }); }
+  return out;
 }
 
 lisCharger();

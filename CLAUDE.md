@@ -45,7 +45,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (580 tests au lot 39 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (586 tests au lot 40 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -412,3 +412,10 @@ Décision : `docs/decisions/0031-suivi-des-loyers.md`. Règles : `docs/loyers.md
 - Base : migration 022 (`loyers_parametres`, `loyers_residences`, `loyers_hypotheses`, `loyers_paliers`, `loyers_officiel`, `loyers_negociations`, `loyers_suivi`, `loyers_habilitations`, `loyers_journal` écrit par la base ; `negocie_loyers()`, `saisit_loyers(d)` ; `loyers_valider_negociation` tout ou rien ; décision définitive).
 - Tests : `tests/test_lot39_loyers.py` (6), `tests/test_lot39_page.py` (3, dont page = Python sur 2 jeux et 4 périodes), `tests/test_lot39_page_en_ligne.py` (3), `tests/lot39/test_lot39_droits.py` (3, base) ; `test_lot17_page.py` adapté (menu).
 - Limites : règlement groupé loyer + autre facture compté en entier ; pas encore relié à la Trésorerie prévisionnelle, aux Budgets ni au paquet pour Claude.
+
+## Lot 40 - STATUT : réalisé (import et export Excel des loyers, loyers à venir en trésorerie)
+Décision : `docs/decisions/0032-import-excel-des-loyers-et-tresorerie.md`. Règles : `docs/loyers.md`. Mise en route : `docs/lot40_mise_en_route.md`.
+- Page : Loyers de référence, « Exporter en Excel » (`loExportFeuilles` : Loyers, Loyer officiel, Lisez-moi) et « Importer un fichier » (`loImportAnalyser` : contrôle de tout le fichier, une erreur bloque tout ; `loImportCharge` : seulement ce qui change ; `loModaleImport` : aperçu ; en local `loImportLocal`, en ligne `rpc("loyers_importer")`). Jamais de suppression.
+- Trésorerie : `loDecaissementsPrevus` dans `fluxPrevus` (type `loyer`, compte principal, mois après le dernier mois importé), case `tp-loyers` (`etat.tpLoyers`).
+- Base : migration 023 (`loyers_importer(jsonb)`, SECURITY INVOKER, une transaction, règles de la migration 022 ; loyer officiel réservé aux personnes habilitées).
+- Tests : `tests/test_lot40_page.py` (3), `tests/test_lot39_page_en_ligne.py` (+1), `tests/lot40/test_lot40_droits.py` (2, base).

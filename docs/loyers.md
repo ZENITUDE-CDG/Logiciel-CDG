@@ -45,3 +45,15 @@ règles ; `tests/test_lot39_page.py` le vérifie. Montants en centimes. Une abse
 | Hypothèses, montants datés, commentaires d'alerte, proposer une négociation | administrateur ; collaborateur ou personne habilitée sur son parc |
 | Loyer officiel, valider ou refuser une négociation | administrateur ; personne habilitée sur son parc |
 | Supprimer une hypothèse, paramètres, réglages par résidence, habilitations | administrateur |
+
+## Import et export Excel (lot 40, décision 0032)
+- Feuille « Loyers » : Code résidence, Résidence (information), Hypothèse, Type, Paiement, Terme, Décalage (mois),
+  Première période, TVA (%), À partir de, Montant annuel HT (€), Motif. Une ligne par montant daté ; les colonnes de
+  l'hypothèse sont identiques sur toutes ses lignes. Ligne sans mois ni montant : hypothèse seule.
+- Feuille « Loyer officiel » (facultative) : Code résidence, Résidence, Hypothèse officielle, À partir de, Motif.
+- Hypothèse reconnue par résidence + libellé (casse ignorée, hypothèses archivées exclues) ; montant par mois d'effet ;
+  choix officiel par résidence + mois. Ajout ou modification seulement, jamais de suppression. Une erreur : rien.
+
+## Trésorerie (lot 40)
+- Décaissement prévu = échéance TTC du loyer officiel due un mois postérieur au dernier mois importé, datée du 1er du
+  mois dû (ou de la date de référence si elle est plus tardive), sur le compte principal. Case « Loyers à venir ».

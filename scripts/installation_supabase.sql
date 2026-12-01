@@ -11,7 +11,7 @@
 DROP TABLE IF EXISTS loyers_journal, loyers_habilitations, loyers_suivi, loyers_negociations, loyers_officiel, loyers_paliers, loyers_hypotheses, loyers_residences, loyers_parametres, prompts_utilisations, societes_journal, residence_identifiants, classements, ecarts_journal, ecarts_suivi, analyse_parametres, dsn_postes, dsn_journal, dsn_mois, dsn_etablissements, paquets_claude, missions_versions, missions_claude, virements_suivis, tresorerie_previsions, compta_journal, fees_clotures, ca_regles, fees_regles, fees_rubriques, residence_modele, kpi_journal, kpi_catalogue, kpi_modeles, connexions_pennylane, cle_jetons, depots_kpi, kpi_mois, pennylane_magasin, pennylane_etat, pennylane_ecritures, pennylane_lignes, lettrages_pennylane, synchronisations, parametres_import, mesures_importees, comptes_bancaires, lissages, ajustements, comptes_simules, donnees_residences, donnees_communes,
   parcs, residence_groupe, groupes, residences, profils CASCADE;
 
-DROP FUNCTION IF EXISTS loyers_valider_negociation(bigint, bigint, boolean, text), journal_loyers(), controle_loyers_suivi(), controle_loyers_negociation(), controle_loyers_officiel(), controle_loyers_hypothese(), controle_loyers_palier(), trace_loyers(), saisit_loyers(text), negocie_loyers(), trace_societe(), trace_auteur(), garde_groupe_parc(), controle_classement_exclusif(), controle_groupe_classement(), journal_societes(), trace_ecart_suivi(), journal_ecart_suivi(), trace_analyse_parametres(), trace_dsn_poste(), trace_dsn_etablissement(), suivre_dsn_etablissement(), trace_dsn_mois(), journal_dsn_mois(), trace_mission_claude(), trace_paquet_claude(), controle_fees_rubrique(), trace_compta(), garde_cloture(), trace_virement(), journal_compta(), controle_kpi_catalogue(), journal_kpi_catalogue(), trace_residence_modele(), controle_signe_mesure(), trace_connexion_pennylane(), trace_cle_jetons(), trace_kpi(), garde_code_mews(), trace_lettrage(), trace_parametres_import(), trace_import(), gere_ajustement(boolean, text[]), voit_ajustement(boolean, text[]),
+DROP FUNCTION IF EXISTS loyers_importer(jsonb), loyers_valider_negociation(bigint, bigint, boolean, text), journal_loyers(), controle_loyers_suivi(), controle_loyers_negociation(), controle_loyers_officiel(), controle_loyers_hypothese(), controle_loyers_palier(), trace_loyers(), saisit_loyers(text), negocie_loyers(), trace_societe(), trace_auteur(), garde_groupe_parc(), controle_classement_exclusif(), controle_groupe_classement(), journal_societes(), trace_ecart_suivi(), journal_ecart_suivi(), trace_analyse_parametres(), trace_dsn_poste(), trace_dsn_etablissement(), suivre_dsn_etablissement(), trace_dsn_mois(), journal_dsn_mois(), trace_mission_claude(), trace_paquet_claude(), controle_fees_rubrique(), trace_compta(), garde_cloture(), trace_virement(), journal_compta(), controle_kpi_catalogue(), journal_kpi_catalogue(), trace_residence_modele(), controle_signe_mesure(), trace_connexion_pennylane(), trace_cle_jetons(), trace_kpi(), garde_code_mews(), trace_lettrage(), trace_parametres_import(), trace_import(), gere_ajustement(boolean, text[]), voit_ajustement(boolean, text[]),
   modifie_dossier(text), voit_dossier(text), ajustements_trace(),
   voit_groupe(text), voit_residence(text), modifie_residence(text),
   est_administrateur(), role_courant(), email_courant(), utilisateur_courant() CASCADE;
@@ -2761,6 +2761,80 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON loyers_residences, loyers_hypotheses, lo
       loyers_negociations, loyers_suivi, loyers_habilitations TO authenticated;
 GRANT SELECT ON loyers_journal TO authenticated;
 GRANT EXECUTE ON FUNCTION loyers_valider_negociation(bigint, bigint, boolean, text) TO authenticated;
+
+-- ===================== migrations/023_import_loyers.sql =====================
+-- Migration 023 : import Excel des loyers (lot 40, décision 0032). Rejouable ; s'ajoute à la migration 022.
+--
+-- loyers_importer(p jsonb) applique en une seule transaction ce que la page a contrôlé dans le fichier :
+--   p.hypotheses : [{cle, id (hypothèse existante ou null), modifier (bool), dossier, libelle, type, periodicite, terme,
+--                    decalage, mois_depart, taux_tva}]
+--   p.paliers    : [{cle_hyp, mois_effet, montant_annuel (centimes), motif}]   (ajout, ou remplacement du même mois)
+--   p.officiels  : [{cle_hyp, dossier, mois_effet, motif}]                       (ajout, ou remplacement du même mois)
+-- Elle s'exécute avec les droits de la personne connectée (SECURITY INVOKER) : les règles par ligne de la migration 022
+-- s'appliquent (saisie sur son parc ; loyer officiel réservé aux personnes habilitées). Une seule ligne refusée annule
+-- tout l'import. Rien n'est supprimé. Le journal est écrit par les déclencheurs de la migration 022.
+
+CREATE OR REPLACE FUNCTION loyers_importer(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = public AS $$
+DECLARE h jsonb; q jsonb; o jsonb; ids jsonb := '{}'::jsonb; nid bigint; n_h int := 0; n_p int := 0; n_o int := 0;
+BEGIN
+  IF role_courant() IS NULL THEN
+    RAISE EXCEPTION 'Accès refusé.' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF jsonb_typeof(p) <> 'object' OR octet_length(p::text) > 5000000 THEN
+    RAISE EXCEPTION 'Import : contenu invalide ou trop volumineux.' USING ERRCODE = 'check_violation';
+  END IF;
+  FOR h IN SELECT * FROM jsonb_array_elements(coalesce(p -> 'hypotheses', '[]'::jsonb)) LOOP
+    IF nullif(h ->> 'id', '') IS NOT NULL THEN
+      nid := (h ->> 'id')::bigint;
+      IF coalesce((h ->> 'modifier')::boolean, false) THEN
+        UPDATE loyers_hypotheses SET libelle = h ->> 'libelle', type = h ->> 'type', periodicite = h ->> 'periodicite',
+               terme = h ->> 'terme', decalage = (h ->> 'decalage')::int, mois_depart = h ->> 'mois_depart',
+               taux_tva = (h ->> 'taux_tva')::numeric
+         WHERE id = nid AND dossier = h ->> 'dossier';
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Hypothèse « % » : modification refusée (droits ou hypothèse supprimée).', h ->> 'libelle' USING ERRCODE = 'insufficient_privilege';
+        END IF;
+        n_h := n_h + 1;
+      ELSIF NOT EXISTS (SELECT 1 FROM loyers_hypotheses WHERE id = nid AND dossier = h ->> 'dossier') THEN
+        RAISE EXCEPTION 'Hypothèse « % » introuvable.', h ->> 'libelle' USING ERRCODE = 'no_data_found';
+      END IF;
+    ELSE
+      INSERT INTO loyers_hypotheses (dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire)
+      VALUES (h ->> 'dossier', h ->> 'libelle', h ->> 'type', h ->> 'periodicite', h ->> 'terme', (h ->> 'decalage')::int,
+              h ->> 'mois_depart', (h ->> 'taux_tva')::numeric, 'Import Excel')
+      RETURNING id INTO nid;
+      n_h := n_h + 1;
+    END IF;
+    ids := ids || jsonb_build_object(h ->> 'cle', nid);
+  END LOOP;
+  FOR q IN SELECT * FROM jsonb_array_elements(coalesce(p -> 'paliers', '[]'::jsonb)) LOOP
+    IF NOT ids ? (q ->> 'cle_hyp') THEN
+      RAISE EXCEPTION 'Montant daté sans hypothèse (%).', q ->> 'cle_hyp' USING ERRCODE = 'check_violation';
+    END IF;
+    INSERT INTO loyers_paliers (hypothese_id, mois_effet, montant_annuel, motif)
+    VALUES ((ids ->> (q ->> 'cle_hyp'))::bigint, q ->> 'mois_effet', (q ->> 'montant_annuel')::bigint, coalesce(q ->> 'motif', ''))
+    ON CONFLICT (hypothese_id, mois_effet) DO UPDATE SET montant_annuel = EXCLUDED.montant_annuel, motif = EXCLUDED.motif;
+    n_p := n_p + 1;
+  END LOOP;
+  FOR o IN SELECT * FROM jsonb_array_elements(coalesce(p -> 'officiels', '[]'::jsonb)) LOOP
+    IF NOT ids ? (o ->> 'cle_hyp') THEN
+      RAISE EXCEPTION 'Loyer officiel sans hypothèse (%).', o ->> 'cle_hyp' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT negocie_loyers() THEN
+      RAISE EXCEPTION 'Seule une personne habilitée change le loyer officiel.' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif)
+    VALUES (o ->> 'dossier', (ids ->> (o ->> 'cle_hyp'))::bigint, o ->> 'mois_effet', coalesce(nullif(o ->> 'motif', ''), 'Import Excel'))
+    ON CONFLICT (dossier, mois_effet) DO UPDATE SET hypothese_id = EXCLUDED.hypothese_id, motif = EXCLUDED.motif;
+    n_o := n_o + 1;
+  END LOOP;
+  RETURN jsonb_build_object('hypotheses', n_h, 'paliers', n_p, 'officiels', n_o);
+END
+$$;
+
+REVOKE ALL ON FUNCTION loyers_importer(jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION loyers_importer(jsonb) TO authenticated;
 
 -- ===================== scripts/donnees_test.sql =====================
 -- Données de départ de la phase test (lots 12 et 13). Tout est fictif sauf les deux adresses

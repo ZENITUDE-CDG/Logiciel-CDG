@@ -137,7 +137,9 @@ RE_TAXE_SEJOUR = re.compile(r"taxe\s*(de\s*)?s[eéEÉ]jour", re.IGNORECASE)
 
 def definition():
     """Définition publiée pour la page (données communes) : fichiers, contrôles, modèles de texte."""
-    return {"fichiers": FICHIERS, "controles": CONTROLES, "lisez_moi": LISEZ_MOI, "entete_mission": ENTETE_MISSION}
+    from . import prompt  # lot 32 : structure des prompts (import tardif : prompt lit FICHIERS)
+    return {"fichiers": FICHIERS, "controles": CONTROLES, "lisez_moi": LISEZ_MOI, "entete_mission": ENTETE_MISSION,
+            "prompt": prompt.definition()}
 
 
 # --------------------------------------------------------------------------------------------------
@@ -205,8 +207,12 @@ def empreinte(fichiers):
     return h.hexdigest()
 
 
-def texte_mission(mission, reference="", emp=""):
-    """MISSION.md : titre, code et version, référence du paquet, règles communes, consignes, livrables."""
+def texte_mission(mission, reference="", emp="", valeurs=None):
+    """MISSION.md : titre, code et version, référence du paquet, règles communes, consignes, livrables.
+    Lot 32 : les variables ({{perimetre}}, {{periode}}…) des consignes et des livrables sont remplacées par les
+    valeurs du paquet quand elles sont fournies."""
+    from .prompt import remplacer
+    mission = dict(mission, consignes=remplacer(mission["consignes"], valeurs), livrables=remplacer(mission.get("livrables") or "", valeurs))
     t = "# Mission : " + mission["titre"] + "\n\n"
     t += "- Code : " + (mission.get("code") or "—") + " ; version " + str(mission.get("version") or 1) + "\n"
     t += "- Référence du paquet : " + (reference or "—") + " ; empreinte des données : " + (emp or "—") + "\n\n"

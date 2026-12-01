@@ -66,9 +66,12 @@ def test_missions_administrateur_et_versions(jeu):
         cur = connecte(jeu, email)
         cur.execute("SELECT version, consignes FROM missions_versions WHERE mission_id = %s", (mid,))
         assert cur.fetchall() == [(1, "Hypothèses…")]  # versions lisibles par tous
-        cur.execute("SELECT count(*) FROM missions_claude")
+        cur.execute("SELECT count(*) FROM missions_claude WHERE id = %s", (mid,))
         assert cur.fetchone()[0] == 1
-        refuse(jeu, cur, MISSION, ("AUTRE",))
+        # Lot 32 (décision 0024) : bibliothèque commune, toute personne active crée ; seuls l'auteur ou un
+        # administrateur modifient (droits détaillés dans tests/lot32/test_lot32_droits.py).
+        cur.execute(MISSION, ("AUTRE-" + email[:5].upper(),))
+        assert cur.fetchone()[2] == email
         cur.execute("UPDATE missions_claude SET titre = 'x' WHERE id = %s", (mid,))
         assert cur.rowcount == 0
         refuse(jeu, cur, "INSERT INTO missions_versions (mission_id, version, code, titre, consignes, modifie_le) VALUES (%s, 9, 'X', 't', 'c', now())", (mid,))

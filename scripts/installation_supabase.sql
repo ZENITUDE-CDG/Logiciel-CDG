@@ -1,4 +1,4 @@
--- INSTALLATION COMPLÈTE DE LA BASE DE TEST SUPABASE (lots 12 à 31). À coller en une fois dans SQL Editor.
+-- INSTALLATION COMPLÈTE DE LA BASE DE TEST SUPABASE (lots 12 à 32). À coller en une fois dans SQL Editor.
 -- Fichier assemblé par scripts/assembler_installation.py : remise à zéro + migrations + données de départ.
 -- Remet la base de test à zéro : données fictives uniquement. Ne jamais exécuter sur une base réelle.
 -- Après l'avoir lancé, relancer la publication des données (GitHub, Actions, « Run workflow »).
@@ -8,7 +8,7 @@
 -- Supprime les tableaux et fonctions des lots 12 à 31, y compris ceux d'une version précédente.
 -- Ne jamais exécuter sur une base contenant des données réelles.
 
-DROP TABLE IF EXISTS societes_journal, residence_identifiants, classements, ecarts_journal, ecarts_suivi, analyse_parametres, dsn_postes, dsn_journal, dsn_mois, dsn_etablissements, paquets_claude, missions_versions, missions_claude, virements_suivis, tresorerie_previsions, compta_journal, fees_clotures, ca_regles, fees_regles, fees_rubriques, residence_modele, kpi_journal, kpi_catalogue, kpi_modeles, connexions_pennylane, cle_jetons, depots_kpi, kpi_mois, pennylane_magasin, pennylane_etat, pennylane_ecritures, pennylane_lignes, lettrages_pennylane, synchronisations, parametres_import, mesures_importees, comptes_bancaires, lissages, ajustements, comptes_simules, donnees_residences, donnees_communes,
+DROP TABLE IF EXISTS prompts_utilisations, societes_journal, residence_identifiants, classements, ecarts_journal, ecarts_suivi, analyse_parametres, dsn_postes, dsn_journal, dsn_mois, dsn_etablissements, paquets_claude, missions_versions, missions_claude, virements_suivis, tresorerie_previsions, compta_journal, fees_clotures, ca_regles, fees_regles, fees_rubriques, residence_modele, kpi_journal, kpi_catalogue, kpi_modeles, connexions_pennylane, cle_jetons, depots_kpi, kpi_mois, pennylane_magasin, pennylane_etat, pennylane_ecritures, pennylane_lignes, lettrages_pennylane, synchronisations, parametres_import, mesures_importees, comptes_bancaires, lissages, ajustements, comptes_simules, donnees_residences, donnees_communes,
   parcs, residence_groupe, groupes, residences, profils CASCADE;
 
 DROP FUNCTION IF EXISTS trace_societe(), trace_auteur(), garde_groupe_parc(), controle_classement_exclusif(), controle_groupe_classement(), journal_societes(), trace_ecart_suivi(), journal_ecart_suivi(), trace_analyse_parametres(), trace_dsn_poste(), trace_dsn_etablissement(), suivre_dsn_etablissement(), trace_dsn_mois(), journal_dsn_mois(), trace_mission_claude(), trace_paquet_claude(), controle_fees_rubrique(), trace_compta(), garde_cloture(), trace_virement(), journal_compta(), controle_kpi_catalogue(), journal_kpi_catalogue(), trace_residence_modele(), controle_signe_mesure(), trace_connexion_pennylane(), trace_cle_jetons(), trace_kpi(), garde_code_mews(), trace_lettrage(), trace_parametres_import(), trace_import(), gere_ajustement(boolean, text[]), voit_ajustement(boolean, text[]),
@@ -2191,6 +2191,135 @@ REVOKE ALL ON residence_identifiants, classements, societes_journal FROM anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON residence_identifiants, classements TO authenticated;
 GRANT SELECT ON societes_journal TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE residence_identifiants_id_seq TO authenticated;
+
+-- ===================== migrations/021_editeur_de_prompt.sql =====================
+-- Migration 021 : éditeur de prompt structuré et bibliothèque commune (lot 32, décision 0024).
+-- SQL standard PostgreSQL, rejouable. S'ajoute aux migrations 001 à 020 sans remise à zéro.
+--
+-- Les prompts restent des missions (missions_claude, lot 25) : même code stable, même versionnement, même lien avec
+-- le journal des paquets. Une mission peut maintenant être :
+--   format « libre »     : consignes et livrables en texte libre (lot 25) ;
+--   format « structure » : champs du prompt (contexte, rôle, règles, périmètre, période, données, hypothèses,
+--                          méthode, contrôles, finalité, livrable, forme, destinataires, informations manquantes,
+--                          exemple) dans « structure » ; « consignes » garde le prompt assemblé par la page
+--                          (référence Python : zenitude/socle/prompt.py), utilisé tel quel dans MISSION.md.
+--
+-- Bibliothèque commune : toute personne active lit et crée des prompts ; l'auteur ou un administrateur les modifie
+-- et les archive ; seul un administrateur supprime. Auteur, date et version posés par la base.
+--
+-- prompts_utilisations : journal des prompts utilisés (référence PR-000001 citée dans le texte copié), avec le
+--                        périmètre, la période et les champs complétés à l'utilisation. Aucun montant.
+--                        Ajout : toute personne active, pour des résidences de son parc ; jamais modifié ni supprimé.
+--                        Lecture : ses propres utilisations ; administrateur : toutes.
+
+ALTER TABLE missions_claude ADD COLUMN IF NOT EXISTS format text NOT NULL DEFAULT 'libre';
+ALTER TABLE missions_claude ADD COLUMN IF NOT EXISTS structure jsonb;
+ALTER TABLE missions_claude ADD COLUMN IF NOT EXISTS cree_par text;
+ALTER TABLE missions_claude ADD COLUMN IF NOT EXISTS cree_le timestamptz NOT NULL DEFAULT now();
+UPDATE missions_claude SET cree_par = modifie_par WHERE cree_par IS NULL;
+ALTER TABLE missions_claude DROP CONSTRAINT IF EXISTS missions_claude_format;
+ALTER TABLE missions_claude ADD CONSTRAINT missions_claude_format CHECK (
+  (format = 'libre' AND structure IS NULL) OR
+  (format = 'structure' AND structure IS NOT NULL AND coalesce(jsonb_typeof(structure) = 'object'
+   AND jsonb_typeof(structure -> 'sections') = 'object' AND length(structure::text) <= 150000, false)));
+
+ALTER TABLE missions_versions ADD COLUMN IF NOT EXISTS format text NOT NULL DEFAULT 'libre';
+ALTER TABLE missions_versions ADD COLUMN IF NOT EXISTS structure jsonb;
+
+-- Missions : auteur posé à la création et figé ; une modification du contenu (champs structurés compris) archive la
+-- version précédente.
+CREATE OR REPLACE FUNCTION trace_mission_claude() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.id <> OLD.id THEN
+      RAISE EXCEPTION 'L''identifiant d''une mission ne change pas.' USING ERRCODE = 'check_violation';
+    END IF;
+    IF (NEW.titre, NEW.code, NEW.consignes, NEW.livrables, NEW.format, NEW.structure)
+       IS DISTINCT FROM (OLD.titre, OLD.code, OLD.consignes, OLD.livrables, OLD.format, OLD.structure) THEN
+      INSERT INTO missions_versions (mission_id, version, code, titre, consignes, livrables, format, structure, modifie_par, modifie_le)
+      VALUES (OLD.id, OLD.version, OLD.code, OLD.titre, OLD.consignes, OLD.livrables, OLD.format, OLD.structure, OLD.modifie_par, OLD.modifie_le);
+      NEW.version := OLD.version + 1;
+    ELSE
+      NEW.version := OLD.version;
+    END IF;
+    NEW.cree_par := OLD.cree_par;
+    NEW.cree_le := OLD.cree_le;
+  ELSE
+    NEW.version := 1;
+    NEW.cree_par := coalesce(email_courant(), NEW.cree_par);
+    NEW.cree_le := now();
+  END IF;
+  NEW.modifie_par := coalesce(email_courant(), NEW.modifie_par);
+  NEW.modifie_le := now();
+  RETURN NEW;
+END
+$$;
+
+-- Droits de la bibliothèque commune (remplacent la règle « administrateur seulement » du lot 25).
+DROP POLICY IF EXISTS missions_claude_admin ON missions_claude;
+DROP POLICY IF EXISTS missions_claude_ajout ON missions_claude;
+CREATE POLICY missions_claude_ajout ON missions_claude FOR INSERT TO authenticated
+  WITH CHECK (role_courant() IS NOT NULL);
+DROP POLICY IF EXISTS missions_claude_modification ON missions_claude;
+CREATE POLICY missions_claude_modification ON missions_claude FOR UPDATE TO authenticated
+  USING (est_administrateur() OR (role_courant() IS NOT NULL AND cree_par = email_courant()))
+  WITH CHECK (est_administrateur() OR (role_courant() IS NOT NULL AND cree_par = email_courant()));
+DROP POLICY IF EXISTS missions_claude_suppression ON missions_claude;
+CREATE POLICY missions_claude_suppression ON missions_claude FOR DELETE TO authenticated
+  USING (est_administrateur());
+
+CREATE TABLE IF NOT EXISTS prompts_utilisations (
+    id              bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    reference       text UNIQUE,
+    mission_id      bigint REFERENCES missions_claude(id) ON DELETE SET NULL,
+    mission_code    text NOT NULL CHECK (mission_code ~ '^[A-Z0-9_-]{2,40}$'),
+    mission_version integer NOT NULL CHECK (mission_version >= 1),
+    perimetre       text NOT NULL CHECK (length(perimetre) BETWEEN 1 AND 200),
+    dossiers        text[] NOT NULL CHECK (cardinality(dossiers) BETWEEN 1 AND 1000
+                                          AND array_to_string(dossiers, ',') ~ '^[A-Z0-9_-]+(,[A-Z0-9_-]+)*$'),
+    du              text NOT NULL CHECK (du ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    au              text NOT NULL CHECK (au ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    valeurs         jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(valeurs) = 'object' AND length(valeurs::text) <= 60000),
+    paquet          text CHECK (paquet IS NULL OR length(paquet) <= 40),
+    cree_par        text,
+    cree_le         timestamptz NOT NULL DEFAULT now(),
+    CHECK (du <= au)
+);
+CREATE INDEX IF NOT EXISTS prompts_utilisations_mission ON prompts_utilisations (mission_id);
+
+CREATE OR REPLACE FUNCTION trace_prompt_utilisation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    -- Seule exception : la suppression du prompt détache la ligne (mission_id à NULL, clé étrangère).
+    IF NEW.mission_id IS NULL AND OLD.mission_id IS NOT NULL
+       AND (to_jsonb(NEW) - 'mission_id') = (to_jsonb(OLD) - 'mission_id') THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'Le journal des prompts utilisés ne se modifie pas.' USING ERRCODE = 'check_violation';
+  END IF;
+  NEW.reference := 'PR-' || lpad(NEW.id::text, 6, '0');
+  NEW.cree_par := coalesce(email_courant(), NEW.cree_par);
+  NEW.cree_le := now();
+  RETURN NEW;
+END
+$$;
+DROP TRIGGER IF EXISTS prompts_utilisations_trace ON prompts_utilisations;
+CREATE TRIGGER prompts_utilisations_trace BEFORE INSERT OR UPDATE ON prompts_utilisations
+  FOR EACH ROW EXECUTE FUNCTION trace_prompt_utilisation();
+
+ALTER TABLE prompts_utilisations ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS prompts_utilisations_lecture ON prompts_utilisations;
+CREATE POLICY prompts_utilisations_lecture ON prompts_utilisations FOR SELECT TO authenticated
+  USING (est_administrateur() OR (role_courant() IS NOT NULL AND cree_par = email_courant()));
+DROP POLICY IF EXISTS prompts_utilisations_ajout ON prompts_utilisations;
+CREATE POLICY prompts_utilisations_ajout ON prompts_utilisations FOR INSERT TO authenticated
+  WITH CHECK (role_courant() IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM unnest(dossiers) AS x(d) WHERE NOT voit_dossier(x.d)));
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON missions_claude TO authenticated;
+GRANT SELECT, INSERT ON prompts_utilisations TO authenticated;
 
 -- ===================== scripts/donnees_test.sql =====================
 -- Données de départ de la phase test (lots 12 et 13). Tout est fictif sauf les deux adresses

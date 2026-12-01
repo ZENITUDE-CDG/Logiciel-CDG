@@ -8,3 +8,4 @@ Référence Python du paquet construit par la page (interface/gabarit.html, fonc
 tests/test_lot25_page.py vérifie que les deux produisent exactement les mêmes fichiers.
 """
 from .paquet import CONTROLES, FICHIERS, ENTETE_MISSION, LISEZ_MOI, construire, definition, empreinte, texte_mission  # noqa: F401
+from . import prompt  # noqa: F401,E402  (lot 32 : éditeur de prompt structuré)

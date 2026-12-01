@@ -201,3 +201,26 @@ def test_tableau_dsn_compact(site):
     assert defauts(pg, 1500) == [] and defauts(pg, 718, True) == []
     assert erreurs == []
     pg.close()
+
+
+def test_kpi_importes_prioritaires_sans_doublon(site):
+    """Lot 37 : quand le catalogue suit l'indicateur, le rapport ne garde que le KPI importé (une seule ligne)."""
+    pg, erreurs = ouvrir(site, "DEMO-2001")
+    aller(pg)
+    avant = pg.evaluate("(function () { var A = rapAnalyse(perimetre('DEMO-2001'), rapPeriode(perimetre('DEMO-2001')), ajuste()); return rapVal(rapInd('PM'), A.P); })()")
+    assert avant is not None  # sans modèle de suivi : KPI de la configuration
+    pg.evaluate("RES_MODELES['DEMO-2001'] = 'TOURISME'; majContenu()")
+    pg.wait_for_selector("text=Autres KPI importés")
+    r = pg.evaluate("""(function () { var p = perimetre('DEMO-2001'), ms = rapPeriode(p), A = rapAnalyse(p, ms, ajuste());
+      var cat = function (c) { var x = valeurIndicateur(CAT.find(function (i) { return i.code === c; }), p.dossiers, ms); return x.nc ? null : x.v; };
+      return { to: rapVal(rapInd('TO'), A.P), toCat: cat('TO_RES'), pm: rapVal(rapInd('PM'), A.P), pmCat: cat('PM') }; })()""")
+    assert r["to"] == r["toCat"] and r["pm"] == r["pmCat"]  # même valeur que le KPI importé (n.c. s'il n'est pas importé)
+    t = pg.inner_text("#rap-doc")
+    i = t.upper().index("ACTIVITÉ\nINDICATEUR")
+    activite = t[i:t.upper().index("CHIFFRE D’AFFAIRES PAR NATURE", i)]
+    assert activite.count("Taux d’occupation\t") == 1 and activite.count("Prix moyen") <= 1 and activite.count("RevPAR") <= 1  # KPI non importé : ligne masquée, jamais remplacée par l’autre source
+    for lib in ("Taux d'occupation de la résidence", "Prix moyen chambre", "RevPar\t", "Durée moyenne de séjour\t", "Taux de captage petit-déjeuner"):
+        assert lib not in activite, lib
+    assert "Taux d'occupation hôtelier" in activite  # les autres KPI importés restent
+    assert erreurs == []
+    pg.close()

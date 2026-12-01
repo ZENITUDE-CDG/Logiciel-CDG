@@ -3803,16 +3803,28 @@ var RAP_SEUILS = { pts: [1, 3], pct: [1, 5], creances60: [0.10, 0.25] };
 function rapE(c, code) { var v = c.L(code); return v === null ? null : v / 100; }
 function rapR(a, b) { return a === null || b === null || !b ? null : a / b; }
 function rapSomme(c, codes) { var v = codes.map(function (x) { return c.L(x); }); return v.every(function (x) { return x === null; }) ? null : v.reduce(function (s, x) { return s + (x || 0); }, 0) / 100; }
+/* Lot 37 : un même indicateur ne figure qu'une fois. Quand le catalogue (Paramètres KPI) suit l'indicateur pour le
+   périmètre, le rapport prend le KPI importé et lui seul (pour la période comme pour N-1, sans mélange de sources) ;
+   sinon il prend le KPI calculé à partir des données d'exploitation de la configuration. */
+var RAP_KPI = { TO: "TO_RES", PM: "PM", REVPAR: "REVPAR", DMS: "DMS", PDJ: "CAPTAGE_PDJ" };
+function rapKpiCat(code, ds) {
+  try {
+    if (!RAP_KPI[code] || !catDispo()) return null;
+    var ind = CAT.find(function (x) { return x.code === RAP_KPI[code] && x.type === "indicateur" && x.actif; });
+    return ind && ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(ind, m0); }) ? ind : null;
+  } catch (e) { return null; }
+}
+function rapKpi(code, cfg) { return function (c) { var ind = rapKpiCat(code, c.ds); if (ind) { var r = valeurIndicateur(ind, c.ds, c.ms); return r.nc ? null : r.v; } return c.K(cfg); }; }
 /* [rubrique, code, libellé, unité, sens (1 : plus haut = mieux, -1 : plus bas = mieux, 0 : neutre), calcul, définition] */
 var RAP_IND = [
-  ["Activité", "TO", "Taux d’occupation", "%", 1, function (c) { return c.K("TO-SEN"); }, "Nuitées vendues / nuitées disponibles."],
-  ["Activité", "PM", "Prix moyen", "€u", 1, function (c) { return c.K("PRIX-MOYEN"); }, "CA hébergement / nuitées vendues."],
-  ["Activité", "REVPAR", "RevPAR", "€u", 1, function (c) { return c.K("REVPAR"); }, "CA hébergement / nuitées disponibles : occupation et prix réunis."],
+  ["Activité", "TO", "Taux d’occupation", "%", 1, rapKpi("TO", "TO-SEN"), "Nuitées vendues / nuitées disponibles (KPI importé en priorité)."],
+  ["Activité", "PM", "Prix moyen", "€u", 1, rapKpi("PM", "PRIX-MOYEN"), "CA hébergement / nuitées vendues (KPI importé en priorité)."],
+  ["Activité", "REVPAR", "RevPAR", "€u", 1, rapKpi("REVPAR", "REVPAR"), "CA hébergement / nuitées disponibles : occupation et prix réunis (KPI importé en priorité)."],
   ["Activité", "TREVPAR", "CA total par nuitée disponible", "€u", 1, function (c) { return rapR(rapE(c, "CA"), c.M("LN_DISPONIBLES")); }, "CA total (hébergement, annexes, restauration) / nuitées disponibles (TRevPAR)."],
   ["Activité", "LNV", "Nuitées vendues", "nb", 1, function (c) { return c.M("LN_VENDUES"); }, "Données d’exploitation importées."],
   ["Activité", "LND", "Nuitées disponibles", "nb", 0, function (c) { return c.M("LN_DISPONIBLES"); }, "Capacité de la période (chambres ou lits × jours)."],
-  ["Activité", "DMS", "Durée moyenne de séjour", "nuitées", 0, function (c) { return c.K("DMS"); }, "Nuitées clients / séjours."],
-  ["Activité", "PDJ", "Captage petit-déjeuner", "%", 1, function (c) { return c.K("CAPTAGE-PDJ"); }, "Couverts petit-déjeuner / nuitées clients."],
+  ["Activité", "DMS", "Durée moyenne de séjour", "nuitées", 0, rapKpi("DMS", "DMS"), "Nuitées / séjours (KPI importé en priorité)."],
+  ["Activité", "PDJ", "Captage petit-déjeuner", "%", 1, rapKpi("PDJ", "CAPTAGE-PDJ"), "Couverts petit-déjeuner / nuitées clients (KPI importé en priorité)."],
   ["Chiffre d’affaires", "CA", "Chiffre d’affaires total", "€", 1, function (c) { return rapE(c, "CA"); }, "Total des produits d’exploitation du compte de résultat de gestion."],
   ["Charges", "PERS", "Frais de personnel", "€", -1, function (c) { return rapSomme(c, RAP_PERS); }, "Ménage, hébergement et restauration : salaires, charges, congés payés, primes, intérim."],
   ["Charges", "PERS_CA", "Frais de personnel en % du CA", "%", -1, function (c) { return rapR(rapSomme(c, RAP_PERS), rapE(c, "CA")); }, "Frais de personnel / CA total."],
@@ -4016,9 +4028,10 @@ function rapSuiviLignes(A) {
   return function (n) {
     try {
       if (!catDispo()) return "";
-      var inds = CAT.filter(function (x) { return x.type === "indicateur" && x.actif && A.ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(x, m0); }); });
+      var repris = Object.keys(RAP_KPI).map(function (k) { return RAP_KPI[k]; });
+      var inds = CAT.filter(function (x) { return x.type === "indicateur" && x.actif && repris.indexOf(x.code) < 0 && A.ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(x, m0); }); });
       if (!inds.length) return "";
-      return '<tr class="rub"><td colspan="' + n + '">Indicateurs suivis (KPI importés)</td></tr>' + inds.map(function (ind) {
+      return '<tr class="rub"><td colspan="' + n + '">Autres KPI importés</td></tr>' + inds.map(function (ind) {
         var u = ind.unite === "pourcent" ? "%" : "€", val = function (ms) { if (!ms) return null; var r = valeurIndicateur(ind, A.ds, ms); return r.nc ? null : r.v; };
         var a = val(A.ms), b = val(A.n1), mm = val(A.m1), k = val(A.cum), kn = val(A.cumN1), e = rapEcart(a, b, u, ind.sens === "bas" ? -1 : 1), ek = rapEcart(k, kn, u, ind.sens === "bas" ? -1 : 1);
         var f = function (v) { return v === null ? "n.c." : formatUnite(v, ind.unite); };

@@ -32,3 +32,7 @@ barres sur 12 mois, M-1, N-1 et moyenne des mois précédents ; feux renseignés
 ## Lot 36 (décision 0028)
 Même dépôt, sans migration. À vérifier : section Personnel avec un tableau « Effectifs et absences (DSN) » lisible ;
 aucun texte qui sort de sa zone, à l'écran comme dans le PDF.
+
+## Lot 37 (décision 0029)
+Même dépôt, sans migration. À vérifier : dans Activité, un seul taux d'occupation, prix moyen et RevPAR (KPI importés
+quand la résidence a un modèle de suivi), puis « Autres KPI importés ».

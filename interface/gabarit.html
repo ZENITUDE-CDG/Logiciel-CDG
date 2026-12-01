@@ -4002,11 +4002,18 @@ function rapMiniBarres(vals, ms, ind, moyenne) {
   });
   if (mi < 0) s += '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" stroke="#9AA4AD" stroke-width=".8"/>';
   if (moyenne !== null) s += '<line x1="0" x2="' + W + '" y1="' + y(moyenne).toFixed(1) + '" y2="' + y(moyenne).toFixed(1) + '" stroke="#0F506C" stroke-width="1" stroke-dasharray="3 2"><title>Moyenne des 12 mois précédents : ' + esc(rapFmt(moyenne, ind[3])) + "</title></line>";
-  return '<svg class="rap-mini" viewBox="0 0 ' + W + " " + (H - hb + 2) + '" preserveAspectRatio="none" role="img" aria-label="' + esc(ind[2] + ", 12 derniers mois") + '">' + s + "</svg>" +
+  return '<svg class="rap-mini" viewBox="0 0 ' + W + " " + (H - hb + 2) + '" preserveAspectRatio="none" role="img" aria-label="' + esc(ind[2] + ", " + rapLibGraphes(ms)) + '">' + s + "</svg>" +
     '<div class="rap-axe"><span>' + esc(moisCourt(ms[0])) + '</span><span class="der">' + esc(moisCourt(ms[n - 1])) + "</span></div>" +
     '<div class="rap-plage"><span>min. ' + esc(rapFmt(Math.min.apply(null, v), ind[3])) + "</span><span>max. " + esc(rapFmt(Math.max.apply(null, v), ind[3])) + "</span></div>";
 }
-function rapDouzeMois(A) { var i = idxMois(A.ms[A.ms.length - 1]); return MOIS.slice(Math.max(0, i - 11), i + 1); }
+/* Lot 38 : les graphiques suivent la réglette (mois réalisés de la fenêtre, 24 au plus, jusqu'à la fin de la période
+   du rapport). Une fenêtre de moins de 3 mois montre les 12 mois qui finissent au mois du rapport. */
+function rapMoisGraphes(A) {
+  var fin = A.ms[A.ms.length - 1], f = fenetre().filter(function (m) { return m <= fin && m <= D.meta.dernier_mois_importe; });
+  if (f.length < 3) { var i = idxMois(fin); return MOIS.slice(Math.max(0, i - 11), i + 1); }
+  return f.slice(-24);
+}
+function rapLibGraphes(ms) { return moisCourt(ms[0]) + " → " + moisCourt(ms[ms.length - 1]) + " (" + ms.length + " mois)"; }
 
 /* ---------- Sections ---------- */
 function rapTableIndic(A, codes, extra) {
@@ -4113,7 +4120,7 @@ function rapTresoHtml(A, T) {
   return h;
 }
 function rapGraphesHtml(A) {
-  var ms = rapDouzeMois(A), n1 = ms.map(socleMoinsDouze), ds = A.dP.length ? A.dP : A.ds, C = rapCtxMois(ds, ms, A.aj);
+  var ms = rapMoisGraphes(A), n1 = ms.map(socleMoinsDouze), ds = A.dP.length ? A.dP : A.ds, C = rapCtxMois(ds, ms, A.aj);
   var okN1 = n1.filter(function (m) { return MOIS.indexOf(m) >= 0; }), CN = rapCtxMois(ds, okN1, A.aj), cats = ms.map(moisCourt);
   var s = function (src, liste, code, f) { var ind = rapInd(code); return liste.map(function (m) { var v = src[m] ? rapVal(ind, src[m]) : null; return v === null ? null : f ? f(v) : v; }); };
   var pc = function (v) { return Math.round(v * 1000) / 10; };
@@ -4133,7 +4140,7 @@ function rapMessages(A) {
   return { bien: l.filter(function (x) { return x[1].e.cl === "ok"; }).sort(tri).slice(0, 4).map(txt), surveiller: l.filter(function (x) { return x[1].e.cl === "ko"; }).sort(tri).slice(0, 4).map(txt) };
 }
 function rapCartesHtml(A) {
-  var ms = rapDouzeMois(A), C = rapCtxMois(A.dP.length ? A.dP : A.ds, ms, A.aj);
+  var ms = rapMoisGraphes(A), C = rapCtxMois(A.dP.length ? A.dP : A.ds, ms, A.aj);
   var ligne = function (lib, val, e, ind, tip) { return '<div class="rap-cmp" title="' + esc(tip) + '"><span class="l">' + esc(lib) + '</span><span class="r"><span>' + esc(val === null ? "n.d." : rapFmt(val, ind[3])) + "</span>" + (e && e.txt ? ' <b class="rap-ev ' + e.cl + '">' + esc(e.txt) + "</b>" : "") + "</span></div>"; };
   return '<div class="rap-cartes">' + RAP_CARTES.map(function (c) {
     var ind = rapInd(c), l = rapLigne(A, ind), r = rapRef12(A, ind), serie = ms.map(function (m) { return C[m] ? rapVal(ind, C[m]) : null; });
@@ -4141,7 +4148,7 @@ function rapCartesHtml(A) {
       rapMiniBarres(serie, ms, ind, r ? r.v : null) +
       (A.m1 ? ligne("M-1", l.m1, l.em, ind, "Mois précédent : " + moisLong(A.m1[0])) : "") + ligne("N-1", l.n1, l.e, ind, "Même période de l’année précédente") +
       (r ? ligne("Moy. " + r.n + " m", r.v, r.e, ind, "Moyenne des " + r.n + " mois précédents" + (rapCumulatif(ind) ? " (montant mensuel moyen)" : " (calculée sur les sommes)")) : "") + "</div>";
-  }).join("") + "</div>" + '<p class="legende rap-leg">Barres : 12 derniers mois, le mois du rapport en orange, pointillé = moyenne des mois précédents, sous le graphique la plus petite et la plus grande valeur des 12 mois (survol : chaque mois). M-1 : mois précédent ; N-1 : même mois l’an dernier ; Moy. : moyenne des mois précédents. Écart en vert s’il est favorable, en rouge sinon.</p>';
+  }).join("") + "</div>" + '<p class="legende rap-leg">Barres : mois de la réglette (' + esc(rapLibGraphes(ms)) + '), le dernier en orange, pointillé = moyenne des mois précédents, sous le graphique la plus petite et la plus grande valeur de ces mois (survol : chaque mois). M-1 : mois précédent ; N-1 : même mois l’an dernier ; Moy. : moyenne des mois précédents. Écart en vert s’il est favorable, en rouge sinon.</p>';
 }
 function rapResidencesHtml(A) {
   var lignes = A.ds.map(function (d) {
@@ -4188,7 +4195,7 @@ function rapPageHtml(per, ms, aj, principal) {
   h += '<div class="rap-bloc">' + titre("Charges et rentabilité : ce qui évolue") + "<h4>Postes qui évoluent le plus par rapport à N-1</h4>" + rapChargesMouvements(A) + "<h4>Ratios de charges et de rentabilité</h4>" + rapTableIndic(A, ["ENER_CA", "ENER_NV", "COMM", "CF_CA", "LOY_CA", "EBITDA_ND"]) + "</div>";
   h += '<div class="rap-bloc">' + titre("Personnel") + rapPersonnelHtml(A) + "</div>";
   h += '<div class="rap-bloc">' + titre("Trésorerie et encaissements") + rapTresoHtml(A, T) + "</div>";
-  h += '<div class="rap-bloc">' + titre("Évolution sur 12 mois") + rapGraphesHtml(A) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Évolution, " + rapLibGraphes(rapMoisGraphes(A))) + rapGraphesHtml(A) + "</div>";
   if (principal) h += '<div class="rap-bloc">' + titre("Définitions") + rapGlossaireHtml() + "</div>";
   h += '<footer class="rap-pied">Chiffres du logiciel de pilotage Zenitude : comptabilité Pennylane, données d’exploitation importées' + (enLigne() && !estAdmin() ? "" : ", DSN") + ". Ratios calculés sur les sommes du périmètre, jamais en moyenne de ratios. n.c. : non calculable (donnée absente, jamais comptée comme zéro) ; n.d. : période de comparaison non disponible. Comparaison au budget : avec le module Budgets.</footer></section>";
   return h;

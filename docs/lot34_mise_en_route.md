@@ -36,3 +36,7 @@ aucun texte qui sort de sa zone, à l'écran comme dans le PDF.
 ## Lot 37 (décision 0029)
 Même dépôt, sans migration. À vérifier : dans Activité, un seul taux d'occupation, prix moyen et RevPAR (KPI importés
 quand la résidence a un modèle de suivi), puis « Autres KPI importés ».
+
+## Lot 38 (décision 0030)
+Même dépôt, sans migration. À vérifier : en déplaçant la réglette, les barres des chiffres clés et les graphiques
+« Évolution » changent de mois.

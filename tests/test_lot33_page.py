@@ -36,7 +36,7 @@ def test_montants_egaux_au_tableau_ebitda(site):
     assert "Chiffre d’affaires total" in carte and pg.evaluate("eur(%r)" % r["ca"]) in carte
     texte = pg.inner_text("#rap-doc")
     for t in ("TABLEAU DE BORD", "RÉSIDENCES DU PÉRIMÈTRE", "ACTIVITÉ", "CHIFFRE D’AFFAIRES PAR NATURE", "COMPTE DE RÉSULTAT DE GESTION", "CHARGES ET RENTABILITÉ", "PERSONNEL",
-              "TRÉSORERIE ET ENCAISSEMENTS", "ÉVOLUTION SUR 12 MOIS", "DÉFINITIONS", "Ce qui progresse", "À surveiller", "Effort de loyer", "EBITDA par nuitée disponible"):
+              "TRÉSORERIE ET ENCAISSEMENTS", "ÉVOLUTION, ", "DÉFINITIONS", "Ce qui progresse", "À surveiller", "Effort de loyer", "EBITDA par nuitée disponible"):
         assert t in texte.upper() or t in texte, t
     # Cumul de l'exercice et réglette
     pg.click("[data-rap-mode='cumul']")
@@ -222,5 +222,27 @@ def test_kpi_importes_prioritaires_sans_doublon(site):
     for lib in ("Taux d'occupation de la résidence", "Prix moyen chambre", "RevPar\t", "Durée moyenne de séjour\t", "Taux de captage petit-déjeuner"):
         assert lib not in activite, lib
     assert "Taux d'occupation hôtelier" in activite  # les autres KPI importés restent
+    assert erreurs == []
+    pg.close()
+
+
+def test_graphiques_suivent_la_reglette(site):
+    """Lot 38 : barres des chiffres clés et graphiques d'évolution = mois de la réglette (réalisés)."""
+    pg, erreurs = ouvrir(site)
+    aller(pg)
+    dm = site["donnees"]["meta"]["dernier_mois_importe"]
+    def regler(debut, fin):
+        pg.evaluate(f"etat.lo = idxMois('{debut}'); etat.hi = idxMois('{fin}') + 1; majContenu()")
+        pg.wait_for_selector(".rap-page")
+        return pg.evaluate("[document.querySelectorAll('.rap-carte')[0].querySelectorAll('svg rect').length, document.querySelector('#rap-doc').innerText]")
+    n, t = regler("2026-01", "2026-06")
+    assert n == 6 and "Janv. 26 → Juin 26 (6 mois)" in t
+    n, t = regler("2025-10", dm)
+    attendu = pg.evaluate(f"idxMois('{dm}') - idxMois('2025-10') + 1")
+    assert n == min(attendu, 24) and f"({min(attendu, 24)} mois)" in t
+    n, t = regler("2026-03", "2026-03")  # un seul mois : les 12 mois qui finissent au mois du rapport
+    assert n == 6 and "Oct. 25 → Mars 26 (6 mois)" in t  # la frise commence en octobre 2025
+    n, t = regler("2026-01", "2027-06")  # mois de projection exclus
+    assert n == pg.evaluate(f"idxMois('{dm}') - idxMois('2026-01') + 1")
     assert erreurs == []
     pg.close()

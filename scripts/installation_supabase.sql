@@ -5,13 +5,13 @@
 
 -- ===================== scripts/reinitialiser_base_test.sql =====================
 -- Remise à zéro de la BASE DE TEST Supabase (données fictives uniquement).
--- Supprime les tableaux et fonctions des lots 12 à 31, y compris ceux d'une version précédente.
+-- Supprime les tableaux et fonctions des lots 12 à 39, y compris ceux d'une version précédente.
 -- Ne jamais exécuter sur une base contenant des données réelles.
 
-DROP TABLE IF EXISTS prompts_utilisations, societes_journal, residence_identifiants, classements, ecarts_journal, ecarts_suivi, analyse_parametres, dsn_postes, dsn_journal, dsn_mois, dsn_etablissements, paquets_claude, missions_versions, missions_claude, virements_suivis, tresorerie_previsions, compta_journal, fees_clotures, ca_regles, fees_regles, fees_rubriques, residence_modele, kpi_journal, kpi_catalogue, kpi_modeles, connexions_pennylane, cle_jetons, depots_kpi, kpi_mois, pennylane_magasin, pennylane_etat, pennylane_ecritures, pennylane_lignes, lettrages_pennylane, synchronisations, parametres_import, mesures_importees, comptes_bancaires, lissages, ajustements, comptes_simules, donnees_residences, donnees_communes,
+DROP TABLE IF EXISTS loyers_journal, loyers_habilitations, loyers_suivi, loyers_negociations, loyers_officiel, loyers_paliers, loyers_hypotheses, loyers_residences, loyers_parametres, prompts_utilisations, societes_journal, residence_identifiants, classements, ecarts_journal, ecarts_suivi, analyse_parametres, dsn_postes, dsn_journal, dsn_mois, dsn_etablissements, paquets_claude, missions_versions, missions_claude, virements_suivis, tresorerie_previsions, compta_journal, fees_clotures, ca_regles, fees_regles, fees_rubriques, residence_modele, kpi_journal, kpi_catalogue, kpi_modeles, connexions_pennylane, cle_jetons, depots_kpi, kpi_mois, pennylane_magasin, pennylane_etat, pennylane_ecritures, pennylane_lignes, lettrages_pennylane, synchronisations, parametres_import, mesures_importees, comptes_bancaires, lissages, ajustements, comptes_simules, donnees_residences, donnees_communes,
   parcs, residence_groupe, groupes, residences, profils CASCADE;
 
-DROP FUNCTION IF EXISTS trace_societe(), trace_auteur(), garde_groupe_parc(), controle_classement_exclusif(), controle_groupe_classement(), journal_societes(), trace_ecart_suivi(), journal_ecart_suivi(), trace_analyse_parametres(), trace_dsn_poste(), trace_dsn_etablissement(), suivre_dsn_etablissement(), trace_dsn_mois(), journal_dsn_mois(), trace_mission_claude(), trace_paquet_claude(), controle_fees_rubrique(), trace_compta(), garde_cloture(), trace_virement(), journal_compta(), controle_kpi_catalogue(), journal_kpi_catalogue(), trace_residence_modele(), controle_signe_mesure(), trace_connexion_pennylane(), trace_cle_jetons(), trace_kpi(), garde_code_mews(), trace_lettrage(), trace_parametres_import(), trace_import(), gere_ajustement(boolean, text[]), voit_ajustement(boolean, text[]),
+DROP FUNCTION IF EXISTS loyers_valider_negociation(bigint, bigint, boolean, text), journal_loyers(), controle_loyers_suivi(), controle_loyers_negociation(), controle_loyers_officiel(), controle_loyers_hypothese(), controle_loyers_palier(), trace_loyers(), saisit_loyers(text), negocie_loyers(), trace_societe(), trace_auteur(), garde_groupe_parc(), controle_classement_exclusif(), controle_groupe_classement(), journal_societes(), trace_ecart_suivi(), journal_ecart_suivi(), trace_analyse_parametres(), trace_dsn_poste(), trace_dsn_etablissement(), suivre_dsn_etablissement(), trace_dsn_mois(), journal_dsn_mois(), trace_mission_claude(), trace_paquet_claude(), controle_fees_rubrique(), trace_compta(), garde_cloture(), trace_virement(), journal_compta(), controle_kpi_catalogue(), journal_kpi_catalogue(), trace_residence_modele(), controle_signe_mesure(), trace_connexion_pennylane(), trace_cle_jetons(), trace_kpi(), garde_code_mews(), trace_lettrage(), trace_parametres_import(), trace_import(), gere_ajustement(boolean, text[]), voit_ajustement(boolean, text[]),
   modifie_dossier(text), voit_dossier(text), ajustements_trace(),
   voit_groupe(text), voit_residence(text), modifie_residence(text),
   est_administrateur(), role_courant(), email_courant(), utilisateur_courant() CASCADE;
@@ -2321,6 +2321,447 @@ CREATE POLICY prompts_utilisations_ajout ON prompts_utilisations FOR INSERT TO a
 GRANT SELECT, INSERT, UPDATE, DELETE ON missions_claude TO authenticated;
 GRANT SELECT, INSERT ON prompts_utilisations TO authenticated;
 
+-- ===================== migrations/022_loyers.sql =====================
+-- Migration 022 : suivi des loyers (lot 39, décision 0031, règles docs/loyers.md).
+-- SQL standard PostgreSQL, rejouable. S'ajoute aux migrations 001 à 021 sans remise à zéro.
+--
+-- Les montants attendus, comptabilisés et payés ne sont jamais stockés : la page les recalcule à partir des
+-- écritures publiées et des loyers de référence (même calcul que zenitude/loyers/calcul.py). La base garde :
+--
+-- loyers_parametres     : comptes de loyer et de banque, seuils, délai de retard, TVA proposée (une ligne, id 1).
+--                         Lecture : toute personne active ; modification : administrateurs.
+-- loyers_residences     : réglages propres à une résidence (comptes de loyer, tiers bailleurs, début du suivi).
+-- loyers_hypotheses     : hypothèses de loyer d'une résidence (bail initial, tribunal, négocié, budget, autre) et
+--                         leur calendrier de paiement (périodicité, terme, décalage, mois de départ, TVA).
+-- loyers_paliers        : montant annuel HT d'une hypothèse à partir d'un mois (versions datées).
+-- loyers_officiel       : à partir de tel mois, telle hypothèse est le loyer officiel de la résidence.
+-- loyers_negociations   : négociations (proposition, montant, date d'effet) ; validation par la fonction
+--                         loyers_valider_negociation, qui crée le palier et, au choix, le rend officiel.
+-- loyers_suivi          : statut et commentaire des alertes d'écart (clé stable L1 à L4) ; « ignorée » masque.
+-- loyers_habilitations  : personnes habilitées aux négociations (président, direction), gérées par les
+--                         administrateurs. Elles créent, valident ou refusent les négociations et choisissent
+--                         le loyer officiel des résidences de leur parc, quel que soit leur rôle.
+-- loyers_journal        : toute création, modification ou suppression, écrite par la base.
+--
+-- Droits : lecture selon le parc (voit_dossier). Saisie des hypothèses, paliers et commentaires d'alertes :
+-- administrateur, collaborateur sur son parc, ou personne habilitée sur son parc. Loyer officiel et décision
+-- sur une négociation : administrateur ou personne habilitée. Suppression d'une hypothèse : administrateur.
+
+CREATE TABLE IF NOT EXISTS loyers_parametres (
+    id              integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    comptes_charges text[] NOT NULL DEFAULT '{6132}',
+    comptes_exclus  text[] NOT NULL DEFAULT '{}',
+    comptes_banque  text[] NOT NULL DEFAULT '{512}',
+    seuil_pct       numeric(6,2) NOT NULL DEFAULT 1 CHECK (seuil_pct BETWEEN 0 AND 100),
+    seuil_montant   bigint NOT NULL DEFAULT 5000 CHECK (seuil_montant >= 0),
+    delai_retard    integer NOT NULL DEFAULT 1 CHECK (delai_retard BETWEEN 0 AND 12),
+    tva_defaut      numeric(5,2) NOT NULL DEFAULT 0 CHECK (tva_defaut BETWEEN 0 AND 30),
+    modifie_par     text,
+    modifie_le      timestamptz NOT NULL DEFAULT now(),
+    CHECK (cardinality(comptes_charges) BETWEEN 1 AND 20 AND cardinality(comptes_banque) BETWEEN 1 AND 20 AND cardinality(comptes_exclus) <= 20),
+    CHECK (array_to_string(comptes_charges, ',') ~ '^[0-9]{1,10}(,[0-9]{1,10})*$'),
+    CHECK (array_to_string(comptes_banque, ',') ~ '^[0-9]{1,10}(,[0-9]{1,10})*$'),
+    CHECK (cardinality(comptes_exclus) = 0 OR array_to_string(comptes_exclus, ',') ~ '^[0-9]{1,10}(,[0-9]{1,10})*$')
+);
+INSERT INTO loyers_parametres (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS loyers_residences (
+    dossier         text PRIMARY KEY CHECK (dossier ~ '^[A-Z0-9_-]+$'),
+    comptes_charges text[] CHECK (comptes_charges IS NULL OR (cardinality(comptes_charges) BETWEEN 1 AND 20
+                                  AND array_to_string(comptes_charges, ',') ~ '^[0-9]{1,10}(,[0-9]{1,10})*$')),
+    tiers_bailleurs text[] NOT NULL DEFAULT '{}' CHECK (cardinality(tiers_bailleurs) <= 500),
+    debut_suivi     text CHECK (debut_suivi IS NULL OR debut_suivi ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    commentaire     text NOT NULL DEFAULT '' CHECK (length(commentaire) <= 2000),
+    modifie_par     text,
+    modifie_le      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS loyers_hypotheses (
+    id           bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    dossier      text NOT NULL CHECK (dossier ~ '^[A-Z0-9_-]+$'),
+    libelle      text NOT NULL CHECK (length(btrim(libelle)) BETWEEN 1 AND 120),
+    type         text NOT NULL CHECK (type IN ('initial', 'tribunal', 'negocie', 'budget', 'autre')),
+    periodicite  text NOT NULL DEFAULT 'M' CHECK (periodicite IN ('M', 'T', 'S', 'A')),
+    terme        text NOT NULL DEFAULT 'echoir' CHECK (terme IN ('echoir', 'echu')),
+    decalage     integer NOT NULL DEFAULT 0 CHECK (decalage BETWEEN -3 AND 12),
+    mois_depart  text NOT NULL CHECK (mois_depart ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    taux_tva     numeric(5,2) NOT NULL DEFAULT 0 CHECK (taux_tva BETWEEN 0 AND 30),
+    commentaire  text NOT NULL DEFAULT '' CHECK (length(commentaire) <= 2000),
+    archivee     boolean NOT NULL DEFAULT false,
+    cree_par     text,
+    cree_le      timestamptz NOT NULL DEFAULT now(),
+    modifie_par  text,
+    modifie_le   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS loyers_hypotheses_dossier ON loyers_hypotheses (dossier);
+
+CREATE TABLE IF NOT EXISTS loyers_paliers (
+    id             bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    hypothese_id   bigint NOT NULL REFERENCES loyers_hypotheses (id) ON DELETE CASCADE,
+    dossier        text NOT NULL DEFAULT '',
+    mois_effet     text NOT NULL CHECK (mois_effet ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    montant_annuel bigint NOT NULL CHECK (montant_annuel BETWEEN 0 AND 100000000000),
+    motif          text NOT NULL DEFAULT '' CHECK (length(motif) <= 500),
+    negociation_id bigint,
+    cree_par       text,
+    cree_le        timestamptz NOT NULL DEFAULT now(),
+    modifie_par    text,
+    modifie_le     timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (hypothese_id, mois_effet)
+);
+CREATE INDEX IF NOT EXISTS loyers_paliers_dossier ON loyers_paliers (dossier);
+
+CREATE TABLE IF NOT EXISTS loyers_officiel (
+    id           bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    dossier      text NOT NULL CHECK (dossier ~ '^[A-Z0-9_-]+$'),
+    hypothese_id bigint NOT NULL REFERENCES loyers_hypotheses (id) ON DELETE CASCADE,
+    mois_effet   text NOT NULL CHECK (mois_effet ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    motif        text NOT NULL DEFAULT '' CHECK (length(motif) <= 500),
+    cree_par     text,
+    cree_le      timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (dossier, mois_effet)
+);
+
+CREATE TABLE IF NOT EXISTS loyers_negociations (
+    id                   bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    dossier              text NOT NULL CHECK (dossier ~ '^[A-Z0-9_-]+$'),
+    objet                text NOT NULL CHECK (length(btrim(objet)) BETWEEN 1 AND 200),
+    hypothese_id         bigint REFERENCES loyers_hypotheses (id) ON DELETE SET NULL,
+    montant_annuel       bigint NOT NULL CHECK (montant_annuel BETWEEN 0 AND 100000000000),
+    mois_effet           text NOT NULL CHECK (mois_effet ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    rendre_officielle    boolean NOT NULL DEFAULT true,
+    statut               text NOT NULL DEFAULT 'en_cours' CHECK (statut IN ('en_cours', 'validee', 'refusee', 'abandonnee')),
+    commentaire          text NOT NULL DEFAULT '' CHECK (length(commentaire) <= 2000),
+    decision_commentaire text NOT NULL DEFAULT '' CHECK (length(decision_commentaire) <= 2000),
+    palier_id            bigint,
+    cree_par             text,
+    cree_le              timestamptz NOT NULL DEFAULT now(),
+    modifie_par          text,
+    modifie_le           timestamptz NOT NULL DEFAULT now(),
+    decide_par           text,
+    decide_le            timestamptz
+);
+CREATE INDEX IF NOT EXISTS loyers_negociations_dossier ON loyers_negociations (dossier);
+
+CREATE TABLE IF NOT EXISTS loyers_suivi (
+    id          bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    cle         text NOT NULL UNIQUE CHECK (length(cle) BETWEEN 5 AND 200 AND cle ~ '^L[1-4]\|[A-Z0-9_-]+\|'),
+    dossier     text NOT NULL CHECK (dossier ~ '^[A-Z0-9_-]+$'),
+    code        text NOT NULL CHECK (code IN ('L1', 'L2', 'L3', 'L4')),
+    statut      text NOT NULL DEFAULT 'a_traiter' CHECK (statut IN ('a_traiter', 'explique', 'a_corriger', 'ignore')),
+    commentaire text NOT NULL DEFAULT '' CHECK (length(commentaire) <= 2000),
+    montant     bigint,
+    cree_par    text,
+    cree_le     timestamptz NOT NULL DEFAULT now(),
+    modifie_par text,
+    modifie_le  timestamptz NOT NULL DEFAULT now(),
+    CHECK (split_part(cle, '|', 1) = code AND split_part(cle, '|', 2) = dossier)
+);
+CREATE INDEX IF NOT EXISTS loyers_suivi_dossier ON loyers_suivi (dossier);
+
+CREATE TABLE IF NOT EXISTS loyers_habilitations (
+    email    text PRIMARY KEY REFERENCES profils (email) ON DELETE CASCADE,
+    cree_par text,
+    cree_le  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS loyers_journal (
+    id      bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    objet   text NOT NULL,
+    cle     text,
+    dossier text,
+    action  text NOT NULL,
+    avant   jsonb,
+    apres   jsonb,
+    par     text,
+    le      timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS loyers_journal_dossier ON loyers_journal (dossier);
+
+-- ---------------------------------------------------------------------------------------------- droits
+CREATE OR REPLACE FUNCTION negocie_loyers() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT role_courant() IS NOT NULL AND (est_administrateur()
+    OR EXISTS (SELECT 1 FROM loyers_habilitations h WHERE h.email = email_courant()))
+$$;
+
+CREATE OR REPLACE FUNCTION saisit_loyers(d text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT (coalesce(role_courant() IN ('administrateur', 'collaborateur'), false) AND modifie_dossier(d))
+      OR (negocie_loyers() AND voit_dossier(d))
+$$;
+
+-- ---------------------------------------------------------------------------------------------- traces
+-- Auteur et dates posés par la base (jamais par la page).
+CREATE OR REPLACE FUNCTION trace_loyers() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE qui text := email_courant();
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW := jsonb_populate_record(NEW, jsonb_build_object('cree_par', coalesce(qui, to_jsonb(NEW) ->> 'cree_par'), 'cree_le', now()));
+  ELSE
+    NEW := jsonb_populate_record(NEW, jsonb_build_object('cree_par', to_jsonb(OLD) -> 'cree_par', 'cree_le', to_jsonb(OLD) -> 'cree_le'));
+  END IF;
+  NEW := jsonb_populate_record(NEW, jsonb_build_object('modifie_par', coalesce(qui, to_jsonb(NEW) ->> 'modifie_par'), 'modifie_le', now()));
+  RETURN NEW;
+END
+$$;
+
+-- Un palier porte la résidence de son hypothèse (pour les droits) ; il ne change jamais d'hypothèse.
+CREATE OR REPLACE FUNCTION controle_loyers_palier() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.hypothese_id <> OLD.hypothese_id THEN
+    RAISE EXCEPTION 'Un palier ne change pas d’hypothèse.' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT dossier INTO NEW.dossier FROM loyers_hypotheses WHERE id = NEW.hypothese_id;
+  RETURN NEW;
+END
+$$;
+
+-- Une hypothèse ne change pas de résidence ; le loyer officiel désigne une hypothèse de la même résidence.
+CREATE OR REPLACE FUNCTION controle_loyers_hypothese() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NEW.dossier <> OLD.dossier THEN
+    RAISE EXCEPTION 'Une hypothèse ne change pas de résidence.' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE OR REPLACE FUNCTION controle_loyers_officiel() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM loyers_hypotheses WHERE id = NEW.hypothese_id AND dossier = NEW.dossier) THEN
+    RAISE EXCEPTION 'Le loyer officiel doit être une hypothèse de la même résidence.' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+-- Négociations : une validation passe par loyers_valider_negociation ; une décision est définitive ;
+-- seule une personne habilitée refuse ; l'auteur peut abandonner sa proposition.
+CREATE OR REPLACE FUNCTION controle_loyers_negociation() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE par_fonction boolean := coalesce(current_setting('zen.loyers_validation', true), '') = '1';
+BEGIN
+  IF par_fonction THEN RETURN NEW; END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.statut <> 'en_cours' OR NEW.palier_id IS NOT NULL THEN
+      RAISE EXCEPTION 'Une négociation se crée en cours.' USING ERRCODE = 'check_violation';
+    END IF;
+    NEW.decide_par := NULL; NEW.decide_le := NULL;
+    RETURN NEW;
+  END IF;
+  IF OLD.statut <> 'en_cours' THEN
+    RAISE EXCEPTION 'Négociation déjà décidée : elle ne se modifie plus.' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.dossier <> OLD.dossier OR NEW.palier_id IS DISTINCT FROM OLD.palier_id THEN
+    RAISE EXCEPTION 'La résidence et le palier d’une négociation ne se modifient pas.' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.statut = 'validee' THEN
+    RAISE EXCEPTION 'Une négociation se valide avec la fonction loyers_valider_negociation.' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.statut = 'refusee' AND NOT negocie_loyers() THEN
+    RAISE EXCEPTION 'Seule une personne habilitée refuse une négociation.' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NEW.statut <> 'en_cours' THEN NEW.decide_par := email_courant(); NEW.decide_le := now(); END IF;
+  RETURN NEW;
+END
+$$;
+
+-- Suivi d'alerte : la clé, la résidence et le code ne changent jamais.
+CREATE OR REPLACE FUNCTION controle_loyers_suivi() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF (NEW.cle, NEW.dossier, NEW.code) IS DISTINCT FROM (OLD.cle, OLD.dossier, OLD.code) THEN
+    RAISE EXCEPTION 'Seuls le statut, le commentaire et le montant d’une alerte se modifient.' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION journal_loyers() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE o jsonb := CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE to_jsonb(OLD) END;
+        n jsonb := CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE to_jsonb(NEW) END;
+        x jsonb := coalesce(n, o);
+BEGIN
+  IF TG_OP = 'UPDATE' AND (o - 'modifie_le' - 'modifie_par') = (n - 'modifie_le' - 'modifie_par') THEN RETURN NULL; END IF;
+  INSERT INTO loyers_journal (objet, cle, dossier, action, avant, apres, par)
+  VALUES (TG_TABLE_NAME, coalesce(x ->> 'id', x ->> 'dossier', x ->> 'email'), nullif(x ->> 'dossier', ''),
+          lower(TG_OP), o, n, email_courant());
+  RETURN NULL;
+END
+$$;
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['loyers_parametres', 'loyers_residences', 'loyers_hypotheses', 'loyers_paliers', 'loyers_negociations', 'loyers_suivi'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_trace', t);
+    EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION trace_loyers()', t || '_trace', t);
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['loyers_officiel', 'loyers_habilitations'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_trace', t);
+    EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION trace_loyers()', t || '_trace', t);
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['loyers_parametres', 'loyers_residences', 'loyers_hypotheses', 'loyers_paliers', 'loyers_officiel',
+                           'loyers_negociations', 'loyers_suivi', 'loyers_habilitations'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_journal', t);
+    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION journal_loyers()', t || '_journal', t);
+  END LOOP;
+END
+$$;
+DROP TRIGGER IF EXISTS loyers_paliers_controle ON loyers_paliers;
+CREATE TRIGGER loyers_paliers_controle BEFORE INSERT OR UPDATE ON loyers_paliers FOR EACH ROW EXECUTE FUNCTION controle_loyers_palier();
+DROP TRIGGER IF EXISTS loyers_hypotheses_controle ON loyers_hypotheses;
+CREATE TRIGGER loyers_hypotheses_controle BEFORE UPDATE ON loyers_hypotheses FOR EACH ROW EXECUTE FUNCTION controle_loyers_hypothese();
+DROP TRIGGER IF EXISTS loyers_officiel_controle ON loyers_officiel;
+CREATE TRIGGER loyers_officiel_controle BEFORE INSERT OR UPDATE ON loyers_officiel FOR EACH ROW EXECUTE FUNCTION controle_loyers_officiel();
+DROP TRIGGER IF EXISTS loyers_negociations_controle ON loyers_negociations;
+CREATE TRIGGER loyers_negociations_controle BEFORE INSERT OR UPDATE ON loyers_negociations FOR EACH ROW EXECUTE FUNCTION controle_loyers_negociation();
+DROP TRIGGER IF EXISTS loyers_suivi_controle ON loyers_suivi;
+CREATE TRIGGER loyers_suivi_controle BEFORE UPDATE ON loyers_suivi FOR EACH ROW EXECUTE FUNCTION controle_loyers_suivi();
+
+-- ---------------------------------------------------------------------------------------------- validation
+-- Valide une négociation en cours : crée (ou remplace) le palier du mois d'effet dans l'hypothèse choisie, ou
+-- dans une nouvelle hypothèse « Loyer négocié » (calendrier repris de l'hypothèse officielle à cette date), et,
+-- si demandé, la rend officielle à partir du mois d'effet. Tout ou rien. Renvoie l'identifiant du palier.
+CREATE OR REPLACE FUNCTION loyers_valider_negociation(p_id bigint, p_hypothese bigint DEFAULT NULL,
+                                                      p_officielle boolean DEFAULT NULL, p_commentaire text DEFAULT '')
+RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE n loyers_negociations; h_id bigint; ref loyers_hypotheses; pal bigint; off boolean;
+BEGIN
+  SELECT * INTO n FROM loyers_negociations WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND OR NOT voit_dossier(n.dossier) THEN
+    RAISE EXCEPTION 'Négociation introuvable.' USING ERRCODE = 'no_data_found';
+  END IF;
+  IF NOT negocie_loyers() THEN
+    RAISE EXCEPTION 'Seule une personne habilitée valide une négociation.' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF n.statut <> 'en_cours' THEN
+    RAISE EXCEPTION 'Négociation déjà décidée.' USING ERRCODE = 'check_violation';
+  END IF;
+  h_id := coalesce(p_hypothese, n.hypothese_id);
+  off := coalesce(p_officielle, n.rendre_officielle);
+  IF h_id IS NULL THEN
+    SELECT h.* INTO ref FROM loyers_officiel o JOIN loyers_hypotheses h ON h.id = o.hypothese_id
+     WHERE o.dossier = n.dossier AND o.mois_effet <= n.mois_effet ORDER BY o.mois_effet DESC, o.id DESC LIMIT 1;
+    INSERT INTO loyers_hypotheses (dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire)
+    VALUES (n.dossier, 'Loyer négocié', 'negocie', coalesce(ref.periodicite, 'M'), coalesce(ref.terme, 'echoir'),
+            coalesce(ref.decalage, 0), coalesce(ref.mois_depart, n.mois_effet),
+            coalesce(ref.taux_tva, (SELECT tva_defaut FROM loyers_parametres WHERE id = 1), 0),
+            'Créée par la négociation ' || n.id)
+    RETURNING id INTO h_id;
+  ELSIF NOT EXISTS (SELECT 1 FROM loyers_hypotheses WHERE id = h_id AND dossier = n.dossier) THEN
+    RAISE EXCEPTION 'L’hypothèse choisie n’est pas une hypothèse de cette résidence.' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO loyers_paliers (hypothese_id, mois_effet, montant_annuel, motif, negociation_id)
+  VALUES (h_id, n.mois_effet, n.montant_annuel, left('Négociation : ' || n.objet, 500), n.id)
+  ON CONFLICT (hypothese_id, mois_effet) DO UPDATE SET montant_annuel = EXCLUDED.montant_annuel, motif = EXCLUDED.motif,
+    negociation_id = EXCLUDED.negociation_id
+  RETURNING id INTO pal;
+  IF off THEN
+    INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif)
+    VALUES (n.dossier, h_id, n.mois_effet, left('Négociation validée : ' || n.objet, 500))
+    ON CONFLICT (dossier, mois_effet) DO UPDATE SET hypothese_id = EXCLUDED.hypothese_id, motif = EXCLUDED.motif;
+  END IF;
+  PERFORM set_config('zen.loyers_validation', '1', true);
+  UPDATE loyers_negociations SET statut = 'validee', hypothese_id = h_id, rendre_officielle = off, palier_id = pal,
+         decision_commentaire = left(coalesce(p_commentaire, ''), 2000), decide_par = email_courant(), decide_le = now()
+   WHERE id = n.id;
+  PERFORM set_config('zen.loyers_validation', '', true);
+  RETURN pal;
+END
+$$;
+
+-- ---------------------------------------------------------------------------------------------- règles par ligne
+ALTER TABLE loyers_parametres    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_residences    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_hypotheses    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_paliers       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_officiel      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_negociations  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_suivi         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_habilitations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyers_journal       ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS loyers_parametres_lecture ON loyers_parametres;
+CREATE POLICY loyers_parametres_lecture ON loyers_parametres FOR SELECT TO authenticated USING (role_courant() IS NOT NULL);
+DROP POLICY IF EXISTS loyers_parametres_admin ON loyers_parametres;
+CREATE POLICY loyers_parametres_admin ON loyers_parametres FOR UPDATE TO authenticated
+  USING (est_administrateur()) WITH CHECK (est_administrateur());
+
+DROP POLICY IF EXISTS loyers_residences_lecture ON loyers_residences;
+CREATE POLICY loyers_residences_lecture ON loyers_residences FOR SELECT TO authenticated USING (voit_dossier(dossier));
+DROP POLICY IF EXISTS loyers_residences_admin ON loyers_residences;
+CREATE POLICY loyers_residences_admin ON loyers_residences FOR ALL TO authenticated
+  USING (est_administrateur()) WITH CHECK (est_administrateur());
+
+DROP POLICY IF EXISTS loyers_hypotheses_lecture ON loyers_hypotheses;
+CREATE POLICY loyers_hypotheses_lecture ON loyers_hypotheses FOR SELECT TO authenticated USING (voit_dossier(dossier));
+DROP POLICY IF EXISTS loyers_hypotheses_ajout ON loyers_hypotheses;
+CREATE POLICY loyers_hypotheses_ajout ON loyers_hypotheses FOR INSERT TO authenticated WITH CHECK (saisit_loyers(dossier));
+DROP POLICY IF EXISTS loyers_hypotheses_modif ON loyers_hypotheses;
+CREATE POLICY loyers_hypotheses_modif ON loyers_hypotheses FOR UPDATE TO authenticated
+  USING (saisit_loyers(dossier)) WITH CHECK (saisit_loyers(dossier));
+DROP POLICY IF EXISTS loyers_hypotheses_suppr ON loyers_hypotheses;
+CREATE POLICY loyers_hypotheses_suppr ON loyers_hypotheses FOR DELETE TO authenticated USING (est_administrateur());
+
+DROP POLICY IF EXISTS loyers_paliers_lecture ON loyers_paliers;
+CREATE POLICY loyers_paliers_lecture ON loyers_paliers FOR SELECT TO authenticated USING (voit_dossier(dossier));
+DROP POLICY IF EXISTS loyers_paliers_ecriture ON loyers_paliers;
+CREATE POLICY loyers_paliers_ecriture ON loyers_paliers FOR ALL TO authenticated
+  USING (saisit_loyers(dossier)) WITH CHECK (saisit_loyers(dossier));
+
+DROP POLICY IF EXISTS loyers_officiel_lecture ON loyers_officiel;
+CREATE POLICY loyers_officiel_lecture ON loyers_officiel FOR SELECT TO authenticated USING (voit_dossier(dossier));
+DROP POLICY IF EXISTS loyers_officiel_ecriture ON loyers_officiel;
+CREATE POLICY loyers_officiel_ecriture ON loyers_officiel FOR ALL TO authenticated
+  USING (negocie_loyers() AND voit_dossier(dossier)) WITH CHECK (negocie_loyers() AND voit_dossier(dossier));
+
+DROP POLICY IF EXISTS loyers_negociations_lecture ON loyers_negociations;
+CREATE POLICY loyers_negociations_lecture ON loyers_negociations FOR SELECT TO authenticated USING (voit_dossier(dossier));
+DROP POLICY IF EXISTS loyers_negociations_ajout ON loyers_negociations;
+CREATE POLICY loyers_negociations_ajout ON loyers_negociations FOR INSERT TO authenticated WITH CHECK (saisit_loyers(dossier));
+DROP POLICY IF EXISTS loyers_negociations_modif ON loyers_negociations;
+CREATE POLICY loyers_negociations_modif ON loyers_negociations FOR UPDATE TO authenticated
+  USING ((negocie_loyers() AND voit_dossier(dossier)) OR (cree_par = email_courant() AND saisit_loyers(dossier)))
+  WITH CHECK ((negocie_loyers() AND voit_dossier(dossier)) OR (cree_par = email_courant() AND saisit_loyers(dossier)));
+DROP POLICY IF EXISTS loyers_negociations_suppr ON loyers_negociations;
+CREATE POLICY loyers_negociations_suppr ON loyers_negociations FOR DELETE TO authenticated USING (est_administrateur());
+
+DROP POLICY IF EXISTS loyers_suivi_lecture ON loyers_suivi;
+CREATE POLICY loyers_suivi_lecture ON loyers_suivi FOR SELECT TO authenticated USING (voit_dossier(dossier));
+DROP POLICY IF EXISTS loyers_suivi_ajout ON loyers_suivi;
+CREATE POLICY loyers_suivi_ajout ON loyers_suivi FOR INSERT TO authenticated WITH CHECK (saisit_loyers(dossier));
+DROP POLICY IF EXISTS loyers_suivi_modif ON loyers_suivi;
+CREATE POLICY loyers_suivi_modif ON loyers_suivi FOR UPDATE TO authenticated
+  USING (saisit_loyers(dossier)) WITH CHECK (saisit_loyers(dossier));
+DROP POLICY IF EXISTS loyers_suivi_suppr ON loyers_suivi;
+CREATE POLICY loyers_suivi_suppr ON loyers_suivi FOR DELETE TO authenticated USING (est_administrateur());
+
+DROP POLICY IF EXISTS loyers_habilitations_lecture ON loyers_habilitations;
+CREATE POLICY loyers_habilitations_lecture ON loyers_habilitations FOR SELECT TO authenticated USING (role_courant() IS NOT NULL);
+DROP POLICY IF EXISTS loyers_habilitations_admin ON loyers_habilitations;
+CREATE POLICY loyers_habilitations_admin ON loyers_habilitations FOR ALL TO authenticated
+  USING (est_administrateur()) WITH CHECK (est_administrateur());
+
+DROP POLICY IF EXISTS loyers_journal_lecture ON loyers_journal;
+CREATE POLICY loyers_journal_lecture ON loyers_journal FOR SELECT TO authenticated
+  USING (CASE WHEN dossier IS NULL THEN role_courant() IS NOT NULL ELSE voit_dossier(dossier) END);
+
+REVOKE ALL ON loyers_parametres, loyers_residences, loyers_hypotheses, loyers_paliers, loyers_officiel,
+              loyers_negociations, loyers_suivi, loyers_habilitations, loyers_journal FROM anon;
+REVOKE ALL ON FUNCTION loyers_valider_negociation(bigint, bigint, boolean, text) FROM PUBLIC, anon;
+GRANT SELECT, UPDATE ON loyers_parametres TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON loyers_residences, loyers_hypotheses, loyers_paliers, loyers_officiel,
+      loyers_negociations, loyers_suivi, loyers_habilitations TO authenticated;
+GRANT SELECT ON loyers_journal TO authenticated;
+GRANT EXECUTE ON FUNCTION loyers_valider_negociation(bigint, bigint, boolean, text) TO authenticated;
+
 -- ===================== scripts/donnees_test.sql =====================
 -- Données de départ de la phase test (lots 12 et 13). Tout est fictif sauf les deux adresses
 -- autorisées par la décision 0004. Peut être relancé sans créer de doublons.
@@ -2364,6 +2805,49 @@ SELECT 'benjamin.gagneur@zenitude-groupe.com', 'GRP-SENIORS'
 WHERE NOT EXISTS (SELECT 1 FROM parcs
                   WHERE utilisateur_email = 'benjamin.gagneur@zenitude-groupe.com'
                     AND groupe_id = 'GRP-SENIORS');
+
+-- Lot 39 : loyers fictifs des résidences de démonstration (zenitude/loyers/calcul.py, sql_demo).
+DELETE FROM loyers_negociations WHERE dossier LIKE 'DEMO-%';
+DELETE FROM loyers_officiel WHERE dossier LIKE 'DEMO-%';
+DELETE FROM loyers_hypotheses WHERE dossier LIKE 'DEMO-%';
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900001, 'DEMO-2001', 'Loyer initial (bail)', 'initial', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900002, 'DEMO-2001', 'Loyer fixé par le tribunal', 'tribunal', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900003, 'DEMO-2001', 'Loyer négocié', 'negocie', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900004, 'DEMO-2002', 'Loyer initial (bail)', 'initial', 'T', 'echu', 0, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900005, 'DEMO-2003', 'Loyer initial (bail)', 'initial', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900006, 'DEMO-2004', 'Loyer initial (bail)', 'initial', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900007, 'DEMO-2005', 'Loyer initial (bail)', 'initial', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900008, 'DEMO-2005', 'Loyer budget', 'budget', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900009, 'DEMO-2006', 'Loyer initial (bail)', 'initial', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900010, 'DEMO-2008', 'Loyer initial (bail)', 'initial', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_hypotheses (id, dossier, libelle, type, periodicite, terme, decalage, mois_depart, taux_tva, commentaire) OVERRIDING SYSTEM VALUE VALUES (900011, 'DEMO-2008', 'Loyer fixé par le tribunal', 'tribunal', 'M', 'echoir', 1, '2025-10', 0, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900001, 900001, '2025-10', 33000000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900002, 900002, '2025-10', 31000000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900003, 900003, '2026-04', 30000000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900004, 900004, '2025-10', 20000000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900005, 900005, '2025-10', 23500000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900006, 900006, '2025-10', 26500000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900007, 900007, '2025-10', 20600000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900008, 900008, '2025-10', 21000000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900009, 900009, '2025-10', 16000000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900010, 900009, '2026-10', 16320000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900011, 900010, '2025-10', 22600000, 'fictif');
+INSERT INTO loyers_paliers (id, hypothese_id, mois_effet, montant_annuel, motif) OVERRIDING SYSTEM VALUE VALUES (900012, 900011, '2026-01', 21500000, 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2001', 900001, '2025-10', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2001', 900003, '2026-04', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2002', 900004, '2025-10', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2003', 900005, '2025-10', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2004', 900006, '2025-10', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2005', 900007, '2025-10', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2006', 900009, '2025-10', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2008', 900010, '2025-10', 'fictif');
+INSERT INTO loyers_officiel (dossier, hypothese_id, mois_effet, motif) VALUES ('DEMO-2008', 900011, '2026-01', 'fictif');
+SELECT set_config('zen.loyers_validation', '1', false);
+INSERT INTO loyers_negociations (dossier, objet, hypothese_id, montant_annuel, mois_effet, rendre_officielle, statut, commentaire, decision_commentaire, palier_id) VALUES ('DEMO-2001', 'Baisse demandée aux copropriétaires (fictif)', 900003, 30000000, '2026-04', true, 'validee', 'fictif', 'Accord de l’assemblée (fictif)', 900003);
+INSERT INTO loyers_negociations (dossier, objet, hypothese_id, montant_annuel, mois_effet, rendre_officielle, statut, commentaire, decision_commentaire, palier_id) VALUES ('DEMO-2003', 'Renégociation à l’échéance du bail (fictif)', NULL, 22300000, '2027-01', true, 'en_cours', 'fictif', '', NULL);
+SELECT set_config('zen.loyers_validation', '', false);
+SELECT setval(pg_get_serial_sequence('loyers_hypotheses', 'id'), greatest((SELECT max(id) FROM loyers_hypotheses), 1));
+SELECT setval(pg_get_serial_sequence('loyers_paliers', 'id'), greatest((SELECT max(id) FROM loyers_paliers), 1));
 
 -- ===================== scripts/lot18_residence_test.sql =====================
 -- Lot 18 (décision 0011) : résidence du dossier Pennylane de test (PENNY-TEST).

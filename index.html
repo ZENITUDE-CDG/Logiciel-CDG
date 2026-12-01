@@ -791,7 +791,7 @@ var SOUS = {
   budgets: [["budgets", "Budgets"]], rapports: [["rapport_activite", "Rapport mensuel"], ["prompts", "Prompts Claude"]]
 };
 /* Menu latéral : ordre, libellés et icônes (lot 10 ; ordre du lot 17 : Résidence, Import et paramètres, Tableaux de bord, Ajustements, Trésorerie, Budgets, Rapports ;
-   lot 24 : Comptabilité juste avant Trésorerie ; lot 26 : Social juste après Comptabilité, réservé aux administrateurs) */
+   lot 24 : Comptabilité juste avant Trésorerie ; lot 26 : Social juste après Comptabilité, réservé aux administrateurs ; lot 39 : Loyers juste après Comptabilité) */
 var MENU = [
   ["residence", "Société", "M4 17V4.5L10 3l6 1.5V17M2.5 17h15M8 7.5h1.5M11 7.5h1.5M8 11h1.5M11 11h1.5M9 17v-3h2v3"],
   ["import", "Import et paramètres", "M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M3.5 13.5v2A1.5 1.5 0 005 17h10a1.5 1.5 0 001.5-1.5v-2"],
@@ -8477,6 +8477,701 @@ function appliquerTheme(t) {
 document.querySelectorAll("[data-theme-cycle]").forEach(function (b) { b.addEventListener("click", function () { appliquerTheme(SUITE_THEME[themeChoisi()]); }); });
 appliquerTheme(themeChoisi());
 ajCharger();
+/* ======================================================================================
+   Lot 39 : loyers versés aux copropriétaires (décision 0031, règles docs/loyers.md).
+   Suivi global par résidence (jamais par copropriétaire) : loyers de référence (hypothèses datées), loyer
+   officiel choisi par période, négociations, comparaison avec le comptabilisé (classe 6) et le payé (compte 5).
+   Calculs : mêmes règles que zenitude/loyers/calcul.py (tests/test_lot39_page.py compare les deux).
+   La base garde les saisies, les statuts d'alerte et le journal (migration 022) ; aucun montant calculé.
+   ====================================================================================== */
+SOUS.loyers = [["lo_suivi", "Suivi des loyers"], ["lo_alertes", "Écarts et alertes"], ["lo_references", "Loyers de référence"],
+  ["lo_negociations", "Négociations"], ["lo_parametres", "Paramètres des loyers"]];
+MENU.splice(MENU.findIndex(function (m) { return m[0] === "comptabilite"; }) + 1, 0,
+  ["loyers", "Loyers", "M3 9.5L10 4l7 5.5M5 8.5V16.5h10V8.5M8.5 16.5v-4h3v4"]);
+["lo_suivi", "lo_alertes", "lo_references"].forEach(function (x) { PAGES_PERIODE.push(x); });
+["lo_suivi", "lo_alertes", "lo_references", "lo_negociations", "lo_parametres"].forEach(function (x) { PAGES_SANS_VUE.push(x); });
+
+var LO_PERIODES = { M: 1, T: 3, S: 6, A: 12 };
+var LO_LIB_PER = { M: "mensuel", T: "trimestriel", S: "semestriel", A: "annuel" }, LO_LIB_ECH = { M: "mensuelle", T: "trimestrielle", S: "semestrielle", A: "annuelle" };
+var LO_TYPES = { initial: "Loyer initial (bail)", tribunal: "Loyer fixé par le tribunal", negocie: "Loyer négocié", budget: "Loyer budget", autre: "Autre hypothèse" };
+var LO_PARAM_DEFAUT = { comptes_charges: ["6132"], comptes_exclus: [], comptes_banque: ["512"], seuil_pct: "1", seuil_montant: 5000, delai_retard: 1, tva_defaut: "0" };
+var LO_CODES = { L1: ["Loyer officiel absent", "Aucun loyer officiel pour ce mois réalisé"], L2: ["Comptabilisé différent du loyer officiel", "Classe 6 sur une période du bail terminée"],
+  L3: ["Échéance en retard", "Reste à payer après le délai de tolérance"], L4: ["Paiements supérieurs aux échéances", "Avance ou trop-payé depuis le début du suivi"] };
+var LO_STATUTS = { a_traiter: ["À traiter", "att"], explique: ["Expliqué", "ok"], a_corriger: ["À corriger", "ko"], ignore: ["Ignorée", "ko"] };
+var LO_NEG = { en_cours: ["En cours", "att"], validee: ["Validée", "ok"], refusee: ["Refusée", "ko"], abandonnee: ["Abandonnée", "ko"] };
+var LO_LOCAL = "zen-loyers";
+var LO = { hyp: [], pal: [], off: [], res: {}, neg: [], suivi: [], hab: [], journal: [], param: {}, cache: {}, paie: {}, v: 0 };
+
+/* ---------- Chargement et enregistrement ---------- */
+function loNormHyp(h) { return Object.assign({}, h, { id: +h.id, decalage: +h.decalage || 0, taux_tva: String(h.taux_tva == null ? "0" : h.taux_tva), archivee: !!h.archivee }); }
+function loNormPal(p) { return Object.assign({}, p, { id: +p.id, hypothese_id: +p.hypothese_id, montant_annuel: +p.montant_annuel, negociation_id: p.negociation_id == null ? null : +p.negociation_id }); }
+function loNormOff(o) { return Object.assign({}, o, { id: +o.id, hypothese_id: +o.hypothese_id }); }
+function loNormNeg(n) { return Object.assign({}, n, { statut: LO_NEG[n.statut] ? n.statut : "en_cours", id: +n.id, montant_annuel: +n.montant_annuel, hypothese_id: n.hypothese_id == null ? null : +n.hypothese_id, palier_id: n.palier_id == null ? null : +n.palier_id }); }
+function loNormParam(q) {
+  q = Object.assign({}, LO_PARAM_DEFAUT, q || {});
+  return { comptes_charges: (q.comptes_charges || []).slice(), comptes_exclus: (q.comptes_exclus || []).slice(), comptes_banque: (q.comptes_banque || []).slice(),
+    seuil_pct: String(q.seuil_pct), seuil_montant: +q.seuil_montant, delai_retard: +q.delai_retard, tva_defaut: String(q.tva_defaut), modifie_par: q.modifie_par, modifie_le: q.modifie_le };
+}
+function loNormRes(liste) { var o = {}; (liste || []).forEach(function (r) { o[r.dossier] = { dossier: r.dossier, comptes_charges: r.comptes_charges && r.comptes_charges.length ? r.comptes_charges.slice() : null,
+  tiers_bailleurs: (r.tiers_bailleurs || []).slice(), debut_suivi: r.debut_suivi || null, commentaire: r.commentaire || "", modifie_par: r.modifie_par, modifie_le: r.modifie_le }; }); return o; }
+function loCharger() {
+  var x;
+  if (enLigne()) x = { hyp: D.loyers_hypotheses, pal: D.loyers_paliers, off: D.loyers_officiel, res: D.loyers_residences, neg: D.loyers_negociations, suivi: D.loyers_suivi,
+    hab: D.loyers_habilitations, journal: D.loyers_journal, param: (D.loyers_parametres || [])[0] };
+  else {
+    try { x = JSON.parse(localStorage.getItem(LO_LOCAL)); } catch (e) { x = null; }
+    if (!x || !Array.isArray(x.hyp)) { var dp = D.loyers_depart || {}; x = { hyp: dp.hypotheses, pal: dp.paliers, off: dp.officiels, res: [], neg: dp.negociations, suivi: [], hab: [], journal: [], param: dp.parametres }; }
+    else x.res = Object.keys(x.res || {}).map(function (k) { return x.res[k]; });
+  }
+  LO.hyp = (x.hyp || []).map(loNormHyp); LO.pal = (x.pal || []).map(loNormPal); LO.off = (x.off || []).map(loNormOff); LO.neg = (x.neg || []).map(loNormNeg);
+  LO.res = loNormRes(x.res); LO.suivi = (x.suivi || []).slice(); LO.hab = (x.hab || []).slice(); LO.journal = (x.journal || []).slice(); LO.param = loNormParam(x.param);
+  loIndexer();
+}
+function loIndexer() {
+  LO.palPar = {}; LO.pal.slice().sort(function (a, b) { return a.mois_effet < b.mois_effet ? -1 : a.mois_effet > b.mois_effet ? 1 : a.id - b.id; })
+    .forEach(function (p) { (LO.palPar[p.hypothese_id] = LO.palPar[p.hypothese_id] || []).push(p); });
+  LO.offPar = {}; LO.off.slice().sort(function (a, b) { return a.mois_effet < b.mois_effet ? -1 : a.mois_effet > b.mois_effet ? 1 : a.id - b.id; })
+    .forEach(function (o) { (LO.offPar[o.dossier] = LO.offPar[o.dossier] || []).push(o); });
+  LO.H = {}; LO.hyp.forEach(function (h) { LO.H[h.id] = h; });
+  LO.cache = {}; LO.paie = {}; LO.v++;
+}
+function loSauverLocal() { try { localStorage.setItem(LO_LOCAL, JSON.stringify({ hyp: LO.hyp, pal: LO.pal, off: LO.off, res: LO.res, neg: LO.neg, suivi: LO.suivi, hab: LO.hab, journal: LO.journal.slice(0, 1000), param: LO.param })); } catch (e) {} }
+function loMigration() { return !enLigne() || !!D.lot39; }
+function loMoi() { return D.enLigne ? D.enLigne.email : (etat.utilisateur && etat.utilisateur.mail) || ""; }
+function loHabilite() { return !enLigne() || estAdmin() || LO.hab.some(function (h) { return h.email === D.enLigne.email; }); }
+function loSaisit() { if (!enLigne()) return true; var r = roleEnLigne(); return r === "administrateur" || r === "collaborateur" || loHabilite(); }
+function loParametre() { return !enLigne() || estAdmin(); }
+function loRecharger() {
+  if (!enLigne()) { loIndexer(); loSauverLocal(); return Promise.resolve(); }
+  return Promise.all([lireOuNull(ZCLIENT.from("loyers_parametres").select("*")), lireTout(function () { return ZCLIENT.from("loyers_hypotheses").select("*").order("id"); }, true),
+    lireTout(function () { return ZCLIENT.from("loyers_paliers").select("*").order("id"); }, true), lireTout(function () { return ZCLIENT.from("loyers_officiel").select("*").order("id"); }, true),
+    lireFacultatif(ZCLIENT.from("loyers_residences").select("*")), lireTout(function () { return ZCLIENT.from("loyers_negociations").select("*").order("id"); }, true),
+    lireTout(function () { return ZCLIENT.from("loyers_suivi").select("*").order("id"); }, true), lireFacultatif(ZCLIENT.from("loyers_habilitations").select("*").order("email")),
+    lireFacultatif(ZCLIENT.from("loyers_journal").select("*").order("id", { ascending: false }).limit(500))])
+    .then(function (r) { D.loyers_parametres = r[0] || []; D.loyers_hypotheses = r[1] || []; D.loyers_paliers = r[2] || []; D.loyers_officiel = r[3] || []; D.loyers_residences = r[4] || [];
+      D.loyers_negociations = r[5] || []; D.loyers_suivi = r[6] || []; D.loyers_habilitations = r[7] || []; D.loyers_journal = r[8] || []; loCharger(); });
+}
+/* Écriture : en ligne dans la base (elle seule juge des droits), puis relecture ; en local dans le navigateur. */
+function loAgir(enBase, enLocal) {
+  var p = enLigne() ? Promise.resolve().then(enBase) : Promise.resolve().then(enLocal);
+  return p.then(loRecharger).then(function () { majContenu(); });
+}
+function loJournalLocal(objet, x, action, avant) { LO.journal.unshift({ id: Date.now() + Math.random(), objet: objet, cle: String(x.id || x.dossier || x.email || ""), dossier: x.dossier || null, action: action, avant: avant || null, apres: action === "delete" ? null : JSON.parse(JSON.stringify(x)), par: loMoi(), le: new Date().toISOString() }); }
+var LO_ID = 0;
+function loNouvelId(liste) { var m = 0; liste.forEach(function (x) { if (+x.id > m) m = +x.id; }); return Math.max(m + 1, ++LO_ID); }
+function loTrace(x, cree) { var q = loMoi(), le = new Date().toISOString(); if (cree) { x.cree_par = q; x.cree_le = le; } x.modifie_par = q; x.modifie_le = le; return x; }
+
+/* ---------- Règles de calcul (mêmes règles que zenitude/loyers/calcul.py) ---------- */
+function loIdx(m) { return +m.slice(0, 4) * 12 + (+m.slice(5, 7)) - 1; }
+function loMoisDe(i) { var a = Math.floor(i / 12), mo = i - a * 12 + 1; return (a < 1000 ? ("000" + a).slice(-4) : String(a)) + "-" + (mo < 10 ? "0" : "") + mo; }
+function loDiv(n, d) { var s = n < 0 ? -1 : 1, a = Math.abs(n), q = Math.floor(a / d), r = a - q * d; if (2 * r >= d) q += 1; return s * q; }
+function loPoints(t) { return Math.round(parseFloat(String(t).replace(",", ".")) * 100); }
+function loTva(ht, taux) { return ht + loDiv(ht * loPoints(taux), 10000); }
+function loTol(x) { return Math.max(+LO.param.seuil_montant, loDiv(Math.abs(x) * loPoints(LO.param.seuil_pct), 10000)); }
+function loCommence(c, prefixes) { return prefixes.some(function (p) { return c.indexOf(p) === 0; }); }
+function loMod(a, n) { return ((a % n) + n) % n; }
+function loHypDe(d) { return LO.hyp.filter(function (h) { return h.dossier === d; }).sort(function (a, b) { return a.id - b.id; }); }
+function loPalier(hid, m) { var x = null; (LO.palPar[hid] || []).forEach(function (p) { if (p.mois_effet <= m) x = p; }); return x; }
+function loCharge(hid, m) { var p = loPalier(hid, m); if (!p) return null; var a = p.montant_annuel, k = loMod(loIdx(m) - loIdx(p.mois_effet), 12); return loDiv(a * (k + 1), 12) - loDiv(a * k, 12); }
+function loOffDe(d, m) { var x = null; (LO.offPar[d] || []).forEach(function (o) { if (o.mois_effet <= m) x = o; }); return x; }
+function loOfficielle(d, m) { var o = loOffDe(d, m); return o && LO.H[o.hypothese_id] ? o.hypothese_id : null; }
+function loAttendu(d, m) { var h = loOfficielle(d, m); return h === null ? null : loCharge(h, m); }
+function loEcheancesDues(d, m) {
+  var out = [], e = loIdx(m);
+  loHypDe(d).forEach(function (h) {
+    var L = LO_PERIODES[h.periodicite], s = e - h.decalage - (h.terme === "echu" ? L : 0);
+    if (loMod(s - loIdx(h.mois_depart), L)) return;
+    var debut = loMoisDe(s); if (loOfficielle(d, debut) !== h.id) return;
+    var ht = 0, vu = false; for (var k = s; k < s + L; k++) { var v = loCharge(h.id, loMoisDe(k)); if (v !== null) { ht += v; vu = true; } }
+    if (!vu) return;
+    out.push({ hyp: h.id, debut: debut, fin: loMoisDe(s + L - 1), du: m, ht: ht, ttc: loTva(ht, h.taux_tva) });
+  });
+  return out;
+}
+function loComptes(d) { var r = LO.res[d]; return r && r.comptes_charges && r.comptes_charges.length ? r.comptes_charges : LO.param.comptes_charges; }
+function loEstLoyer(d, c) { return loCommence(c, loComptes(d)) && !loCommence(c, LO.param.comptes_exclus); }
+function loRealise(d, m) { return m <= D.meta.dernier_mois_importe && !!(COUV[d] && COUV[d][m]); }
+function loCompta(d, m) {
+  if (!loRealise(d, m)) return null;
+  var t = 0, X = (ECR[d] || {})[m] || {}; Object.keys(X).forEach(function (c) { if (loEstLoyer(d, c)) X[c].forEach(function (r) { t -= r[6]; }); }); return t;
+}
+function loPaiements(d) {
+  if (LO.paie[d]) return LO.paie[d];
+  var pieces = {}, ordre = [];
+  (D.ecritures[d] || []).forEach(function (r) { if (!pieces[r[3]]) { pieces[r[3]] = []; ordre.push(r[3]); } pieces[r[3]].push(r); });
+  var lettres = {}, tiers = {}, banque = LO.param.comptes_banque;
+  ordre.forEach(function (k) { var L = pieces[k]; if (L.some(function (r) { return loEstLoyer(d, r[4]); })) L.forEach(function (r) { if (r[4].indexOf("40") === 0 && r[8]) lettres[r[8]] = 1; }); });
+  ((LO.res[d] || {}).tiers_bailleurs || []).forEach(function (t) { tiers[t] = 1; });
+  var out = {};
+  ordre.forEach(function (k) { var L = pieces[k], bq = L.filter(function (r) { return loCommence(r[4], banque); }); if (!bq.length) return;
+    var ok = L.some(function (r) { return loEstLoyer(d, r[4]); }) || L.some(function (r) { return r[4].indexOf("40") === 0 && ((r[8] && lettres[r[8]]) || (r[7] && tiers[r[7]])); });
+    if (ok) bq.forEach(function (r) { (out[r[1].slice(0, 7)] = out[r[1].slice(0, 7)] || []).push(r); }); });
+  LO.paie[d] = out; return out;
+}
+function loPaye(d, m) { if (!loRealise(d, m)) return null; var t = 0; (loPaiements(d)[m] || []).forEach(function (r) { t += r[6]; }); return t; }
+function loDebutSuivi(d) { var r = LO.res[d]; if (r && r.debut_suivi) return r.debut_suivi; var c = ((D.calcul.couverts || {})[d] || []).slice().sort(); return c.length ? c[0] : null; }
+function loAnalyser(d, mois) {
+  var k = d + "|" + mois.join(","); if (LO.cache[k]) return LO.cache[k];
+  var aOff = !!(LO.offPar[d] && LO.offPar[d].length), lignes = mois.map(function (m) {
+    var ech = loEcheancesDues(d, m);
+    return { mois: m, officielle: loOfficielle(d, m), attendu: loAttendu(d, m), compta: loCompta(d, m), echeances: aOff ? ech.reduce(function (s, x) { return s + x.ttc; }, 0) : null, paye: loPaye(d, m), realise: loRealise(d, m) };
+  });
+  var real = mois.filter(function (m) { return m <= D.meta.dernier_mois_importe; }), T = real.length ? real[real.length - 1] : null, S = loDebutSuivi(d);
+  var res = { dossier: d, lignes: lignes, arrete: T, debut_suivi: S, echeances: [], paye_suivi: null, du_suivi: null, reste: null, retard: null, alertes: [] }, al = res.alertes;
+  for (var i = 0; i < lignes.length; i++) { var x = lignes[i]; if (x.realise && x.attendu === null) { al.push({ cle: "L1|" + d + "|" + x.mois, code: "L1", dossier: d, debut: x.mois, fin: x.mois, attendu: null, constate: x.compta, ecart: null }); break; } }
+  if (T === null || S === null || S > T || !aOff) { LO.cache[k] = res; return res; }
+  var E = [], paye = 0;
+  for (var j = loIdx(S); j <= loIdx(T); j++) { var m = loMoisDe(j); E = E.concat(loEcheancesDues(d, m)); var v = loPaye(d, m); if (v !== null) paye += v; }
+  var restePaye = paye, lim = loIdx(T) - (+LO.param.delai_retard), retard = 0;
+  E.forEach(function (x) {
+    var pris = Math.max(0, Math.min(x.ttc, restePaye)); restePaye -= pris; x.paye = pris; x.reste = x.ttc - pris;
+    x.en_retard = loIdx(x.du) <= lim && x.reste > 0;
+    if (x.en_retard) { retard += x.reste;
+      if (x.reste > loTol(x.ttc)) al.push({ cle: "L3|" + d + "|" + x.du + "|" + x.debut, code: "L3", dossier: d, debut: x.debut, fin: x.fin, du: x.du, attendu: x.ttc, constate: x.paye, ecart: -x.reste }); }
+  });
+  var du = E.reduce(function (s, x) { return s + x.ttc; }, 0);
+  res.echeances = E; res.paye_suivi = paye; res.du_suivi = du; res.reste = du - paye; res.retard = retard;
+  var ref = E.length ? E[E.length - 1].ttc : 0;
+  if (paye - du > loTol(ref)) al.push({ cle: "L4|" + d + "|" + T, code: "L4", dossier: d, debut: S, fin: T, attendu: du, constate: paye, ecart: paye - du });
+  var vus = {};
+  mois.forEach(function (m) {
+    if (m > T || m < S) return;
+    var hid = loOfficielle(d, m); if (hid === null) return;
+    var h = LO.H[hid], L = LO_PERIODES[h.periodicite], s = loIdx(m) - loMod(loIdx(m) - loIdx(h.mois_depart), L);
+    if (vus[s + "|" + hid]) return; vus[s + "|" + hid] = 1;
+    var debut = loMoisDe(s), fin = loMoisDe(s + L - 1);
+    if (fin > T || mois.indexOf(fin) < 0 || debut < S || loOfficielle(d, debut) !== hid) return;
+    var att = 0, cpt = 0, ok = true;
+    for (var q = s; q < s + L; q++) { var a = loAttendu(d, loMoisDe(q)), c = loCompta(d, loMoisDe(q)); if (a === null || c === null) { ok = false; break; } att += a; cpt += c; }
+    if (ok && Math.abs(cpt - att) > loTol(att)) al.push({ cle: "L2|" + d + "|" + debut + "|" + fin, code: "L2", dossier: d, debut: debut, fin: fin, attendu: att, constate: cpt, ecart: cpt - att });
+  });
+  al.sort(function (a, b) { return a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0; });
+  LO.cache[k] = res; return res;
+}
+
+/* ---------- Agrégats d'un périmètre ---------- */
+function loSomme(vals) { var t = null; vals.forEach(function (v) { if (v !== null && v !== undefined) t = (t || 0) + v; }); return t; }
+function loTotaux(A, filtre) {
+  var L = A.lignes.filter(function (x) { return !filtre || filtre(x.mois); });
+  var both = L.filter(function (x) { return x.attendu !== null && x.compta !== null; });
+  return { attendu: loSomme(L.map(function (x) { return x.attendu; })), compta: loSomme(L.map(function (x) { return x.compta; })), paye: loSomme(L.map(function (x) { return x.paye; })),
+    echeances: loSomme(L.map(function (x) { return x.realise ? x.echeances : null; })), ecart: both.length ? both.reduce(function (s, x) { return s + x.compta - x.attendu; }, 0) : null,
+    nc: L.filter(function (x) { return x.realise && x.attendu === null; }).length };
+}
+function loSuiviDe(cle) { return LO.suivi.find(function (x) { return x.cle === cle; }) || null; }
+function loStatutHtml(su) { var s = su ? LO_STATUTS[su.statut] : LO_STATUTS.a_traiter; return '<span class="pastille ' + s[1] + '">' + esc(s[0]) + "</span>"; }
+function loAlertesActives(A) { return A.alertes.filter(function (a) { var s = loSuiviDe(a.cle); return !s || s.statut === "a_traiter" || s.statut === "a_corriger"; }); }
+function loEnVigueur(d, m) { var h = loOfficielle(d, m), p = h === null ? null : loPalier(h, m); return { h: h === null ? null : LO.H[h], annuel: p ? p.montant_annuel : null }; }
+function loLibPeriode(a, b) { return a === b ? moisLong(a) : moisCourt(a) + " → " + moisCourt(b); }
+function loEur(v) { return v === null || v === undefined ? "–" : eurCt(v); }
+function loCell(v, spec, fort) { return '<td class="num"' + (v === null || v === undefined || !spec ? "" : xa(spec)) + ">" + (v === null || v === undefined ? '<span class="nc-cell">n.c.</span>' : (fort ? "<b>" + eurCt(v) + "</b>" : eurCt(v))) + "</td>"; }
+function loCellEcart(v, spec) { var c = v === null ? "" : v > 0 ? "var(--erreur)" : v < 0 ? "var(--ok)" : ""; return '<td class="num"' + (v === null || !spec ? "" : xa(spec)) + (c ? ' style="color:' + c + ';font-weight:600"' : "") + ">" + (v === null ? '<span class="nc-cell">n.c.</span>' : (v > 0 ? "+" : "") + eurCt(v)) + "</td>"; }
+function loTexteHyp(h) { return LO_LIB_PER[h.periodicite] + ", " + (h.terme === "echu" ? "terme échu" : "terme à échoir") + (h.decalage ? ", payé " + (h.decalage > 0 ? h.decalage + " mois après" : -h.decalage + " mois avant") : "") +
+  ", périodes depuis " + moisLong(h.mois_depart) + ", TVA " + String(h.taux_tva).replace(".", ",") + " %"; }
+function loBlocMigration() { return blocNC("Migration 022 non appliquée sur la base : collez migrations/022_loyers.sql dans Supabase (SQL Editor), puis rechargez la page (docs/lot39_mise_en_route.md)."); }
+function loOptions(opts, val) { return opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join(""); }
+function loMontantSaisi(txt) { var t = String(txt || "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."); if (!/^\d+(\.\d{1,2})?$/.test(t)) return null; return Math.round(parseFloat(t) * 100); }
+function loTriNom(a, b) { var x = nomResidence(a), y = nomResidence(b); return x < y ? -1 : x > y ? 1 : 0; }
+
+/* ---------- Détail des calculs ---------- */
+EXPLIQUER.loy = function (s) {
+  var k = s.k, mult = s.d.length > 1, lib = { att: "Loyer officiel attendu (HT)", cpt: "Loyer comptabilisé (classe 6)", pay: "Loyer payé (compte 5)", ech: "Échéances dues (TTC)", reste: "Reste à payer", ret: "Échéances en retard" }[k];
+  var sous = libPerim(s.d) + ", " + libMois(s.m);
+  if (mult) {
+    var tot = null, parts = s.d.map(function (d) { var A = loAnalyser(d, s.m), t = loTotaux(A), v = k === "reste" ? A.reste : k === "ret" ? A.retard : k === "att" ? t.attendu : k === "cpt" ? t.compta : k === "pay" ? t.paye : t.echeances;
+      if (v !== null) tot = (tot || 0) + v; return { lib: nomResidence(d), val: loEur(v), spec: { t: "loy", k: k, d: [d], m: s.m } }; });
+    return { titre: lib, sous: sous, valeur: loEur(tot), formule: "Somme des résidences (résidences non calculables exclues)", partsTitre: "Résidences", parts: parts };
+  }
+  var d = s.d[0], A = loAnalyser(d, s.m), T = loTotaux(A), R = { titre: lib, sous: sous, parts: [], notes: [] };
+  if (k === "att") {
+    R.valeur = loEur(T.attendu); R.formule = "Pour chaque mois : montant annuel HT en vigueur de l’hypothèse officielle de ce mois ÷ 12, au centime (douze mois consécutifs redonnent exactement le montant annuel).";
+    R.partsTitre = "Mois"; A.lignes.forEach(function (x) { var h = x.officielle === null ? null : LO.H[x.officielle], p = h ? loPalier(h.id, x.mois) : null;
+      R.parts.push({ lib: moisLong(x.mois) + " : " + (h ? h.libelle + (p ? " (" + eurCt(p.montant_annuel) + " par an depuis " + moisCourt(p.mois_effet) + ")" : ", sans palier à cette date") : "aucun loyer officiel"), val: loEur(x.attendu) }); });
+    if (T.nc) R.notes.push(T.nc + " mois réalisé(s) sans loyer officiel : non calculables, jamais comptés comme zéro.");
+  } else if (k === "cpt") {
+    var rows = [], tot = 0;
+    s.m.forEach(function (m) { if (!loRealise(d, m)) return; var X = (ECR[d] || {})[m] || {}; Object.keys(X).forEach(function (c) { if (loEstLoyer(d, c)) X[c].forEach(function (r) { rows.push([d].concat(r)); tot -= r[6]; }); }); });
+    R.valeur = loEur(T.compta); R.formule = "Débit − crédit des comptes " + loComptes(d).join(", ") + (LO.param.comptes_exclus.length ? " sauf " + LO.param.comptes_exclus.join(", ") : "") + ", mois réalisés (jusqu’au dernier mois importé).";
+    R.ecritures = rows; R.controle = tot === (T.compta || 0) ? { ok: true, texte: "Les écritures redonnent exactement le montant affiché." } : { ok: false, texte: "Écart de " + eurCt(tot - (T.compta || 0)) + "." };
+  } else if (k === "pay") {
+    var rp = [], tp = 0;
+    s.m.forEach(function (m) { if (!loRealise(d, m)) return; (loPaiements(d)[m] || []).forEach(function (r) { rp.push([d].concat(r)); tp += r[6]; }); });
+    R.valeur = loEur(T.paye); R.formule = "Sorties des comptes de banque " + LO.param.comptes_banque.join(", ") + " des pièces qui règlent un loyer : pièce qui porte un compte de loyer, ligne fournisseur lettrée avec une facture de loyer, ou tiers déclaré bailleur de la résidence.";
+    R.ecritures = rp; R.controle = tp === (T.paye || 0) ? { ok: true, texte: "Les lignes de banque redonnent exactement le montant affiché." } : { ok: false, texte: "Écart de " + eurCt(tp - (T.paye || 0)) + "." };
+    if (!((LO.res[d] || {}).tiers_bailleurs || []).length) R.notes.push("Aucun tiers bailleur déclaré : seuls les règlements lettrés avec une facture de loyer (ou passés directement en charge) sont comptés.");
+  } else if (k === "ech") {
+    R.valeur = loEur(T.echeances); R.formule = "Échéances du loyer officiel dues sur les mois réalisés : somme HT des mois de la période du bail, majorée de la TVA de l’hypothèse.";
+    R.partsTitre = "Échéances"; s.m.forEach(function (m) { if (!loRealise(d, m)) return; loEcheancesDues(d, m).forEach(function (x) { R.parts.push({ lib: "Due en " + moisLong(m) + " : " + LO.H[x.hyp].libelle + ", période " + loLibPeriode(x.debut, x.fin) + ", HT " + eurCt(x.ht), val: eurCt(x.ttc) }); }); });
+  } else {
+    R.valeur = loEur(k === "reste" ? A.reste : A.retard);
+    R.formule = k === "reste" ? "Échéances dues du " + (A.debut_suivi ? moisLong(A.debut_suivi) : "début du suivi") + " à " + (A.arrete ? moisLong(A.arrete) : "l’arrêté") + " − paiements de la même période (négatif : avance)."
+      : "Échéances non soldées dont le mois est antérieur ou égal à l’arrêté moins " + LO.param.delai_retard + " mois ; les paiements soldent les échéances dans l’ordre (premier dû, premier payé).";
+    R.partsTitre = "Échéancier"; A.echeances.forEach(function (x) { if (k === "ret" && !x.en_retard) return;
+      R.parts.push({ lib: "Due en " + moisLong(x.du) + " (" + loLibPeriode(x.debut, x.fin) + ") : " + eurCt(x.ttc) + ", payé " + eurCt(x.paye), val: x.reste ? eurCt(x.reste) : "soldée" }); });
+    if (A.paye_suivi !== null) R.notes.push("Payé depuis le début du suivi : " + eurCt(A.paye_suivi) + " ; dû : " + eurCt(A.du_suivi) + ".");
+  }
+  return R;
+};
+EXPLIQUER.loa = function (s) {
+  var A = loAnalyser(s.d, s.m), a = A.alertes.find(function (x) { return x.cle === s.cle; });
+  if (!a) return { titre: "Alerte", valeur: "–", parts: [], notes: ["Cette alerte n’existe plus avec les données et la période actuelles."] };
+  var R = { titre: LO_CODES[a.code][0], sous: nomResidence(a.dossier) + ", " + loLibPeriode(a.debut, a.fin), valeur: a.ecart === null ? "–" : (a.ecart > 0 ? "+" : "") + eurCt(a.ecart), partsTitre: "Éléments", parts: [], notes: [] };
+  R.formule = a.code === "L2" ? "Comptabilisé (classe 6) − loyer officiel sur la période du bail ; alerte au-delà de " + eurCt(loTol(a.attendu)) + "."
+    : a.code === "L3" ? "Reste à payer de l’échéance après imputation des paiements dans l’ordre." : a.code === "L4" ? "Paiements − échéances dues depuis le début du suivi." : "Aucune hypothèse officielle, ou aucun palier en vigueur pour ce mois.";
+  if (a.code === "L2") { R.parts.push({ lib: "Loyer officiel", val: eurCt(a.attendu), spec: { t: "loy", k: "att", d: [a.dossier], m: s.mp } }); R.parts.push({ lib: "Comptabilisé", val: eurCt(a.constate), spec: { t: "loy", k: "cpt", d: [a.dossier], m: s.mp } }); }
+  else if (a.attendu !== null) { R.parts.push({ lib: a.code === "L3" ? "Échéance TTC" : "Échéances dues", val: eurCt(a.attendu) }); R.parts.push({ lib: "Payé", val: eurCt(a.constate), spec: { t: "loy", k: "pay", d: [a.dossier], m: s.m } }); }
+  var su = loSuiviDe(a.cle); if (su) R.notes.push("Statut : " + LO_STATUTS[su.statut][0] + (su.commentaire ? ". " + su.commentaire : "") + " (" + (su.modifie_par || "") + ", " + dateHeure(su.modifie_le) + ").");
+  return R;
+};
+
+/* ---------- Page : suivi des loyers ---------- */
+function loGrain() { return etat.loGrain || "mois"; }
+function loSeaux(ms, g) {
+  if (g === "periode") return [{ lib: libMois(ms), mois: ms.slice() }];
+  if (g === "mois") return ms.map(function (m) { return { lib: moisLong(m), mois: [m] }; });
+  var out = [], par = {};
+  ms.forEach(function (m) { var q = m.slice(0, 4) + "-T" + Math.ceil(+m.slice(5) / 3); if (!par[q]) { par[q] = { lib: "T" + q.slice(6) + " " + m.slice(0, 4), mois: [] }; out.push(par[q]); } par[q].mois.push(m); });
+  return out;
+}
+PAGES.lo_suivi = function (p) {
+  var ms = fenetre(), ds = p.dossiers, g = loGrain();
+  var outils = '<div class="segment" role="group" aria-label="Regroupement">' + [["mois", "Mois"], ["trim", "Trimestre"], ["periode", "Période"]].map(function (x) { return '<button data-lo-g="' + x[0] + '" class="' + (g === x[0] ? "actif" : "") + '" aria-pressed="' + (g === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+  var h = enTete("Suivi des loyers", p, "Loyer officiel, comptabilisé (classe 6) et payé (compte 5), " + libMois(ms), outils);
+  if (!loMigration()) { el("contenu").innerHTML = h + loBlocMigration(); return; }
+  var As = ds.map(function (d) { return loAnalyser(d, ms); }), tot = { attendu: null, compta: null, paye: null, echeances: null, ecart: null, reste: null, retard: null }, nAl = 0;
+  As.forEach(function (A) { var t = loTotaux(A); ["attendu", "compta", "paye", "echeances", "ecart"].forEach(function (c) { if (t[c] !== null) tot[c] = (tot[c] || 0) + t[c]; });
+    if (A.reste !== null) tot.reste = (tot.reste || 0) + A.reste; if (A.retard !== null) tot.retard = (tot.retard || 0) + A.retard; nAl += loAlertesActives(A).length; });
+  var sp = function (k, dd, mm) { return { t: "loy", k: k, d: dd || ds, m: mm || ms }; };
+  var arr = As.map(function (A) { return A.arrete; }).filter(Boolean).sort().pop();
+  h += '<div class="ruban">' + [carte("Loyer officiel attendu", valeurUnite(loEur(tot.attendu)), "HT, somme des mois de la période", tot.attendu === null, sp("att")),
+    carte("Comptabilisé", valeurUnite(loEur(tot.compta)), "Classe 6, mois réalisés", tot.compta === null, sp("cpt")),
+    carte("Écart comptabilisé", valeurUnite(tot.ecart === null ? "–" : (tot.ecart > 0 ? "+" : "") + eurCt(tot.ecart)), "Comptabilisé − officiel, mois où les deux existent", tot.ecart === null),
+    carte("Payé", valeurUnite(loEur(tot.paye)), "Compte 5, règlements de loyers", tot.paye === null, sp("pay")),
+    carte("Reste à payer", valeurUnite(loEur(tot.reste)), "Depuis le début du suivi" + (arr ? ", arrêté " + moisLong(arr) : "") + " (négatif : avance)", tot.reste === null, sp("reste")),
+    carte("Dont en retard", valeurUnite(loEur(tot.retard)), "Au-delà de " + LO.param.delai_retard + " mois de tolérance", tot.retard === null, sp("ret")),
+    carte("Alertes à traiter", nb(nAl), "Voir Écarts et alertes")].join("") + "</div>";
+  var serie = function (c) { return ms.map(function (m, i) { var v = null; As.forEach(function (A) { var x = A.lignes[i][c]; if (x !== null && (c !== "echeances" || A.lignes[i].realise)) v = (v || 0) + x; }); return v === null ? null : v / 100; }); };
+  h += '<div class="graphes" style="grid-template-columns:minmax(0,1fr)">' + barres("Loyers par mois", ms.map(moisCourt), [{ nom: "Officiel attendu (HT)", couleur: "#9AA5B1", valeurs: serie("attendu") },
+    { nom: "Comptabilisé", couleur: BLEU, valeurs: serie("compta") }, { nom: "Payé", couleur: ORANGE, valeurs: serie("paye") }],
+    { hors: ms.map(estProj), specs: function (i, j) { return { t: "loy", k: ["att", "cpt", "pay"][j], d: ds, m: [ms[i]] }; } }) + "</div>";
+  var entete = '<th class="num">Officiel attendu (HT)</th><th class="num">Comptabilisé</th><th class="num">Écart</th><th class="num">Échéances (TTC)</th><th class="num">Payé</th>';
+  if (ds.length > 1) {
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence</h2><span class="legende">Reste à payer et retard : depuis le début du suivi de chaque résidence, à l’arrêté. Cliquez un montant pour son détail.</span></div><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th>Loyer officiel en vigueur</th><th class="num">Annuel HT</th>' + entete +
+      '<th class="num">Reste à payer</th><th class="num">En retard</th><th class="num">Alertes</th></tr></thead><tbody>';
+    As.slice().sort(function (a, b) { return loTriNom(a.dossier, b.dossier); }).forEach(function (A) {
+      var d = A.dossier, t = loTotaux(A), v = loEnVigueur(d, ms[ms.length - 1]), na = loAlertesActives(A).length;
+      h += "<tr><td><b>" + esc(nomResidence(d)) + "</b></td><td>" + (v.h ? esc(v.h.libelle) : '<span class="pastille ko">aucun</span>') + "</td>" + loCell(v.annuel) +
+        loCell(t.attendu, sp("att", [d])) + loCell(t.compta, sp("cpt", [d])) + loCellEcart(t.ecart) + loCell(t.echeances, sp("ech", [d])) + loCell(t.paye, sp("pay", [d])) +
+        loCell(A.reste, sp("reste", [d])) + loCell(A.retard, sp("ret", [d])) + '<td class="num">' + (na ? '<span class="pastille att">' + na + "</span>" : '<span class="mut">0</span>') + "</td></tr>";
+    });
+    h += '<tr class="bq-total bq-grand"><td colspan="3">Total ' + esc(p.libelle) + "</td>" + loCell(tot.attendu, sp("att"), true) + loCell(tot.compta, sp("cpt"), true) + loCellEcart(tot.ecart) + loCell(tot.echeances, sp("ech"), true) +
+      loCell(tot.paye, sp("pay"), true) + loCell(tot.reste, sp("reste"), true) + loCell(tot.retard, sp("ret"), true) + '<td class="num">' + nAl + "</td></tr></tbody></table></div></div>";
+  } else {
+    var A = As[0], d = ds[0], v = loEnVigueur(d, ms[ms.length - 1]);
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Loyer officiel</h2></div><p>' + (v.h ? "<b>" + esc(v.h.libelle) + "</b> : " + eurCt(v.annuel || 0) + " HT par an en " + esc(moisLong(ms[ms.length - 1])) + " (" + esc(loTexteHyp(v.h)) + ")."
+      : '<span class="pastille ko">Aucun loyer officiel</span> Définissez-le dans Loyers de référence.') + "</p></div>";
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Par ' + (g === "mois" ? "mois" : g === "trim" ? "trimestre" : "période") + '</h2><span class="legende">Mois estompés : après le dernier mois importé (seul l’officiel est connu).</span></div><div class="defile"><table class="tab"><thead><tr><th>Période</th>' + entete + '<th class="num">Payé − échéances</th></tr></thead><tbody>';
+    loSeaux(ms, g).forEach(function (b) {
+      var t = loTotaux(A, function (m) { return b.mois.indexOf(m) >= 0; }), proj = b.mois.every(estProj), dp = t.paye !== null && t.echeances !== null ? t.paye - t.echeances : null;
+      h += "<tr" + (proj ? ' class="mut"' : "") + "><td>" + esc(b.lib) + "</td>" + loCell(t.attendu, sp("att", [d], b.mois)) + loCell(t.compta, sp("cpt", [d], b.mois)) + loCellEcart(t.ecart) +
+        loCell(t.echeances, sp("ech", [d], b.mois)) + loCell(t.paye, sp("pay", [d], b.mois)) + '<td class="num">' + (dp === null ? '<span class="nc-cell">n.c.</span>' : (dp > 0 ? "+" : "") + eurCt(dp)) + "</td></tr>";
+    });
+    var T = loTotaux(A);
+    h += '<tr class="bq-total bq-grand"><td>Total</td>' + loCell(T.attendu, sp("att", [d]), true) + loCell(T.compta, sp("cpt", [d]), true) + loCellEcart(T.ecart) + loCell(T.echeances, sp("ech", [d]), true) + loCell(T.paye, sp("pay", [d]), true) + "<td></td></tr></tbody></table></div></div>";
+    if (A.echeances.length) {
+      h += '<div class="bloc"><div class="bloc-tete"><h2>Échéancier depuis le début du suivi</h2><span class="legende">Du ' + esc(moisLong(A.debut_suivi)) + " à l’arrêté " + esc(moisLong(A.arrete)) + " : les paiements soldent les échéances dans l’ordre.</span></div>" +
+        '<div class="defile"><table class="tab"><thead><tr><th>Due en</th><th>Période du bail</th><th>Hypothèse</th><th class="num">HT</th><th class="num">TTC</th><th class="num">Imputé</th><th class="num">Reste</th><th>État</th></tr></thead><tbody>' +
+        A.echeances.slice().reverse().map(function (x) { var et = !x.reste ? '<span class="pastille ok">Soldée</span>' : x.en_retard ? '<span class="pastille ko">En retard</span>' : x.paye ? '<span class="pastille att">Partielle</span>' : '<span class="pastille att">À payer</span>';
+          return "<tr><td>" + esc(moisLong(x.du)) + "</td><td>" + esc(loLibPeriode(x.debut, x.fin)) + "</td><td>" + esc(LO.H[x.hyp].libelle) + '</td><td class="num">' + eurCt(x.ht) + '</td><td class="num">' + eurCt(x.ttc) + '</td><td class="num">' + eurCt(x.paye) + '</td><td class="num">' + (x.reste ? "<b>" + eurCt(x.reste) + "</b>" : "–") + "</td><td>" + et + "</td></tr>"; }).join("") +
+        "</tbody></table></div></div>";
+    }
+  }
+  el("contenu").innerHTML = h;
+  document.querySelectorAll("[data-lo-g]").forEach(function (b) { b.addEventListener("click", function () { etat.loGrain = b.dataset.loG; majContenu(); }); });
+};
+
+/* ---------- Page : écarts et alertes ---------- */
+PAGES.lo_alertes = function (p) {
+  var ms = fenetre(), F = etat.loF = etat.loF || { statut: "actives", code: "", d: "" };
+  var h = enTete("Écarts et alertes", p, "Contrôles des loyers sur la période " + libMois(ms));
+  if (!loMigration()) { el("contenu").innerHTML = h + loBlocMigration(); return; }
+  var tous = []; p.dossiers.forEach(function (d) { tous = tous.concat(loAnalyser(d, ms).alertes); });
+  var cpt = { L1: 0, L2: 0, L3: 0, L4: 0 }, ign = 0;
+  tous.forEach(function (a) { var s = loSuiviDe(a.cle); if (s && s.statut === "ignore") ign++; else cpt[a.code]++; });
+  h += '<div class="ruban">' + Object.keys(LO_CODES).map(function (c) { return carte(LO_CODES[c][0], nb(cpt[c]), LO_CODES[c][1]); }).join("") + carte("Ignorées", nb(ign), "Masquées, rétablissables à tout moment") + "</div>";
+  var liste = tous.filter(function (a) { var s = loSuiviDe(a.cle), st = s ? s.statut : "a_traiter";
+    if (F.statut === "actives" && st === "ignore") return false; if (F.statut && F.statut !== "actives" && st !== F.statut) return false;
+    if (F.code && a.code !== F.code) return false; if (F.d && a.dossier !== F.d) return false; return true; });
+  var sel = function (id, val, opts) { return '<select id="' + id + '">' + loOptions(opts, val) + "</select>"; };
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Alertes (' + nb(liste.length) + ')</h2><span class="legende">Seuil : ' + esc(String(LO.param.seuil_pct).replace(".", ",")) + " % ou " + eurCt(+LO.param.seuil_montant) + " (le plus élevé). Écart positif : plus que prévu.</span></div>" +
+    '<div class="aj-nvcompte"><label class="champ-aj"><span>Statut</span>' + sel("lo-f-statut", F.statut, [["actives", "Hors ignorées"], ["", "Toutes"]].concat(Object.keys(LO_STATUTS).map(function (k) { return [k, LO_STATUTS[k][0]]; }))) + "</label>" +
+    '<label class="champ-aj"><span>Type</span>' + sel("lo-f-code", F.code, [["", "Tous"]].concat(Object.keys(LO_CODES).map(function (k) { return [k, LO_CODES[k][0]]; }))) + "</label>" +
+    (p.dossiers.length > 1 ? '<label class="champ-aj"><span>Résidence</span>' + sel("lo-f-d", F.d, [["", "Toutes"]].concat(p.dossiers.slice().sort(loTriNom).map(function (d) { return [d, nomResidence(d)]; }))) + "</label>" : "") + "</div>";
+  if (!liste.length) h += '<p class="mut">' + (tous.length ? "Aucune alerte pour ces filtres." : "Aucun écart au-delà des seuils sur cette période.") + "</p>";
+  else {
+    var peut = loSaisit();
+    h += '<div class="defile"><table class="tab"><thead><tr>' + (p.dossiers.length > 1 ? "<th>Résidence</th>" : "") + '<th>Alerte</th><th>Période</th><th class="num">Attendu</th><th class="num">Constaté</th><th class="num">Écart</th><th>Statut</th><th>Commentaire</th><th></th></tr></thead><tbody>';
+    liste.forEach(function (a) { var s = loSuiviDe(a.cle), ign = s && s.statut === "ignore", modif = s && s.montant !== null && s.montant !== undefined && a.ecart !== null && +s.montant !== a.ecart;
+      var mp = MOIS.filter(function (m) { return m >= a.debut && m <= a.fin; });
+      h += "<tr" + (ign ? ' class="mut"' : "") + ">" + (p.dossiers.length > 1 ? "<td>" + esc(nomResidence(a.dossier)) + "</td>" : "") + "<td><b>" + esc(LO_CODES[a.code][0]) + "</b></td><td>" + esc(a.code === "L3" ? "Due en " + moisLong(a.du) + " (" + loLibPeriode(a.debut, a.fin) + ")" : loLibPeriode(a.debut, a.fin)) + "</td>" +
+        '<td class="num">' + loEur(a.attendu) + '</td><td class="num">' + loEur(a.constate) + "</td>" + loCellEcart(a.ecart, { t: "loa", cle: a.cle, d: a.dossier, m: ms, mp: mp }) +
+        "<td>" + loStatutHtml(s) + (modif ? ' <span class="pastille att" title="Montant changé depuis le commentaire">montant modifié</span>' : "") + '</td><td class="mut" style="max-width:280px">' + esc(s ? s.commentaire : "") + (s && s.modifie_par ? '<br><small>' + esc(s.modifie_par + ", " + dateHeure(s.modifie_le)) + "</small>" : "") + "</td>" +
+        '<td class="aj-lig-actions">' + (peut ? '<button class="btn-petit" data-lo-com="' + esc(a.cle) + '">Commenter</button> <button class="btn-petit" data-lo-ign="' + esc(a.cle) + '">' + (ign ? "Rétablir" : "Ignorer") + "</button>" : "") + "</td></tr>"; });
+    h += "</tbody></table></div>";
+  }
+  h += "</div>";
+  var J = LO.journal.filter(function (j) { return j.objet === "loyers_suivi" && p.dossiers.indexOf(j.dossier) >= 0; });
+  if (J.length) h += '<div class="bloc"><div class="bloc-tete"><h2>Derniers commentaires</h2></div><div class="defile"><table class="tab"><thead><tr><th>Date</th><th>Par</th><th>Résidence</th><th>Alerte</th><th>Statut</th><th>Commentaire</th></tr></thead><tbody>' +
+    J.slice(0, 10).map(function (j) { var x = j.apres || j.avant || {}, c = String(x.cle || "").split("|"); return "<tr><td>" + esc(dateHeure(j.le)) + "</td><td>" + esc(j.par || "") + "</td><td>" + esc(nomResidence(j.dossier)) + "</td><td>" + esc((LO_CODES[c[0]] || [c[0]])[0]) + " " + esc(c.slice(2).join(" ")) + "</td><td>" + (LO_STATUTS[x.statut] ? loStatutHtml(x) : esc(j.action)) + "</td><td>" + esc(x.commentaire || "") + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+  el("contenu").innerHTML = h;
+  var maj = function () { majContenu(); };
+  [["lo-f-statut", "statut"], ["lo-f-code", "code"], ["lo-f-d", "d"]].forEach(function (x) { var s = el(x[0]); if (s) s.addEventListener("change", function () { F[x[1]] = s.value; maj(); }); });
+  var trouve = function (cle) { return tous.find(function (a) { return a.cle === cle; }); };
+  document.querySelectorAll("[data-lo-com]").forEach(function (b) { b.addEventListener("click", function () { loModaleAlerte(trouve(b.dataset.loCom)); }); });
+  document.querySelectorAll("[data-lo-ign]").forEach(function (b) { b.addEventListener("click", function () { var a = trouve(b.dataset.loIgn), s = loSuiviDe(a.cle);
+    loSuiviEnregistrer(a, s && s.statut === "ignore" ? "a_traiter" : "ignore", s ? s.commentaire : "").catch(function (e) { alert(messageErreur(e)); }); }); });
+};
+function loSuiviEnregistrer(a, statut, commentaire) {
+  if (!LO_STATUTS[statut]) return Promise.reject({ message: "Statut inconnu." });
+  if (String(commentaire || "").length > 2000) return Promise.reject({ message: "Commentaire : 2 000 caractères au plus." });
+  var ex = loSuiviDe(a.cle), row = { cle: a.cle, dossier: a.dossier, code: a.code, statut: statut, commentaire: commentaire || "", montant: a.ecart };
+  return loAgir(function () { return sb(ex ? ZCLIENT.from("loyers_suivi").update({ statut: row.statut, commentaire: row.commentaire, montant: row.montant }).eq("id", ex.id).select("id") : ZCLIENT.from("loyers_suivi").insert(row).select("id")).then(verifierTouche); },
+    function () { var av = ex ? JSON.parse(JSON.stringify(ex)) : null; if (ex) loTrace(Object.assign(ex, { statut: row.statut, commentaire: row.commentaire, montant: row.montant }));
+      else { ex = loTrace(Object.assign({ id: loNouvelId(LO.suivi) }, row), true); LO.suivi.push(ex); } loJournalLocal("loyers_suivi", ex, av ? "update" : "insert", av); });
+}
+function loModale(id, titre, sous, corps, ok) {
+  var m = document.createElement("div"); m.className = "modale"; m.id = id;
+  m.innerHTML = '<div class="modale-boite" style="width:min(680px,96vw)" role="dialog" aria-modal="true" aria-labelledby="' + id + '-t"><div class="modale-tete"><div><h2 id="' + id + '-t">' + esc(titre) + "</h2>" + (sous ? "<p>" + esc(sous) + "</p>" : "") + "</div></div>" +
+    '<div style="display:grid;gap:12px;margin-top:14px">' + corps + '<p class="legende" id="' + id + '-err" style="color:var(--erreur)"></p></div><div class="modale-pied" style="gap:8px"><button class="btn-petit" id="' + id + '-annuler">Annuler</button><button class="btn btn-principal" id="' + id + '-ok">' + esc(ok || "Enregistrer") + "</button></div></div>";
+  document.body.appendChild(m);
+  var fermer = function () { m.remove(); };
+  el(id + "-annuler").addEventListener("click", fermer);
+  m.addEventListener("click", function (e) { if (e.target === m) fermer(); });
+  return { fermer: fermer, erreur: function (t) { el(id + "-err").textContent = t; el(id + "-ok").disabled = false; }, ok: function (f) { el(id + "-ok").addEventListener("click", function () { el(id + "-ok").disabled = true; f(); }); } };
+}
+var LO_CHAMP = 'style="width:100%;padding:8px 10px;border:1px solid var(--bord-fort);border-radius:8px;background:var(--surface);color:var(--txt);font:inherit"';
+function loModaleAlerte(a) {
+  if (!a) return; var s = loSuiviDe(a.cle);
+  var M = loModale("lo-mod-al", LO_CODES[a.code][0], nomResidence(a.dossier) + ", " + loLibPeriode(a.debut, a.fin) + (a.ecart === null ? "" : ", écart " + eurCt(a.ecart)),
+    '<label class="champ-aj"><span>Statut</span><select id="lo-al-st">' + loOptions(Object.keys(LO_STATUTS).map(function (k) { return [k, LO_STATUTS[k][0]]; }), s ? s.statut : "a_traiter") + "</select></label>" +
+    '<label class="champ-aj"><span>Commentaire (explication, correction prévue, pièce)</span><textarea id="lo-al-com" rows="5" maxlength="2000" ' + LO_CHAMP + ">" + esc(s ? s.commentaire : "") + "</textarea></label>");
+  el("lo-al-com").focus();
+  M.ok(function () { loSuiviEnregistrer(a, el("lo-al-st").value, el("lo-al-com").value.trim()).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); }); });
+}
+
+/* ---------- Page : loyers de référence ---------- */
+function loTotalAnnuel(hid, mois) { var t = 0, vu = false; mois.forEach(function (m) { var v = loCharge(hid, m); if (v !== null) { t += v; vu = true; } }); return vu ? t : null; }
+function loTotalOfficiel(d, mois) { var t = 0, vu = false; mois.forEach(function (m) { var v = loAttendu(d, m); if (v !== null) { t += v; vu = true; } }); return vu ? t : null; }
+function loExercices(d) {
+  var ex = exercicesDe(d), out = ex.map(function (x) { return { rang: x.rang, debut: x.debut.slice(0, 7), fin: x.fin.slice(0, 7) }; });
+  if (out.length) { var last = out[out.length - 1], a = loIdx(last.debut), b = loIdx(last.fin); if (last.rang !== "N+2") out.push({ rang: last.rang === "N" ? "N+1" : last.rang === "N+1" ? "N+2" : "suivant", debut: loMoisDe(a + 12), fin: loMoisDe(b + 12) }); }
+  return out.map(function (x) { var ms = []; for (var i = loIdx(x.debut); i <= loIdx(x.fin); i++) ms.push(loMoisDe(i)); x.mois = ms; return x; });
+}
+PAGES.lo_references = function (p) {
+  var ms = fenetre(), ref = ms[ms.length - 1], ds = p.dossiers;
+  var h = enTete("Loyers de référence", p, "Hypothèses de loyer et loyer officiel, en vigueur en " + moisLong(ref), ds.length === 1 && loSaisit() && loMigration() ? '<button class="btn btn-principal" id="lo-nv-hyp">Nouvelle hypothèse</button>' : "");
+  if (!loMigration()) { el("contenu").innerHTML = h + loBlocMigration(); return; }
+  if (ds.length > 1) {
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Loyers par résidence</h2><span class="legende">Montants annuels HT en vigueur en ' + esc(moisLong(ref)) + ". Choisissez une résidence pour saisir ses hypothèses.</span></div>" +
+      '<div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th>Loyer officiel</th><th class="num">Officiel annuel HT</th><th class="num">Hypothèses</th><th class="num">Plus bas</th><th class="num">Plus haut</th><th class="num">Écart</th><th class="num">Négociations en cours</th><th></th></tr></thead><tbody>';
+    var tot = 0, vu = false;
+    ds.slice().sort(loTriNom).forEach(function (d) {
+      var v = loEnVigueur(d, ref), hs = loHypDe(d).filter(function (x) { return !x.archivee; }), vals = hs.map(function (x) { var q = loPalier(x.id, ref); return q ? q.montant_annuel : null; }).filter(function (x) { return x !== null; });
+      var mn = vals.length ? Math.min.apply(null, vals) : null, mx = vals.length ? Math.max.apply(null, vals) : null, nc = LO.neg.filter(function (n) { return n.dossier === d && n.statut === "en_cours"; }).length;
+      if (v.annuel !== null) { tot += v.annuel; vu = true; }
+      h += "<tr><td><b>" + esc(nomResidence(d)) + "</b></td><td>" + (v.h ? esc(v.h.libelle) : '<span class="pastille ko">aucun</span>') + "</td>" + loCell(v.annuel) + '<td class="num">' + hs.length + "</td>" + loCell(mn) + loCell(mx) +
+        loCellEcart(mn === null ? null : mx - mn) + '<td class="num">' + (nc ? '<span class="pastille att">' + nc + "</span>" : "0") + '</td><td><button class="btn-petit" data-lo-res="' + esc(d) + '">Ouvrir</button></td></tr>';
+    });
+    h += '<tr class="bq-total bq-grand"><td colspan="2">Total ' + esc(p.libelle) + "</td>" + loCell(vu ? tot : null, null, true) + '<td colspan="6"></td></tr></tbody></table></div></div>';
+    el("contenu").innerHTML = h;
+    document.querySelectorAll("[data-lo-res]").forEach(function (b) { b.addEventListener("click", function () { choisir(b.dataset.loRes); }); });
+    var nv = el("lo-nv-hyp"); if (nv) nv.addEventListener("click", function () { loModaleHyp(null, ds[0]); });
+    return;
+  }
+  var d = ds[0], hs = loHypDe(d), voirArch = !!etat.loArch, sa = loSaisit(), hab = loHabilite(), adm = loParametre() && (!enLigne() || estAdmin());
+  var offs = LO.offPar[d] || [], cur = loOfficielle(d, ref);
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Loyer officiel</h2>' + (hab && hs.length ? '<button class="btn btn-ligne" id="lo-off-nv">Choisir le loyer officiel à partir d’un mois</button>' : "") + "</div>" +
+    (offs.length ? '<div class="defile"><table class="tab"><thead><tr><th>À partir de</th><th>Hypothèse officielle</th><th>Motif</th><th>Par</th><th></th></tr></thead><tbody>' + offs.slice().reverse().map(function (o) { var x = LO.H[o.hypothese_id];
+      return "<tr><td>" + esc(moisLong(o.mois_effet)) + "</td><td><b>" + esc(x ? x.libelle : "?") + "</b>" + (o.hypothese_id === cur ? ' <span class="pastille ok">en vigueur</span>' : "") + "</td><td>" + esc(o.motif || "") + '</td><td class="mut">' + esc(o.cree_par || "") + "</td><td>" + (hab ? '<button class="btn-petit" data-lo-off-sup="' + o.id + '">Retirer</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div>"
+      : '<p><span class="pastille ko">Aucun loyer officiel</span> Les écarts ne sont pas calculables tant qu’une hypothèse n’est pas désignée comme officielle.' + (hab ? "" : " Seule une personne habilitée (administrateur, président) la désigne.") + "</p>") +
+    '<p class="legende" style="margin:10px 0 0">Un nouveau choix vaut à partir de son mois : les mois antérieurs gardent l’hypothèse qui était officielle.</p></div>';
+  /* Comparaison des hypothèses par exercice */
+  var exs = loExercices(d), visibles = hs.filter(function (x) { return voirArch || !x.archivee; });
+  if (hs.length && exs.length) {
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Comparaison des hypothèses</h2><span class="legende">Total HT de chaque exercice (somme des mois) ; écart à l’officiel.</span></div><div class="defile"><table class="tab"><thead><tr><th>Hypothèse</th>' +
+      exs.map(function (x) { return '<th class="num">Exercice ' + esc(x.rang) + '<br><small class="mut">' + esc(moisCourt(x.debut) + " → " + moisCourt(x.fin)) + "</small></th>"; }).join("") + "</tr></thead><tbody>" +
+      '<tr class="bq-total"><td><b>Loyer officiel</b></td>' + exs.map(function (x) { return loCell(loTotalOfficiel(d, x.mois), null, true); }).join("") + "</tr>" +
+      visibles.map(function (x) { return "<tr><td>" + esc(x.libelle) + (x.archivee ? ' <span class="mut">(archivée)</span>' : "") + "</td>" + exs.map(function (e) { var v = loTotalAnnuel(x.id, e.mois), o = loTotalOfficiel(d, e.mois);
+        return '<td class="num">' + (v === null ? '<span class="nc-cell">n.c.</span>' : eurCt(v) + (o !== null && v !== o ? '<br><small style="color:' + (v > o ? "var(--erreur)" : "var(--ok)") + '">' + (v > o ? "+" : "") + eurCt(v - o) + "</small>" : "")) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div></div>";
+  }
+  if (!hs.length) h += '<div class="bloc vide-etat"><h2>Aucune hypothèse de loyer</h2><p>Créez le loyer du bail initial, puis les autres hypothèses (tribunal, négocié, budget). Chacune a ses montants datés ; l’une d’elles devient le loyer officiel.</p></div>';
+  visibles.forEach(function (x) {
+    var pals = LO.palPar[x.id] || [], off = x.id === cur;
+    h += '<div class="bloc"><div class="bloc-tete"><h2>' + esc(x.libelle) + (off ? ' <span class="pastille ok">officiel</span>' : x.libelle !== LO_TYPES[x.type] ? ' <span class="pastille att">' + esc(LO_TYPES[x.type]) + "</span>" : "") + (x.archivee ? ' <span class="pastille ko">archivée</span>' : "") + "</h2><span>" +
+      (sa ? '<button class="btn-petit" data-lo-pal-nv="' + x.id + '">Ajouter un montant daté</button> <button class="btn-petit" data-lo-hyp="' + x.id + '">Modifier</button> <button class="btn-petit" data-lo-dup="' + x.id + '">Dupliquer</button> <button class="btn-petit" data-lo-arch="' + x.id + '">' + (x.archivee ? "Réactiver" : "Archiver") + "</button>" : "") +
+      (adm ? ' <button class="btn-petit" data-lo-hyp-sup="' + x.id + '">Supprimer</button>' : "") + "</span></div>" +
+      '<p class="legende" style="margin:0 0 8px">' + esc(LO_TYPES[x.type] + " ; " + loTexteHyp(x)) + (x.commentaire ? ". " + esc(x.commentaire) : "") + "</p>" +
+      (pals.length ? '<div class="defile"><table class="tab"><thead><tr><th>À partir de</th><th class="num">Annuel HT</th><th class="num">Mensuel HT</th><th class="num">Échéance ' + esc(LO_LIB_ECH[x.periodicite]) + ' TTC</th><th>Motif</th><th>Origine</th><th></th></tr></thead><tbody>' +
+        pals.slice().reverse().map(function (q) { var L = LO_PERIODES[x.periodicite], ech = loTva(loDiv(q.montant_annuel * L, 12), x.taux_tva);
+          return "<tr><td>" + esc(moisLong(q.mois_effet)) + '</td><td class="num"><b>' + eurCt(q.montant_annuel) + '</b></td><td class="num">' + eurCt(loDiv(q.montant_annuel, 12)) + '</td><td class="num">' + eurCt(ech) + "</td><td>" + esc(q.motif || "") + '</td><td class="mut">' + (q.negociation_id ? "Négociation n° " + q.negociation_id : esc(q.cree_par || "saisie")) + "</td><td>" +
+            (sa ? '<button class="btn-petit" data-lo-pal="' + q.id + '">Modifier</button> <button class="btn-petit" data-lo-pal-sup="' + q.id + '">Supprimer</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div>"
+        : '<p class="mut">Aucun montant : ajoutez le montant annuel et son mois d’effet.</p>') + "</div>";
+  });
+  if (hs.some(function (x) { return x.archivee; })) h += '<p><button class="btn-petit" id="lo-arch-voir">' + (voirArch ? "Masquer les hypothèses archivées" : "Voir les hypothèses archivées") + "</button></p>";
+  el("contenu").innerHTML = h;
+  var on = function (sel, f) { document.querySelectorAll(sel).forEach(function (b) { b.addEventListener("click", function () { f(b); }); }); };
+  var nv = el("lo-nv-hyp"); if (nv) nv.addEventListener("click", function () { loModaleHyp(null, d); });
+  var av = el("lo-arch-voir"); if (av) av.addEventListener("click", function () { etat.loArch = !etat.loArch; majContenu(); });
+  var on2 = el("lo-off-nv"); if (on2) on2.addEventListener("click", function () { loModaleOfficiel(d); });
+  on("[data-lo-hyp]", function (b) { loModaleHyp(LO.H[+b.dataset.loHyp], d); });
+  on("[data-lo-dup]", function (b) { var x = LO.H[+b.dataset.loDup]; loModaleHyp(Object.assign({}, x, { id: null, libelle: x.libelle + " (copie)", copie: x.id }), d); });
+  on("[data-lo-pal-nv]", function (b) { loModalePalier(LO.H[+b.dataset.loPalNv], null); });
+  on("[data-lo-pal]", function (b) { var q = LO.pal.find(function (y) { return y.id === +b.dataset.loPal; }); loModalePalier(LO.H[q.hypothese_id], q); });
+  on("[data-lo-pal-sup]", function (b) { var q = LO.pal.find(function (y) { return y.id === +b.dataset.loPalSup; }); if (!confirm("Supprimer le montant en vigueur à partir de " + moisLong(q.mois_effet) + " ?")) return;
+    loAgir(function () { return sb(ZCLIENT.from("loyers_paliers").delete().eq("id", q.id).select("id")).then(verifierTouche); }, function () { LO.pal = LO.pal.filter(function (y) { return y !== q; }); loJournalLocal("loyers_paliers", q, "delete", q); }).catch(function (e) { alert(messageErreur(e)); }); });
+  on("[data-lo-arch]", function (b) { var x = LO.H[+b.dataset.loArch], v = !x.archivee;
+    loAgir(function () { return sb(ZCLIENT.from("loyers_hypotheses").update({ archivee: v }).eq("id", x.id).select("id")).then(verifierTouche); }, function () { var a = JSON.parse(JSON.stringify(x)); loTrace(Object.assign(x, { archivee: v })); loJournalLocal("loyers_hypotheses", x, "update", a); }).catch(function (e) { alert(messageErreur(e)); }); });
+  on("[data-lo-hyp-sup]", function (b) { var x = LO.H[+b.dataset.loHypSup]; if (!confirm("Supprimer l’hypothèse « " + x.libelle + " », ses montants et ses périodes officielles ? Préférez l’archivage pour garder l’historique.")) return;
+    loAgir(function () { return sb(ZCLIENT.from("loyers_hypotheses").delete().eq("id", x.id).select("id")).then(verifierTouche); },
+      function () { LO.hyp = LO.hyp.filter(function (y) { return y !== x; }); LO.pal = LO.pal.filter(function (y) { return y.hypothese_id !== x.id; }); LO.off = LO.off.filter(function (y) { return y.hypothese_id !== x.id; }); loJournalLocal("loyers_hypotheses", x, "delete", x); }).catch(function (e) { alert(messageErreur(e)); }); });
+  on("[data-lo-off-sup]", function (b) { var o = LO.off.find(function (y) { return y.id === +b.dataset.loOffSup; }); if (!confirm("Retirer ce choix du loyer officiel (à partir de " + moisLong(o.mois_effet) + ") ?")) return;
+    loAgir(function () { return sb(ZCLIENT.from("loyers_officiel").delete().eq("id", o.id).select("id")).then(verifierTouche); }, function () { LO.off = LO.off.filter(function (y) { return y !== o; }); loJournalLocal("loyers_officiel", o, "delete", o); }).catch(function (e) { alert(messageErreur(e)); }); });
+};
+function loChampMontant(id, val) { return '<label class="champ-aj"><span>Montant (€ HT)</span><input id="' + id + '" inputmode="decimal" value="' + esc(val === null || val === undefined ? "" : (val / 100).toFixed(2).replace(".", ",")) + '" placeholder="330 000"></label>' +
+  '<label class="champ-aj"><span>Saisi par</span><select id="' + id + '-u">' + loOptions([["an", "an"], ["mois", "mois"]], "an") + "</select></label>"; }
+function loLireMontant(id) { var v = loMontantSaisi(el(id).value); if (v === null) return null; return el(id + "-u").value === "mois" ? v * 12 : v; }
+function loModaleHyp(x, d) {
+  var cree = !x || !x.id, P = LO.param;
+  x = x || { libelle: "", type: loHypDe(d).length ? "autre" : "initial", periodicite: "M", terme: "echoir", decalage: 0, mois_depart: fenetre()[0], taux_tva: P.tva_defaut, commentaire: "" };
+  var corps = '<div class="aj-nvcompte"><label class="champ-aj large"><span>Libellé</span><input id="lo-h-lib" maxlength="120" value="' + esc(x.libelle || LO_TYPES[x.type]) + '"></label>' +
+    '<label class="champ-aj"><span>Type</span><select id="lo-h-type">' + loOptions(Object.keys(LO_TYPES).map(function (k) { return [k, LO_TYPES[k]]; }), x.type) + "</select></label></div>" +
+    '<div class="aj-nvcompte"><label class="champ-aj"><span>Paiement</span><select id="lo-h-per">' + loOptions([["M", "Mensuel"], ["T", "Trimestriel"], ["S", "Semestriel"], ["A", "Annuel"]], x.periodicite) + "</select></label>" +
+    '<label class="champ-aj"><span>Terme</span><select id="lo-h-terme">' + loOptions([["echoir", "À échoir (début de période)"], ["echu", "Échu (après la période)"]], x.terme) + "</select></label>" +
+    '<label class="champ-aj"><span>Décalage (mois)</span><input id="lo-h-dec" type="number" min="-3" max="12" step="1" value="' + esc(x.decalage) + '"></label>' +
+    '<label class="champ-aj"><span>Première période</span><input id="lo-h-dep" type="month" value="' + esc(x.mois_depart) + '"></label>' +
+    '<label class="champ-aj"><span>TVA (%)</span><input id="lo-h-tva" inputmode="decimal" value="' + esc(String(x.taux_tva).replace(".", ",")) + '"></label></div>' +
+    (cree && !x.copie ? '<div class="aj-nvcompte">' + loChampMontant("lo-h-mnt", null) + '<label class="champ-aj"><span>À partir de</span><input id="lo-h-effet" type="month" value="' + esc(x.mois_depart) + '"></label>' +
+      (loHabilite() ? '<label class="champ-aj"><span><input type="checkbox" id="lo-h-off"' + (!(LO.offPar[d] || []).length ? " checked" : "") + "> Loyer officiel à partir de ce mois</span></label>" : "") + "</div>" : "") +
+    '<label class="champ-aj"><span>Commentaire (référence du bail, jugement, hypothèse budgétaire)</span><textarea id="lo-h-com" rows="3" maxlength="2000" ' + LO_CHAMP + ">" + esc(x.commentaire || "") + "</textarea></label>" +
+    '<p class="legende" style="margin:0">Décalage : mois ajoutés à la date d’échéance (paiement contractuel différé). La première période fixe le découpage : trimestres d’octobre, de janvier…</p>';
+  var M = loModale("lo-mod-hyp", cree ? (x.copie ? "Dupliquer l’hypothèse" : "Nouvelle hypothèse de loyer") : "Modifier l’hypothèse", nomResidence(d), corps);
+  el("lo-h-type").addEventListener("change", function () { var l = el("lo-h-lib"); if (!l.value.trim() || Object.keys(LO_TYPES).some(function (k) { return LO_TYPES[k] === l.value; })) l.value = LO_TYPES[this.value]; });
+  M.ok(function () {
+    var row = { dossier: d, libelle: el("lo-h-lib").value.trim(), type: el("lo-h-type").value, periodicite: el("lo-h-per").value, terme: el("lo-h-terme").value, decalage: +el("lo-h-dec").value,
+      mois_depart: el("lo-h-dep").value, taux_tva: String(el("lo-h-tva").value).replace(",", ".").trim(), commentaire: el("lo-h-com").value.trim() };
+    if (!row.libelle) return M.erreur("Indiquez un libellé.");
+    if (!/^\d{4}-\d{2}$/.test(row.mois_depart)) return M.erreur("Choisissez le mois de la première période.");
+    if (!isFinite(row.decalage) || row.decalage !== Math.round(row.decalage) || row.decalage < -3 || row.decalage > 12) return M.erreur("Décalage : un nombre entier de mois entre −3 et 12.");
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(row.taux_tva) || +row.taux_tva > 30) return M.erreur("TVA : un pourcentage entre 0 et 30.");
+    var mnt = null, effet = null, off = false, copies = [];
+    if (cree && !x.copie) { mnt = loLireMontant("lo-h-mnt"); effet = el("lo-h-effet").value; off = !!(el("lo-h-off") && el("lo-h-off").checked);
+      if (mnt === null) return M.erreur("Montant : un nombre positif, deux décimales au plus."); if (!/^\d{4}-\d{2}$/.test(effet)) return M.erreur("Choisissez le mois d’effet du montant."); }
+    if (x.copie) copies = (LO.palPar[x.copie] || []).map(function (q) { return { mois_effet: q.mois_effet, montant_annuel: q.montant_annuel, motif: q.motif }; });
+    var pals = mnt !== null ? [{ mois_effet: effet, montant_annuel: mnt, motif: "" }] : copies;
+    loAgir(function () {
+      if (!cree) return sb(ZCLIENT.from("loyers_hypotheses").update(row).eq("id", x.id).select("id")).then(verifierTouche);
+      return sb(ZCLIENT.from("loyers_hypotheses").insert(row).select("id")).then(verifierTouche).then(function (r) { var id = r[0].id;
+        return (pals.length ? sb(ZCLIENT.from("loyers_paliers").insert(pals.map(function (q) { return Object.assign({ hypothese_id: id }, q); })).select("id")) : Promise.resolve())
+          .then(function () { return off ? sb(ZCLIENT.from("loyers_officiel").upsert({ dossier: d, hypothese_id: id, mois_effet: effet, motif: "Création de l’hypothèse" }, { onConflict: "dossier,mois_effet" }).select("id")) : null; }); });
+    }, function () {
+      if (!cree) { var a = JSON.parse(JSON.stringify(x)); loTrace(Object.assign(x, row)); loJournalLocal("loyers_hypotheses", x, "update", a); return; }
+      var hh = loTrace(Object.assign({ id: loNouvelId(LO.hyp), archivee: false }, row), true); hh.taux_tva = row.taux_tva; LO.hyp.push(hh); loJournalLocal("loyers_hypotheses", hh, "insert");
+      pals.forEach(function (q) { var pp = loTrace(Object.assign({ id: loNouvelId(LO.pal), hypothese_id: hh.id, dossier: d, negociation_id: null }, q), true); LO.pal.push(pp); loJournalLocal("loyers_paliers", pp, "insert"); });
+      if (off) loOfficielLocal(d, hh.id, effet, "Création de l’hypothèse");
+    }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+function loOfficielLocal(d, hid, m, motif) {
+  var ex = LO.off.find(function (o) { return o.dossier === d && o.mois_effet === m; });
+  if (ex) { var a = JSON.parse(JSON.stringify(ex)); Object.assign(ex, { hypothese_id: hid, motif: motif }); loJournalLocal("loyers_officiel", ex, "update", a); }
+  else { var o = { id: loNouvelId(LO.off), dossier: d, hypothese_id: hid, mois_effet: m, motif: motif, cree_par: loMoi(), cree_le: new Date().toISOString() }; LO.off.push(o); loJournalLocal("loyers_officiel", o, "insert"); }
+}
+function loModalePalier(x, q) {
+  var M = loModale("lo-mod-pal", q ? "Modifier un montant daté" : "Ajouter un montant daté", x.libelle + ", " + nomResidence(x.dossier),
+    '<div class="aj-nvcompte">' + loChampMontant("lo-p-mnt", q ? q.montant_annuel : null) + '<label class="champ-aj"><span>À partir de</span><input id="lo-p-effet" type="month" value="' + esc(q ? q.mois_effet : fenetre()[fenetre().length - 1]) + '"></label></div>' +
+    '<label class="champ-aj"><span>Motif (indexation, avenant, jugement…)</span><input id="lo-p-motif" maxlength="500" value="' + esc(q ? q.motif || "" : "") + '"></label>' +
+    '<p class="legende" style="margin:0">Le montant vaut à partir de ce mois et jusqu’au montant suivant ; les mois antérieurs ne changent pas.</p>');
+  M.ok(function () {
+    var mnt = loLireMontant("lo-p-mnt"), effet = el("lo-p-effet").value, motif = el("lo-p-motif").value.trim();
+    if (mnt === null) return M.erreur("Montant : un nombre positif, deux décimales au plus.");
+    if (!/^\d{4}-\d{2}$/.test(effet)) return M.erreur("Choisissez le mois d’effet.");
+    if ((LO.palPar[x.id] || []).some(function (y) { return y.mois_effet === effet && (!q || y.id !== q.id); })) return M.erreur("Un montant existe déjà à partir de ce mois : modifiez-le.");
+    var row = { mois_effet: effet, montant_annuel: mnt, motif: motif };
+    loAgir(function () { return sb(q ? ZCLIENT.from("loyers_paliers").update(row).eq("id", q.id).select("id") : ZCLIENT.from("loyers_paliers").insert(Object.assign({ hypothese_id: x.id }, row)).select("id")).then(verifierTouche); },
+      function () { if (q) { var a = JSON.parse(JSON.stringify(q)); loTrace(Object.assign(q, row)); loJournalLocal("loyers_paliers", q, "update", a); }
+        else { var pp = loTrace(Object.assign({ id: loNouvelId(LO.pal), hypothese_id: x.id, dossier: x.dossier, negociation_id: null }, row), true); LO.pal.push(pp); loJournalLocal("loyers_paliers", pp, "insert"); } })
+      .then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+function loModaleOfficiel(d) {
+  var hs = loHypDe(d).filter(function (x) { return !x.archivee; });
+  var M = loModale("lo-mod-off", "Choisir le loyer officiel", nomResidence(d),
+    '<div class="aj-nvcompte"><label class="champ-aj large"><span>Hypothèse officielle</span><select id="lo-o-h">' + loOptions(hs.map(function (x) { return [x.id, x.libelle]; }), loOfficielle(d, fenetre()[fenetre().length - 1])) + "</select></label>" +
+    '<label class="champ-aj"><span>À partir de</span><input id="lo-o-m" type="month" value="' + esc(fenetre()[0]) + '"></label></div>' +
+    '<label class="champ-aj"><span>Motif</span><input id="lo-o-motif" maxlength="500" placeholder="Décision de la direction, jugement, avenant…"></label>');
+  M.ok(function () {
+    var hid = +el("lo-o-h").value, m = el("lo-o-m").value, motif = el("lo-o-motif").value.trim();
+    if (!hid) return M.erreur("Choisissez une hypothèse."); if (!/^\d{4}-\d{2}$/.test(m)) return M.erreur("Choisissez le mois.");
+    loAgir(function () { return sb(ZCLIENT.from("loyers_officiel").upsert({ dossier: d, hypothese_id: hid, mois_effet: m, motif: motif }, { onConflict: "dossier,mois_effet" }).select("id")).then(verifierTouche); },
+      function () { loOfficielLocal(d, hid, m, motif); }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+
+/* ---------- Page : négociations ---------- */
+PAGES.lo_negociations = function (p) {
+  var F = etat.loNF = etat.loNF || { statut: "" }, ds = p.dossiers, hab = loHabilite(), sa = loSaisit();
+  var h = enTete("Négociations", p, "Propositions de nouveaux loyers, décision et date d’effet", sa && loMigration() ? '<button class="btn btn-principal" id="lo-neg-nv">Nouvelle négociation</button>' : "");
+  if (!loMigration()) { el("contenu").innerHTML = h + loBlocMigration(); return; }
+  var tous = LO.neg.filter(function (n) { return ds.indexOf(n.dossier) >= 0; }).sort(function (a, b) { return b.id - a.id; });
+  var actuel = function (n) { var m = loMoisDe(loIdx(n.mois_effet) - 1); return n.statut === "validee" ? (loEnVigueur(n.dossier, m).annuel) : loEnVigueur(n.dossier, n.mois_effet).annuel; };
+  var enc = tous.filter(function (n) { return n.statut === "en_cours"; }), impact = 0, vu = false;
+  enc.forEach(function (n) { var a = actuel(n); if (a !== null) { impact += n.montant_annuel - a; vu = true; } });
+  h += '<div class="ruban">' + carte("En cours", nb(enc.length), "À décider") + carte("Effet annuel des négociations en cours", valeurUnite(vu ? (impact > 0 ? "+" : "") + eurCt(impact) : "–"), "Proposé − officiel à la date d’effet, HT") +
+    carte("Validées", nb(tous.filter(function (n) { return n.statut === "validee"; }).length), "Montant reporté dans une hypothèse") + carte("Refusées ou abandonnées", nb(tous.filter(function (n) { return n.statut === "refusee" || n.statut === "abandonnee"; }).length), "Sans effet sur les loyers") + "</div>";
+  if (!hab) h += '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>Vous pouvez proposer une négociation ; seule une personne habilitée (administrateur, président) la valide ou la refuse.</div></div>';
+  var liste = tous.filter(function (n) { return !F.statut || n.statut === F.statut; });
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Négociations (' + nb(liste.length) + ')</h2><label class="champ-aj"><span>Statut</span><select id="lo-nf">' + loOptions([["", "Tous"]].concat(Object.keys(LO_NEG).map(function (k) { return [k, LO_NEG[k][0]]; })), F.statut) + "</select></label></div>";
+  if (!liste.length) h += '<p class="mut">Aucune négociation.</p>';
+  else h += '<div class="defile"><table class="tab"><thead><tr><th class="num">N°</th>' + (ds.length > 1 ? "<th>Résidence</th>" : "") + '<th>Objet</th><th class="num">Loyer avant (HT/an)</th><th class="num">Proposé (HT/an)</th><th class="num">Écart</th><th>Effet</th><th>Statut</th><th>Suivi</th><th></th></tr></thead><tbody>' +
+    liste.map(function (n) { var a = actuel(n), cible = n.hypothese_id && LO.H[n.hypothese_id] ? LO.H[n.hypothese_id].libelle : "nouvelle hypothèse « Loyer négocié »", auteur = n.cree_par === loMoi();
+      return '<tr><td class="num mut">' + n.id + "</td>" + (ds.length > 1 ? "<td>" + esc(nomResidence(n.dossier)) + "</td>" : "") + "<td><b>" + esc(n.objet) + "</b>" + (n.commentaire ? '<br><small class="mut">' + esc(n.commentaire) + "</small>" : "") + "</td>" + loCell(a) + loCell(n.montant_annuel, null, true) +
+        loCellEcart(a === null ? null : n.montant_annuel - a) + "<td>" + esc(moisLong(n.mois_effet)) + '</td><td><span class="pastille ' + LO_NEG[n.statut][1] + '">' + esc(LO_NEG[n.statut][0]) + "</span></td>" +
+        '<td class="mut"><small>' + esc("Vers " + cible + (n.rendre_officielle ? ", officiel" : "") + ". Proposée par " + (n.cree_par || "?") + (n.decide_par ? ". Décision : " + n.decide_par + ", " + dateHeure(n.decide_le) : "") + (n.decision_commentaire ? " : " + n.decision_commentaire : "")) + "</small></td>" +
+        '<td class="aj-lig-actions">' + (n.statut === "en_cours" ? (hab ? '<button class="btn-petit" data-lo-val="' + n.id + '">Valider</button> <button class="btn-petit" data-lo-ref="' + n.id + '">Refuser</button> ' : "") +
+          (hab || (sa && auteur) ? '<button class="btn-petit" data-lo-neg="' + n.id + '">Modifier</button> <button class="btn-petit" data-lo-aband="' + n.id + '">Abandonner</button>' : "") : "") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  h += "</div>";
+  el("contenu").innerHTML = h;
+  var s = el("lo-nf"); if (s) s.addEventListener("change", function () { F.statut = s.value; majContenu(); });
+  var nv = el("lo-neg-nv"); if (nv) nv.addEventListener("click", function () { loModaleNeg(null, ds); });
+  var trouve = function (id) { return LO.neg.find(function (n) { return n.id === +id; }); };
+  document.querySelectorAll("[data-lo-neg]").forEach(function (b) { b.addEventListener("click", function () { loModaleNeg(trouve(b.dataset.loNeg), ds); }); });
+  document.querySelectorAll("[data-lo-val]").forEach(function (b) { b.addEventListener("click", function () { loModaleValider(trouve(b.dataset.loVal)); }); });
+  [["data-lo-ref", "refusee", "Refuser"], ["data-lo-aband", "abandonnee", "Abandonner"]].forEach(function (x) {
+    document.querySelectorAll("[" + x[0] + "]").forEach(function (b) { b.addEventListener("click", function () { var n = trouve(b.getAttribute(x[0])), com = prompt(x[2] + " la négociation n° " + n.id + " ? Commentaire :", ""); if (com === null) return;
+      loAgir(function () { return sb(ZCLIENT.from("loyers_negociations").update({ statut: x[1], decision_commentaire: com.slice(0, 2000) }).eq("id", n.id).select("id")).then(verifierTouche); },
+        function () { var a = JSON.parse(JSON.stringify(n)); loTrace(Object.assign(n, { statut: x[1], decision_commentaire: com.slice(0, 2000), decide_par: loMoi(), decide_le: new Date().toISOString() })); loJournalLocal("loyers_negociations", n, "update", a); }).catch(function (e) { alert(messageErreur(e)); }); }); });
+  });
+};
+function loOptionsCible(d, val) { return loOptions([["", "Nouvelle hypothèse « Loyer négocié »"]].concat(loHypDe(d).filter(function (x) { return !x.archivee; }).map(function (x) { return [x.id, x.libelle]; })), val == null ? "" : val); }
+function loModaleNeg(n, ds) {
+  var d0 = n ? n.dossier : ds.slice().sort(loTriNom)[0];
+  var corps = (n || ds.length === 1 ? "" : '<label class="champ-aj"><span>Résidence</span><select id="lo-n-d">' + loOptions(ds.slice().sort(loTriNom).map(function (d) { return [d, nomResidence(d)]; }), d0) + "</select></label>") +
+    '<label class="champ-aj"><span>Objet</span><input id="lo-n-obj" maxlength="200" value="' + esc(n ? n.objet : "") + '" placeholder="Baisse demandée aux copropriétaires, renouvellement du bail…"></label>' +
+    '<div class="aj-nvcompte">' + loChampMontant("lo-n-mnt", n ? n.montant_annuel : null) + '<label class="champ-aj"><span>À partir de</span><input id="lo-n-m" type="month" value="' + esc(n ? n.mois_effet : D.meta.dernier_mois_importe) + '"></label></div>' +
+    '<div class="aj-nvcompte"><label class="champ-aj large"><span>Une fois validée, le montant va dans</span><select id="lo-n-h">' + loOptionsCible(d0, n ? n.hypothese_id : null) + "</select></label>" +
+    '<label class="champ-aj"><span><input type="checkbox" id="lo-n-off"' + (!n || n.rendre_officielle ? " checked" : "") + "> Devient le loyer officiel</span></label></div>" +
+    '<p class="legende" id="lo-n-act" style="margin:0"></p>' +
+    '<label class="champ-aj"><span>Commentaire</span><textarea id="lo-n-com" rows="3" maxlength="2000" ' + LO_CHAMP + ">" + esc(n ? n.commentaire : "") + "</textarea></label>";
+  var M = loModale("lo-mod-neg", n ? "Modifier la négociation n° " + n.id : "Nouvelle négociation", n ? nomResidence(n.dossier) : "", corps);
+  var dCour = function () { return n ? n.dossier : el("lo-n-d") ? el("lo-n-d").value : ds[0]; };
+  var act = function () { var v = loEnVigueur(dCour(), el("lo-n-m").value || D.meta.dernier_mois_importe); el("lo-n-act").textContent = v.h ? "Loyer officiel à cette date : " + v.h.libelle + ", " + eurCt(v.annuel || 0) + " HT par an." : "Aucun loyer officiel à cette date."; };
+  act(); el("lo-n-m").addEventListener("change", act);
+  if (el("lo-n-d")) el("lo-n-d").addEventListener("change", function () { el("lo-n-h").innerHTML = loOptionsCible(this.value, null); act(); });
+  M.ok(function () {
+    var mnt = loLireMontant("lo-n-mnt"), row = { dossier: dCour(), objet: el("lo-n-obj").value.trim(), montant_annuel: mnt, mois_effet: el("lo-n-m").value,
+      hypothese_id: el("lo-n-h").value ? +el("lo-n-h").value : null, rendre_officielle: el("lo-n-off").checked, commentaire: el("lo-n-com").value.trim() };
+    if (!row.objet) return M.erreur("Indiquez l’objet."); if (mnt === null) return M.erreur("Montant : un nombre positif, deux décimales au plus.");
+    if (!/^\d{4}-\d{2}$/.test(row.mois_effet)) return M.erreur("Choisissez le mois d’effet.");
+    loAgir(function () { return sb(n ? ZCLIENT.from("loyers_negociations").update(row).eq("id", n.id).select("id") : ZCLIENT.from("loyers_negociations").insert(row).select("id")).then(verifierTouche); },
+      function () { if (n) { var a = JSON.parse(JSON.stringify(n)); loTrace(Object.assign(n, row)); loJournalLocal("loyers_negociations", n, "update", a); }
+        else { var x = loTrace(Object.assign({ id: loNouvelId(LO.neg), statut: "en_cours", decision_commentaire: "", palier_id: null }, row), true); LO.neg.push(x); loJournalLocal("loyers_negociations", x, "insert"); } })
+      .then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+/* Validation : même effet que la fonction loyers_valider_negociation de la migration 022. */
+function loValiderLocal(n, hid, off, com) {
+  if (!hid) {
+    var o = loOffDe(n.dossier, n.mois_effet), ref = o ? LO.H[o.hypothese_id] : null;
+    var hh = loTrace({ id: loNouvelId(LO.hyp), dossier: n.dossier, libelle: "Loyer négocié", type: "negocie", periodicite: ref ? ref.periodicite : "M", terme: ref ? ref.terme : "echoir", decalage: ref ? ref.decalage : 0,
+      mois_depart: ref ? ref.mois_depart : n.mois_effet, taux_tva: ref ? ref.taux_tva : LO.param.tva_defaut, commentaire: "Créée par la négociation " + n.id, archivee: false }, true);
+    LO.hyp.push(hh); loJournalLocal("loyers_hypotheses", hh, "insert"); hid = hh.id;
+  }
+  var ex = LO.pal.find(function (q) { return q.hypothese_id === hid && q.mois_effet === n.mois_effet; }), motif = ("Négociation : " + n.objet).slice(0, 500);
+  if (ex) { var a = JSON.parse(JSON.stringify(ex)); loTrace(Object.assign(ex, { montant_annuel: n.montant_annuel, motif: motif, negociation_id: n.id })); loJournalLocal("loyers_paliers", ex, "update", a); }
+  else { ex = loTrace({ id: loNouvelId(LO.pal), hypothese_id: hid, dossier: n.dossier, mois_effet: n.mois_effet, montant_annuel: n.montant_annuel, motif: motif, negociation_id: n.id }, true); LO.pal.push(ex); loJournalLocal("loyers_paliers", ex, "insert"); }
+  if (off) loOfficielLocal(n.dossier, hid, n.mois_effet, ("Négociation validée : " + n.objet).slice(0, 500));
+  var av = JSON.parse(JSON.stringify(n));
+  Object.assign(n, { statut: "validee", hypothese_id: hid, rendre_officielle: off, palier_id: ex.id, decision_commentaire: (com || "").slice(0, 2000), decide_par: loMoi(), decide_le: new Date().toISOString() });
+  loJournalLocal("loyers_negociations", n, "update", av);
+}
+function loModaleValider(n) {
+  var M = loModale("lo-mod-val", "Valider la négociation n° " + n.id, nomResidence(n.dossier) + " : " + eurCt(n.montant_annuel) + " HT par an à partir de " + moisLong(n.mois_effet),
+    '<div class="aj-nvcompte"><label class="champ-aj large"><span>Montant reporté dans</span><select id="lo-v-h">' + loOptionsCible(n.dossier, n.hypothese_id) + "</select></label>" +
+    '<label class="champ-aj"><span><input type="checkbox" id="lo-v-off"' + (n.rendre_officielle ? " checked" : "") + "> Loyer officiel à partir de " + esc(moisLong(n.mois_effet)) + "</span></label></div>" +
+    '<label class="champ-aj"><span>Commentaire de la décision</span><textarea id="lo-v-com" rows="3" maxlength="2000" ' + LO_CHAMP + "></textarea></label>", "Valider");
+  M.ok(function () {
+    var hid = el("lo-v-h").value ? +el("lo-v-h").value : null, off = el("lo-v-off").checked, com = el("lo-v-com").value.trim();
+    loAgir(function () { return sb(ZCLIENT.rpc("loyers_valider_negociation", { p_id: n.id, p_hypothese: hid, p_officielle: off, p_commentaire: com })); },
+      function () { loValiderLocal(n, hid, off, com); }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+
+/* ---------- Page : paramètres ---------- */
+function loListe(txt) { return String(txt || "").split(/[\s,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+PAGES.lo_parametres = function (p) {
+  var adm = loParametre(), P = LO.param, ds = p.dossiers;
+  var h = enTete("Paramètres des loyers", p, "Comptes lus dans Pennylane, seuils des alertes, habilitations");
+  if (!loMigration()) { el("contenu").innerHTML = h + loBlocMigration(); return; }
+  if (!adm) h += '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>Lecture seule : seuls les administrateurs modifient ces paramètres.</div></div>';
+  var dis = adm ? "" : " disabled";
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Comptes et seuils (tout le groupe)</h2>' + (P.modifie_par ? '<span class="legende">Modifié par ' + esc(P.modifie_par) + ", " + esc(dateHeure(P.modifie_le)) + "</span>" : "") + "</div>" +
+    '<div class="aj-nvcompte"><label class="champ-aj"><span>Comptes de loyer (classe 6)</span><input id="lo-p-cc" value="' + esc(P.comptes_charges.join(", ")) + '"' + dis + "></label>" +
+    '<label class="champ-aj"><span>Sauf les comptes</span><input id="lo-p-ce" value="' + esc(P.comptes_exclus.join(", ")) + '"' + dis + "></label>" +
+    '<label class="champ-aj"><span>Comptes de banque (compte 5)</span><input id="lo-p-cb" value="' + esc(P.comptes_banque.join(", ")) + '"' + dis + "></label></div>" +
+    '<div class="aj-nvcompte"><label class="champ-aj"><span>Seuil d’écart (%)</span><input id="lo-p-sp" inputmode="decimal" value="' + esc(String(P.seuil_pct).replace(".", ",")) + '"' + dis + "></label>" +
+    '<label class="champ-aj"><span>Seuil d’écart (€)</span><input id="lo-p-sm" inputmode="decimal" value="' + esc((P.seuil_montant / 100).toFixed(2).replace(".", ",")) + '"' + dis + "></label>" +
+    '<label class="champ-aj"><span>Tolérance de retard (mois)</span><input id="lo-p-dr" type="number" min="0" max="12" value="' + esc(P.delai_retard) + '"' + dis + "></label>" +
+    '<label class="champ-aj"><span>TVA proposée (%)</span><input id="lo-p-tva" inputmode="decimal" value="' + esc(String(P.tva_defaut).replace(".", ",")) + '"' + dis + "></label>" +
+    (adm ? '<button class="btn btn-principal" id="lo-p-ok">Enregistrer</button>' : "") + '</div><p class="legende" id="lo-p-err" style="color:var(--erreur);margin:0"></p>' +
+    '<p class="legende" style="margin:6px 0 0">Préfixes de comptes séparés par des virgules. Une alerte s’affiche quand l’écart dépasse le plus élevé des deux seuils. Le payé compte les règlements lettrés avec une facture de loyer, ceux passés directement en charge, et ceux des tiers déclarés bailleurs ci-dessous.</p></div>';
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Réglages par résidence</h2></div><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th>Comptes de loyer</th><th>Tiers bailleurs (codes Pennylane)</th><th>Début du suivi</th><th>Commentaire</th><th></th></tr></thead><tbody>' +
+    ds.slice().sort(loTriNom).map(function (d) { var r = LO.res[d] || {};
+      return "<tr><td><b>" + esc(nomResidence(d)) + "</b></td><td>" + (r.comptes_charges ? esc(r.comptes_charges.join(", ")) + ' <span class="pastille att">propres</span>' : '<span class="mut">' + esc(P.comptes_charges.join(", ")) + "</span>") + "</td><td>" + esc((r.tiers_bailleurs || []).join(", ") || "–") +
+        "</td><td>" + (r.debut_suivi ? esc(moisLong(r.debut_suivi)) : '<span class="mut">' + esc(loDebutSuivi(d) ? moisLong(loDebutSuivi(d)) + " (premier mois importé)" : "–") + "</span>") + '</td><td class="mut">' + esc(r.commentaire || "") + "</td><td>" + (adm ? '<button class="btn-petit" data-lo-rg="' + esc(d) + '">Modifier</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Personnes habilitées aux négociations</h2></div><p class="legende" style="margin:0 0 8px">Elles valident ou refusent les négociations et choisissent le loyer officiel des résidences de leur parc, quel que soit leur rôle (les administrateurs le peuvent toujours).</p>' +
+    (LO.hab.length ? '<div class="defile"><table class="tab"><thead><tr><th>Adresse</th><th>Ajoutée par</th><th></th></tr></thead><tbody>' + LO.hab.map(function (x) { return "<tr><td><b>" + esc(x.email) + '</b></td><td class="mut">' + esc((x.cree_par || "") + (x.cree_le ? ", " + dateHeure(x.cree_le) : "")) + "</td><td>" + (adm ? '<button class="btn-petit" data-lo-hab-sup="' + esc(x.email) + '">Retirer</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="mut">Aucune personne habilitée en dehors des administrateurs.</p>') +
+    (adm ? '<div class="aj-nvcompte" style="margin-top:10px"><label class="champ-aj large"><span>Adresse e-mail (compte existant du logiciel)</span><input id="lo-hab" placeholder="prenom.nom@zenitude-groupe.com"></label><button class="btn btn-ligne" id="lo-hab-ok">Habiliter</button></div>' : "") + "</div>";
+  var J = LO.journal.filter(function (j) { return !j.dossier || ds.indexOf(j.dossier) >= 0; });
+  var objets = { loyers_parametres: "Paramètres", loyers_residences: "Réglage résidence", loyers_hypotheses: "Hypothèse", loyers_paliers: "Montant daté", loyers_officiel: "Loyer officiel", loyers_negociations: "Négociation", loyers_suivi: "Alerte", loyers_habilitations: "Habilitation" };
+  var actions = { insert: "création", update: "modification", "delete": "suppression" };
+  if (J.length) h += '<div class="bloc"><div class="bloc-tete"><h2>Journal</h2><span class="legende">30 dernières opérations, écrites par la base.</span></div><div class="defile"><table class="tab"><thead><tr><th>Date</th><th>Par</th><th>Résidence</th><th>Objet</th><th>Action</th></tr></thead><tbody>' +
+    J.slice(0, 30).map(function (j) { return "<tr><td>" + esc(dateHeure(j.le)) + "</td><td>" + esc(j.par || "") + "</td><td>" + esc(j.dossier ? nomResidence(j.dossier) : "Groupe") + "</td><td>" + esc((objets[j.objet] || j.objet) + " " + (j.cle || "")) + "</td><td>" + esc(actions[j.action] || j.action) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+  el("contenu").innerHTML = h;
+  var ok = el("lo-p-ok"); if (ok) ok.addEventListener("click", function () {
+    var err = function (t) { el("lo-p-err").textContent = t; }, re = /^\d{1,10}$/;
+    var q = { comptes_charges: loListe(el("lo-p-cc").value), comptes_exclus: loListe(el("lo-p-ce").value), comptes_banque: loListe(el("lo-p-cb").value),
+      seuil_pct: String(el("lo-p-sp").value).replace(",", ".").trim(), seuil_montant: loMontantSaisi(el("lo-p-sm").value), delai_retard: +el("lo-p-dr").value, tva_defaut: String(el("lo-p-tva").value).replace(",", ".").trim() };
+    if (!q.comptes_charges.length || !q.comptes_banque.length || !q.comptes_charges.concat(q.comptes_exclus, q.comptes_banque).every(function (c) { return re.test(c); })) return err("Comptes : des préfixes numériques séparés par des virgules (au moins un compte de loyer et un compte de banque).");
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(q.seuil_pct) || +q.seuil_pct > 100) return err("Seuil d’écart : un pourcentage entre 0 et 100.");
+    if (q.seuil_montant === null) return err("Seuil en euros : un nombre positif.");
+    if (!(q.delai_retard >= 0 && q.delai_retard <= 12 && q.delai_retard === Math.round(q.delai_retard))) return err("Tolérance de retard : un nombre entier de mois entre 0 et 12.");
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(q.tva_defaut) || +q.tva_defaut > 30) return err("TVA : un pourcentage entre 0 et 30.");
+    loAgir(function () { return sb(ZCLIENT.from("loyers_parametres").update(q).eq("id", 1).select("id")).then(verifierTouche); },
+      function () { var a = JSON.parse(JSON.stringify(LO.param)); LO.param = loNormParam(loTrace(Object.assign({}, LO.param, q))); loJournalLocal("loyers_parametres", { id: 1 }, "update", a); }).catch(function (e) { err(messageErreur(e)); });
+  });
+  document.querySelectorAll("[data-lo-rg]").forEach(function (b) { b.addEventListener("click", function () { loModaleReglage(b.dataset.loRg); }); });
+  var hb = el("lo-hab-ok"); if (hb) hb.addEventListener("click", function () { var m = el("lo-hab").value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) return alert("Saisissez une adresse e-mail valide.");
+    if (LO.hab.some(function (x) { return x.email === m; })) return;
+    loAgir(function () { return sb(ZCLIENT.from("loyers_habilitations").insert({ email: m }).select("email")).then(verifierTouche); }, function () { var x = { email: m, cree_par: loMoi(), cree_le: new Date().toISOString() }; LO.hab.push(x); loJournalLocal("loyers_habilitations", x, "insert"); }).catch(function (e) { alert(messageErreur(e)); }); });
+  document.querySelectorAll("[data-lo-hab-sup]").forEach(function (b) { b.addEventListener("click", function () { var m = b.dataset.loHabSup; if (!confirm("Retirer l’habilitation de " + m + " ?")) return;
+    loAgir(function () { return sb(ZCLIENT.from("loyers_habilitations").delete().eq("email", m).select("email")).then(verifierTouche); }, function () { var x = LO.hab.find(function (y) { return y.email === m; }); LO.hab = LO.hab.filter(function (y) { return y !== x; }); loJournalLocal("loyers_habilitations", x, "delete", x); }).catch(function (e) { alert(messageErreur(e)); }); }); });
+};
+function loModaleReglage(d) {
+  var r = LO.res[d] || {};
+  var M = loModale("lo-mod-rg", "Réglages des loyers", nomResidence(d),
+    '<label class="champ-aj"><span>Comptes de loyer propres à la résidence (vide : ceux du groupe, ' + esc(LO.param.comptes_charges.join(", ")) + ')</span><input id="lo-r-cc" value="' + esc((r.comptes_charges || []).join(", ")) + '"></label>' +
+    '<label class="champ-aj"><span>Tiers bailleurs : codes fournisseurs Pennylane dont les règlements sont des loyers, même non lettrés</span><input id="lo-r-tb" value="' + esc((r.tiers_bailleurs || []).join(", ")) + '"></label>' +
+    '<label class="champ-aj"><span>Début du suivi des paiements (vide : premier mois importé)</span><input id="lo-r-ds" type="month" value="' + esc(r.debut_suivi || "") + '"></label>' +
+    '<label class="champ-aj"><span>Commentaire</span><textarea id="lo-r-com" rows="3" maxlength="2000" ' + LO_CHAMP + ">" + esc(r.commentaire || "") + "</textarea></label>");
+  M.ok(function () {
+    var cc = loListe(el("lo-r-cc").value), row = { dossier: d, comptes_charges: cc.length ? cc : null, tiers_bailleurs: loListe(el("lo-r-tb").value), debut_suivi: el("lo-r-ds").value || null, commentaire: el("lo-r-com").value.trim() };
+    if (!cc.every(function (c) { return /^\d{1,10}$/.test(c); })) return M.erreur("Comptes : des préfixes numériques séparés par des virgules.");
+    if (!row.tiers_bailleurs.every(function (t) { return t.length <= 60; })) return M.erreur("Code de tiers trop long.");
+    loAgir(function () { return sb(ZCLIENT.from("loyers_residences").upsert(row, { onConflict: "dossier" }).select("dossier")).then(verifierTouche); },
+      function () { var a = LO.res[d] ? JSON.parse(JSON.stringify(LO.res[d])) : null; LO.res[d] = loTrace(row); loJournalLocal("loyers_residences", row, a ? "update" : "insert", a); }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+
 lisCharger();
 bqpCharger();
 cpCharger();
@@ -8486,6 +9181,7 @@ catCharger();
 appliquerMesures();
 anCharger();
 socCharger();
+loCharger();
 appliquerMenu(menuReduit());
 
 demarrer();
@@ -8627,11 +9323,22 @@ function chargerDonnees(client) {
     lireOuNull(client.from("residence_identifiants").select("*").order("id")),
     lireFacultatif(client.from("societes_journal").select("*").order("id", { ascending: false }).limit(500)),
     /* Lot 32 : null quand la migration 021 manque */
-    lireOuNull(client.from("prompts_utilisations").select("*").order("id", { ascending: false }).limit(200))
+    lireOuNull(client.from("prompts_utilisations").select("*").order("id", { ascending: false }).limit(200)),
+    /* Lot 39 : null quand la migration 022 manque */
+    lireOuNull(client.from("loyers_parametres").select("*")),
+    lireTout(function () { return client.from("loyers_hypotheses").select("*").order("id"); }, true),
+    lireTout(function () { return client.from("loyers_paliers").select("*").order("id"); }, true),
+    lireTout(function () { return client.from("loyers_officiel").select("*").order("id"); }, true),
+    lireFacultatif(client.from("loyers_residences").select("*")),
+    lireTout(function () { return client.from("loyers_negociations").select("*").order("id"); }, true),
+    lireTout(function () { return client.from("loyers_suivi").select("*").order("id"); }, true),
+    lireFacultatif(client.from("loyers_habilitations").select("*").order("email")),
+    lireFacultatif(client.from("loyers_journal").select("*").order("id", { ascending: false }).limit(500))
   ]).then(function (r) { return { commun: r[0] && r[0].contenu, lignes: r[1] || [], groupes: r[2] || [], liens: r[3] || [], ajustements: r[4] || [], comptes: r[5] || [], lissages: r[6] || [], mesures: r[7] || [], banques: r[8] || [], parametres: r[9], synchros: r[10],
     resbase: r[11], kpimois: r[12], depots: r[13], cat: r[14], modeles: r[15], resmod: r[16], journalkpi: r[17],
     lot24: { rubriques: r[18], regles: r[19], ca: r[20], clotures: r[21], journal: r[22], previsions: r[23], virements: r[24] },
-    lot25: { missions: r[25], paquets: r[26], versions: r[27] }, lot26: { etablissements: r[28], mois: r[29], journal: r[30], postes: r[31] }, lot28: { parametres: r[32], suivi: r[33], journal: r[34] }, lot31: { classements: r[35], identifiants: r[36], journal: r[37] }, lot32: { utilisations: r[38] } }; });
+    lot25: { missions: r[25], paquets: r[26], versions: r[27] }, lot26: { etablissements: r[28], mois: r[29], journal: r[30], postes: r[31] }, lot28: { parametres: r[32], suivi: r[33], journal: r[34] }, lot31: { classements: r[35], identifiants: r[36], journal: r[37] }, lot32: { utilisations: r[38] },
+    lot39: { parametres: r[39], hypotheses: r[40], paliers: r[41], officiel: r[42], residences: r[43], negociations: r[44], suivi: r[45], habilitations: r[46], journal: r[47] } }; });
 }
 /* Démarrage avec un client de base déjà connecté et le profil de la personne. Appelé par demarrerEnLigne ;
    les tests l'appellent avec un client simulé. */
@@ -8655,6 +9362,9 @@ function demarrerAvecClient(client, profil) {
     D.lot26 = x.lot26.etablissements !== null && x.lot26.mois !== null; D.dsn_etablissements = x.lot26.etablissements || []; D.dsn_mois = x.lot26.mois || []; D.dsn_journal = x.lot26.journal || []; D.lot27 = x.lot26.postes !== null; D.dsn_postes = x.lot26.postes || [];
     D.lot31 = x.lot31.classements !== null && x.lot31.identifiants !== null; D.soc_classements = x.lot31.classements || []; D.soc_identifiants = x.lot31.identifiants || []; D.soc_journal = x.lot31.journal || [];
     D.lot28 = x.lot28.parametres !== null && x.lot28.suivi !== null; D.analyse_parametres = x.lot28.parametres || []; D.ecarts_suivi = x.lot28.suivi || []; D.ecarts_journal = x.lot28.journal || [];
+    var L39 = x.lot39; D.lot39 = L39.parametres !== null && L39.hypotheses !== null && L39.paliers !== null && L39.officiel !== null && L39.negociations !== null && L39.suivi !== null;
+    D.loyers_parametres = L39.parametres || []; D.loyers_hypotheses = L39.hypotheses || []; D.loyers_paliers = L39.paliers || []; D.loyers_officiel = L39.officiel || [];
+    D.loyers_residences = L39.residences || []; D.loyers_negociations = L39.negociations || []; D.loyers_suivi = L39.suivi || []; D.loyers_habilitations = L39.habilitations || []; D.loyers_journal = L39.journal || [];
     lancerApplication();
     ZCLIENT = client;
     var e = document.getElementById("ecran-demarrage"); if (e) e.classList.remove("visible");

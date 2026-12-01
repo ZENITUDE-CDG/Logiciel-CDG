@@ -600,11 +600,11 @@ dl.fiche dd .btn-petit { margin-left:6px; padding:0 7px; }
 .rap-cartouche { text-align:right; font-size:11px; color:#6B7782; line-height:1.5; } .rap-cartouche b { color:#1E2A33; }
 .rap-bloc { margin:12px 0 0; break-inside:avoid; } .rap-bloc h3, .rap-page h3 { font-size:13px; color:#0F506C; margin:12px 0 6px; text-transform:uppercase; letter-spacing:.03em; }
 .rap-essentiel { background:#F3F7F9; border-left:4px solid #DE7233; padding:4px 12px 8px; border-radius:4px; } .rap-essentiel ul { margin:4px 0; padding-left:18px; } .rap-essentiel li { margin:3px 0; }
-.rap-cartes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:12px; }
-.rap-carte { border:1px solid #E7EAED; border-radius:6px; padding:8px 10px; } .rap-carte .n { font-size:10.5px; color:#6B7782; } .rap-carte .v { font-size:17px; font-weight:700; color:#1E2A33; margin:2px 0; } .rap-carte .c { font-size:10.5px; }
+.rap-cartes { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; margin-top:12px; }
+.rap-carte { border:1px solid #E7EAED; border-radius:6px; padding:8px 10px; } .rap-carte .n { font-size:10.5px; color:#6B7782; } .rap-carte { min-width:0; } .rap-carte .v { font-size:16px; font-weight:700; color:#1E2A33; margin:2px 0; overflow-wrap:anywhere; } .rap-carte .c { font-size:10.5px; }
 .rap-ev.ok { color:#0F7A5A; font-weight:600; } .rap-ev.ko { color:#B4232C; font-weight:600; } .rap-ev.neutre { color:#6B7782; }
 .rap-tab { width:100%; border-collapse:collapse; font-size:11px; } .rap-tab th { text-align:left; color:#6B7782; font-weight:500; border-bottom:1px solid #D3D9DE; padding:4px 6px; }
-.rap-tab td { border-bottom:1px solid #EEF1F3; padding:4px 6px; vertical-align:top; } .rap-tab .num { text-align:right; white-space:nowrap; } .rap-tab .mut { color:#6B7782; }
+.rap-tab td { border-bottom:1px solid #EEF1F3; padding:4px 6px; vertical-align:top; } .rap-tab .num { text-align:right; white-space:nowrap; } .rap-tab th.num { min-width:40px; } .rap-tab .mut { color:#6B7782; }
 .rap-tab tr.rub td { background:#F3F5F7; font-weight:600; color:#333E48; } .rap-tab tr.tot td { font-weight:700; border-top:2px solid #0F506C; } .rap-tab td div.rap-ev { font-size:10px; }
 .rap-res td:first-child { min-width:120px; } .rap-res { table-layout:auto; }
 .rap-graphes { grid-template-columns:repeat(3,minmax(0,1fr)); } .rap-graphes .graphe { break-inside:avoid; }
@@ -616,8 +616,11 @@ dl.fiche dd .btn-petit { margin-left:6px; padding:0 7px; }
 .rap-mini-feux .pt { margin:0 2px; width:10px; height:10px; }
 .pt.vert { background:#2E9E6B; } .pt.orange { background:#E59B2D; } .pt.rouge { background:#C8343E; } .pt.gris { background:#C8CED3; }
 .rap-feu.rouge { border-color:#F1C6C9; background:#FDF5F5; } .rap-feu.orange { border-color:#F4DEB8; background:#FEFAF2; }
-.rap-mini { display:block; width:100%; height:44px; margin:4px 0 0; } .rap-axe { display:flex; justify-content:space-between; font-size:9px; color:#6B7782; margin:1px 0 0; white-space:nowrap; } .rap-plage { font-size:9.5px; color:#6B7782; margin:0 0 5px; white-space:nowrap; } .rap-axe .der { color:#DE7233; font-weight:700; } .rap-mini.vide { height:auto; font-size:10px; color:#9AA4AD; margin:8px 0; }
-.rap-cmp { display:grid; grid-template-columns:auto 1fr auto; gap:6px; align-items:baseline; font-size:10.5px; color:#6B7782; border-top:1px dashed #EEF1F3; padding:2px 0; white-space:nowrap; } .rap-cmp span:nth-child(2) { color:#333E48; text-align:right; } .rap-cmp b { font-weight:600; min-width:44px; text-align:right; }
+.rap-mini { display:block; width:100%; height:44px; margin:4px 0 0; } .rap-axe { display:flex; justify-content:space-between; font-size:9px; color:#6B7782; margin:1px 0 0; white-space:nowrap; }
+.rap-plage { display:flex; flex-wrap:wrap; justify-content:space-between; column-gap:6px; font-size:9px; color:#6B7782; margin:0 0 5px; } .rap-plage span { white-space:nowrap; } .rap-axe .der { color:#DE7233; font-weight:700; } .rap-mini.vide { height:auto; font-size:10px; color:#9AA4AD; margin:8px 0; }
+.rap-defile { overflow-x:auto; max-width:100%; } .rap-defile .rap-tab { min-width:100%; }
+.rap-cmp { display:flex; justify-content:space-between; align-items:baseline; gap:6px; font-size:10px; color:#6B7782; border-top:1px dashed #EEF1F3; padding:2px 0; }
+.rap-cmp .l { white-space:nowrap; } .rap-cmp .r { display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:5px; text-align:right; color:#333E48; } .rap-cmp .r > * { white-space:nowrap; } .rap-cmp b { font-weight:600; }
 .rap-note { font-size:10.5px; color:#B5541B; margin:0 0 6px; } .rap-leg { font-size:9.5px !important; color:#9AA4AD !important; margin:4px 0 0 !important; }
 .rap-deux { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
 .rap-msg { border-radius:6px; padding:7px 10px; font-size:11.5px; } .rap-msg.ok { background:#EEF7F2; } .rap-msg.ko { background:#FCF1F1; } .rap-msg ul { margin:4px 0 0; padding-left:16px; }
@@ -630,7 +633,9 @@ dl.fiche dd .btn-petit { margin-left:6px; padding:0 7px; }
 details.pr-section summary, .pr-details summary { cursor:pointer; font-weight:600; font-size:13px; color:var(--titre); } .pr-details { margin-top:10px; font-size:12.5px; }
 @media screen and (max-width:900px) { .rap-feux { grid-template-columns:repeat(2,minmax(0,1fr)); } .rap-deux { grid-template-columns:1fr; } .pr-etapes { grid-template-columns:1fr; } }
 #rap-impression { display:none; }
-@media screen and (max-width:900px) { .rap-cartes { grid-template-columns:repeat(2,minmax(0,1fr)); } .rap-graphes { grid-template-columns:minmax(0,1fr); } .rap-page { padding:16px; } }
+@media screen and (max-width:900px) { .rap-graphes { grid-template-columns:minmax(0,1fr); } .rap-page { padding:14px; } }
+@media screen and (max-width:1200px) { .rap-page { padding:16px; } .rap-tab { font-size:10px; } .rap-tab th, .rap-tab td { padding:3px 4px; } .rap-tab th { white-space:normal; } }
+@media screen and (max-width:480px) { .rap-cartes { grid-template-columns:minmax(0,1fr); } .rap-tete { flex-direction:column; align-items:flex-start; } .rap-cartouche { text-align:left; } .rap-glossaire { columns:1; } }
 @media print {
   @page { size:A4; margin:10mm; }
   body.impression-rapport { background:#fff !important; }
@@ -639,6 +644,10 @@ details.pr-section summary, .pr-details summary { cursor:pointer; font-weight:60
   #rap-impression .rap-page { border:none; box-shadow:none; max-width:none; margin:0; padding:0; break-after:page; }
   #rap-impression .rap-page:last-child { break-after:auto; }
   #rap-impression .rap-bloc { break-inside:avoid-page; }
+  #rap-impression .rap-cartes { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #rap-impression .rap-defile { overflow:visible; }
+  #rap-impression .rap-tab { font-size:9.5px; } #rap-impression .rap-tab th, #rap-impression .rap-tab td { padding:3px 4px; }
+  #rap-impression .rap-tab th { white-space:normal; }
   #rap-impression .graphes { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:8px; }
   #rap-impression .graphe { padding:6px; } #rap-impression .graphe svg { max-height:150px; }
   #rap-impression, #rap-impression * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -3983,14 +3992,14 @@ function rapMiniBarres(vals, ms, ind, moyenne) {
   if (moyenne !== null) s += '<line x1="0" x2="' + W + '" y1="' + y(moyenne).toFixed(1) + '" y2="' + y(moyenne).toFixed(1) + '" stroke="#0F506C" stroke-width="1" stroke-dasharray="3 2"><title>Moyenne des 12 mois précédents : ' + esc(rapFmt(moyenne, ind[3])) + "</title></line>";
   return '<svg class="rap-mini" viewBox="0 0 ' + W + " " + (H - hb + 2) + '" preserveAspectRatio="none" role="img" aria-label="' + esc(ind[2] + ", 12 derniers mois") + '">' + s + "</svg>" +
     '<div class="rap-axe"><span>' + esc(moisCourt(ms[0])) + '</span><span class="der">' + esc(moisCourt(ms[n - 1])) + "</span></div>" +
-    '<div class="rap-plage">12 mois : de ' + esc(rapFmt(Math.min.apply(null, v), ind[3])) + " à " + esc(rapFmt(Math.max.apply(null, v), ind[3])) + "</div>";
+    '<div class="rap-plage"><span>min. ' + esc(rapFmt(Math.min.apply(null, v), ind[3])) + "</span><span>max. " + esc(rapFmt(Math.max.apply(null, v), ind[3])) + "</span></div>";
 }
 function rapDouzeMois(A) { var i = idxMois(A.ms[A.ms.length - 1]); return MOIS.slice(Math.max(0, i - 11), i + 1); }
 
 /* ---------- Sections ---------- */
 function rapTableIndic(A, codes, extra) {
   var m1 = !!A.m1, cum = !!A.cum, n = 4 + (m1 ? 1 : 0) + (cum ? 3 : 0);
-  var h = '<table class="rap-tab"><thead><tr><th>Indicateur</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + "</th>" + (m1 ? '<th class="num">' + esc(moisCourt(A.m1[0])) + "</th>" : "") +
+  var h = '<div class="rap-defile"><table class="rap-tab"><thead><tr><th>Indicateur</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + "</th>" + (m1 ? '<th class="num">' + esc(moisCourt(A.m1[0])) + "</th>" : "") +
     '<th class="num">N-1</th><th class="num">Évol. N-1</th>' + (cum ? '<th class="num">Cumul exercice</th><th class="num">Cumul N-1</th><th class="num">Évol.</th>' : "") + "</tr></thead><tbody>", lignes = 0;
   codes.forEach(function (code) {
     var ind = rapInd(code), l = rapLigne(A, ind);
@@ -4001,7 +4010,7 @@ function rapTableIndic(A, codes, extra) {
       (cum ? '<td class="num">' + esc(rapFmt(l.k, ind[3])) + '</td><td class="num mut">' + esc(l.kn === null ? "n.d." : rapFmt(l.kn, ind[3])) + '</td><td class="num rap-ev ' + l.ek.cl + '">' + esc(l.ek.txt) + "</td>" : "") + "</tr>";
   });
   h += extra ? extra(n) : "";
-  return lignes || extra ? h + "</tbody></table>" : '<p class="mut">Aucune donnée.</p>';
+  return lignes || extra ? h + "</tbody></table></div>" : '<p class="mut">Aucune donnée.</p>';
 }
 function rapSuiviLignes(A) {
   return function (n) {
@@ -4024,8 +4033,8 @@ function rapLignesCA() { var i = D.lignes_ebitda.findIndex(function (l) { return
 function rapLignesCR() { var a = D.lignes_ebitda.findIndex(function (l) { return l.code === "CA"; }), b = D.lignes_ebitda.findIndex(function (l) { return l.code === "EBITDA"; }); return D.lignes_ebitda.slice(a, b + 1).filter(function (l) { return l.niveau <= 2; }); }
 function rapSens(l) { return l.code === "CA" || l.code.indexOf("CA") === 0 || /SEJ|ETU|SEN/.test(l.code) || l.niveau === 0 ? 1 : -1; }
 function rapTableCR(A, lignes, partDe) {
-  var m1 = !!A.m1, cum = !!A.cum, ca = rapLig(A.P, partDe), detail = lignes.some(function (l) { return l.niveau === 3; });
-  var h = '<table class="rap-tab"><thead><tr><th></th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + '</th><th class="num">% CA</th>' + (m1 ? '<th class="num">' + esc(moisCourt(A.m1[0])) + "</th>" : "") +
+  var m1 = false, cum = !!A.cum, ca = rapLig(A.P, partDe), detail = lignes.some(function (l) { return l.niveau === 3; });
+  var h = '<div class="rap-defile"><table class="rap-tab"><thead><tr><th></th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + '</th><th class="num">% CA</th>' + (m1 ? '<th class="num">' + esc(moisCourt(A.m1[0])) + "</th>" : "") +
     '<th class="num">N-1</th><th class="num">Écart N-1</th><th class="num">Évol.</th>' + (cum ? '<th class="num">Cumul exercice</th><th class="num">Cumul N-1</th><th class="num">Évol.</th>' : "") + "</tr></thead><tbody>";
   lignes.forEach(function (l) {
     var r = rapLigneCR(A, l.code, rapSens(l)); if (r.v === null && r.n1 === null && r.k === null) return;
@@ -4034,7 +4043,7 @@ function rapTableCR(A, lignes, partDe) {
       (m1 ? '<td class="num mut">' + esc(r.m1 === null ? "n.d." : eur(r.m1)) + "</td>" : "") + '<td class="num mut">' + esc(r.n1 === null ? "n.d." : eur(r.n1)) + '</td><td class="num rap-ev ' + r.e.cl + '">' + (r.ecart === null ? "" : esc((r.ecart > 0 ? "+" : "") + eur(r.ecart))) + '</td><td class="num rap-ev ' + r.e.cl + '">' + esc(r.e.txt) + "</td>" +
       (cum ? '<td class="num">' + esc(r.k === null ? "n.c." : eur(r.k)) + '</td><td class="num mut">' + esc(r.kn === null ? "n.d." : eur(r.kn)) + '</td><td class="num rap-ev ' + r.ek.cl + '">' + esc(r.ek.txt) + "</td>" : "") + "</tr>";
   });
-  return h + "</tbody></table>";
+  return h + "</tbody></table></div>";
 }
 /* Postes de charges (lignes de détail) qui évoluent le plus par rapport à N-1, en euros. */
 function rapChargesMouvements(A) {
@@ -4042,30 +4051,50 @@ function rapChargesMouvements(A) {
   var l = D.lignes_ebitda.slice(a + 1, b).filter(function (x) { return x.niveau === 3; }).map(function (x) { return [x, rapLigneCR(A, x.code, -1)]; })
     .filter(function (x) { return x[1].ecart !== null && Math.abs(x[1].ecart) >= 1; }).sort(function (u, v) { return Math.abs(v[1].ecart) - Math.abs(u[1].ecart); }).slice(0, 8);
   if (!l.length) return '<p class="mut">' + (A.n1 ? "Aucune variation de charge par rapport à N-1." : "N-1 non disponible.") + "</p>";
-  return '<table class="rap-tab"><thead><tr><th>Poste</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + '</th><th class="num">N-1</th><th class="num">Écart</th><th class="num">Évol.</th><th>Effet sur l’EBITDA</th></tr></thead><tbody>' +
+  return '<div class="rap-defile"><table class="rap-tab"><thead><tr><th>Poste</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + '</th><th class="num">N-1</th><th class="num">Écart</th><th class="num">Évol.</th><th>Effet sur l’EBITDA</th></tr></thead><tbody>' +
     l.map(function (x) { var r = x[1]; return "<tr><td>" + esc(x[0].libelle) + '</td><td class="num"><b>' + esc(eur(r.v || 0)) + '</b></td><td class="num mut">' + esc(eur(r.n1)) + '</td><td class="num rap-ev ' + r.e.cl + '">' + esc((r.ecart > 0 ? "+" : "") + eur(r.ecart)) +
-      '</td><td class="num rap-ev ' + r.e.cl + '">' + esc(r.e.txt) + '</td><td class="rap-ev ' + r.e.cl + '">' + (r.ecart > 0 ? "défavorable" : "favorable") + "</td></tr>"; }).join("") + "</tbody></table>";
+      '</td><td class="num rap-ev ' + r.e.cl + '">' + esc(r.e.txt) + '</td><td class="rap-ev ' + r.e.cl + '">' + (r.ecart > 0 ? "défavorable" : "favorable") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+}
+/* Indicateurs sociaux issus de la DSN, en tableau compact (mêmes sommes et ratios que la section Social). */
+var RAP_DSN = [["effectif", "Effectif fin de mois", 0], ["etp", "ETP fin de mois", 0], ["entrees", "Entrées", 0], ["sorties", "Sorties", 0], ["brut", "Masse salariale brute", 0],
+  ["hs_heures", "Heures supplémentaires", -1], ["absenteisme", "Taux d’absentéisme", -1, true], ["turnover", "Turnover", -1, true], ["cout_etp", "Coût mensuel par ETP", -1, true]];
+function rapDsnVal(x, ds, ms) {
+  if (!ms) return { v: null, fmt: null };
+  if (x[3]) { var R = dsnRatio(x[0], ds, ms); return { v: R.val, fmt: R.fmt, def: R.formule }; }
+  var D_ = DSN_DEF[x[0]]; return { v: dsnSomme(x[0], ds, ms), fmt: D_.fmt, def: D_.formule };
+}
+function rapDsnHtml(A) {
+  var cols = [A.ms].concat(A.m1 ? [A.m1] : []).concat([A.n1]);
+  var h = '<h4>Effectifs et absences (DSN)</h4><div class="rap-defile"><table class="rap-tab"><thead><tr><th>Indicateur</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + "</th>" + (A.m1 ? '<th class="num">' + esc(moisCourt(A.m1[0])) + "</th>" : "") +
+    '<th class="num">N-1</th><th class="num">Évol. N-1</th></tr></thead><tbody>';
+  RAP_DSN.forEach(function (x) {
+    var vs = cols.map(function (ms) { return rapDsnVal(x, A.ds, ms); }), a = vs[0], n1 = vs[vs.length - 1];
+    if (a.v === null && n1.v === null) return;
+    var f = function (o) { return o.v === null ? "n.d." : dsnFmt(o.fmt, o.fmt === "eur" && x[3] ? Math.round(o.v) : o.v); };
+    var e = rapEcart(a.v, n1.v, a.fmt === "pct" ? "%" : "€", x[2]);
+    h += '<tr><td title="' + esc(a.def || "") + '">' + esc(x[1]) + '</td><td class="num"><b>' + esc(f(a)) + "</b></td>" + (A.m1 ? '<td class="num mut">' + esc(f(vs[1])) + "</td>" : "") + '<td class="num mut">' + esc(f(n1)) + '</td><td class="num rap-ev ' + e.cl + '">' + esc(e.txt) + "</td></tr>";
+  });
+  return h + "</tbody></table></div>";
 }
 function rapPersonnelHtml(A) {
   var h = rapTableIndic(A, ["PERS", "PERS_CA", "PERS_NV"]);
   if (enLigne() && !estAdmin()) return h + '<p class="legende">Effectifs, ETP et absentéisme (DSN) : réservés aux administrateurs pour l’instant.</p>';
   try {
     if (!dsnMoisAvec(A.ds, A.ms).length) return h + '<p class="legende">Aucune DSN importée pour la période : effectifs et absentéisme non disponibles.</p>';
-    return h + '<div class="ruban rap-social">' + [dsnCarte(null, "effectif", A.ds, A.ms), dsnCarte(null, "etp", A.ds, A.ms), dsnCarte(null, "entrees", A.ds, A.ms), dsnCarte(null, "sorties", A.ds, A.ms),
-      dsnCarteRatio("absenteisme", A.ds, A.ms), dsnCarteRatio("turnover", A.ds, A.ms), dsnCarte(null, "hs_heures", A.ds, A.ms), dsnCarteRatio("cout_etp", A.ds, A.ms)].join("") + "</div>";
+    return h + rapDsnHtml(A);
   } catch (e) { return h; }
 }
 function rapTresoHtml(A, T) {
   if (!T) return '<p class="mut">Non disponible : comptes de disponibilités (51, 53) absents des écritures.</p>';
   var l = [["Solde de trésorerie au " + dateFinMois(T.ar), T.solde, T.soldeN1, 1], ["Encaissements de la période", T.enc, null, 0], ["Décaissements de la période", T.dec, null, 0],
     ["Créances clients ouvertes", T.total, T.creancesN1 ? somme(T.creancesN1) : null, -1], ["Dettes fournisseurs ouvertes", T.dettes ? somme(T.dettes) : null, null, 0]];
-  var h = '<table class="rap-tab"><thead><tr><th></th><th class="num">Montant</th><th class="num">N-1</th><th class="num">Évol.</th></tr></thead><tbody>' + l.map(function (x) {
+  var h = '<div class="rap-defile"><table class="rap-tab"><thead><tr><th></th><th class="num">Montant</th><th class="num">N-1</th><th class="num">Évol.</th></tr></thead><tbody>' + l.map(function (x) {
     var e = rapEcart(x[1] === null ? null : x[1] / 100, x[2] === null ? null : x[2] / 100, "€", x[3]);
-    return "<tr><td>" + esc(x[0]) + '</td><td class="num"><b>' + (x[1] === null ? "n.c." : esc(eurC(x[1]))) + '</b></td><td class="num mut">' + (x[2] === null ? "" : esc(eurC(x[2]))) + '</td><td class="num rap-ev ' + e.cl + '">' + esc(e.txt) + "</td></tr>"; }).join("") + "</tbody></table>";
+    return "<tr><td>" + esc(x[0]) + '</td><td class="num"><b>' + (x[1] === null ? "n.c." : esc(eurC(x[1]))) + '</b></td><td class="num mut">' + (x[2] === null ? "" : esc(eurC(x[2]))) + '</td><td class="num rap-ev ' + e.cl + '">' + esc(e.txt) + "</td></tr>"; }).join("") + "</tbody></table></div>";
   if (T.creances) {
     var ca = A.P ? rapE(A.P, "CA") : null, jours = ca && T.total !== null ? Math.round(T.total / 100 / ca * 30 * A.ms.length) : null;
-    h += '<h4>Créances clients par ancienneté (échéance à 30 jours)</h4><table class="rap-tab"><thead><tr>' + TR.tranches.map(function (t) { return '<th class="num">' + esc(t.libelle) + "</th>"; }).join("") + "</tr></thead><tbody><tr>" +
-      T.creances.map(function (v, i) { return '<td class="num' + (i >= 3 && i <= 4 && v ? " rap-ev ko" : "") + '">' + esc(eurC(v)) + "</td>"; }).join("") + "</tr></tbody></table>" +
+    h += '<h4>Créances clients par ancienneté (échéance à 30 jours)</h4><div class="rap-defile"><table class="rap-tab"><thead><tr>' + TR.tranches.map(function (t) { return '<th class="num">' + esc(t.libelle) + "</th>"; }).join("") + "</tr></thead><tbody><tr>" +
+      T.creances.map(function (v, i) { return '<td class="num' + (i >= 3 && i <= 4 && v ? " rap-ev ko" : "") + '">' + esc(eurC(v)) + "</td>"; }).join("") + "</tr></tbody></table></div>" +
       (jours !== null && A.ms.length === 1 ? '<p class="legende">Créances ouvertes ≈ ' + jours + " jours de chiffre d’affaires du mois.</p>" : "");
   }
   return h;
@@ -4092,7 +4121,7 @@ function rapMessages(A) {
 }
 function rapCartesHtml(A) {
   var ms = rapDouzeMois(A), C = rapCtxMois(A.dP.length ? A.dP : A.ds, ms, A.aj);
-  var ligne = function (lib, val, e, ind, tip) { return '<div class="rap-cmp" title="' + esc(tip) + '"><span>' + esc(lib) + "</span><span>" + esc(val === null ? "n.d." : rapFmt(val, ind[3])) + '</span><b class="rap-ev ' + (e ? e.cl : "") + '">' + esc(e && e.txt ? e.txt : "") + "</b></div>"; };
+  var ligne = function (lib, val, e, ind, tip) { return '<div class="rap-cmp" title="' + esc(tip) + '"><span class="l">' + esc(lib) + '</span><span class="r"><span>' + esc(val === null ? "n.d." : rapFmt(val, ind[3])) + "</span>" + (e && e.txt ? ' <b class="rap-ev ' + e.cl + '">' + esc(e.txt) + "</b>" : "") + "</span></div>"; };
   return '<div class="rap-cartes">' + RAP_CARTES.map(function (c) {
     var ind = rapInd(c), l = rapLigne(A, ind), r = rapRef12(A, ind), serie = ms.map(function (m) { return C[m] ? rapVal(ind, C[m]) : null; });
     return '<div class="rap-carte" title="' + esc(ind[6]) + '"><div class="n">' + esc(ind[2]) + '</div><div class="v">' + esc(rapFmt(l.v, ind[3])) + "</div>" +
@@ -4108,10 +4137,10 @@ function rapResidencesHtml(A) {
     return { d: d, ok: a.dP.length === 1, F: F, ca: g("CA"), to: g("TO"), eb: g("EBITDA"), mg: g("EBITDA_CA"), pe: g("PERS_CA") };
   }).sort(function (a, b) { return (b.ca.v === null ? -1e18 : b.ca.v) - (a.ca.v === null ? -1e18 : a.ca.v); });
   var cell = function (l, u) { return '<td class="num">' + esc(rapFmt(l.v, u)) + (l.e.txt ? '<div class="rap-ev ' + l.e.cl + '">' + esc(l.e.txt) + "</div>" : "") + "</td>"; };
-  return '<table class="rap-tab rap-res"><thead><tr><th>Résidence</th><th>Feux</th><th class="num">CA</th><th class="num">TO</th><th class="num">EBITDA</th><th class="num">Marge</th><th class="num">Personnel / CA</th></tr></thead><tbody>' +
+  return '<div class="rap-defile"><table class="rap-tab rap-res"><thead><tr><th>Résidence</th><th>Feux</th><th class="num">CA</th><th class="num">TO</th><th class="num">EBITDA</th><th class="num">Marge</th><th class="num">Personnel / CA</th></tr></thead><tbody>' +
     lignes.map(function (l) { return "<tr><td>" + esc(nomResidence(l.d)) + (l.ok ? "" : ' <span class="rap-ev ko">comptabilité incomplète</span>') + '</td><td class="rap-mini-feux">' + l.F.slice(0, 5).map(function (f) { return '<span class="pt ' + f.feu + '" title="' + esc(f.dom + " : " + f.txt) + '"></span>'; }).join("") + "</td>" +
       cell(l.ca, "€") + cell(l.to, "%") + cell(l.eb, "€") + cell(l.mg, "%") + cell(l.pe, "%") + "</tr>"; }).join("") +
-    '<tr class="tot"><td>Total ' + esc(A.per.libelle) + "</td><td></td>" + cell(rapLigne(A, rapInd("CA")), "€") + cell(rapLigne(A, rapInd("TO")), "%") + cell(rapLigne(A, rapInd("EBITDA")), "€") + cell(rapLigne(A, rapInd("EBITDA_CA")), "%") + cell(rapLigne(A, rapInd("PERS_CA")), "%") + "</tr></tbody></table>" +
+    '<tr class="tot"><td>Total ' + esc(A.per.libelle) + "</td><td></td>" + cell(rapLigne(A, rapInd("CA")), "€") + cell(rapLigne(A, rapInd("TO")), "%") + cell(rapLigne(A, rapInd("EBITDA")), "€") + cell(rapLigne(A, rapInd("EBITDA_CA")), "%") + cell(rapLigne(A, rapInd("PERS_CA")), "%") + "</tr></tbody></table></div>" +
     '<p class="legende">Feux, dans l’ordre : activité, chiffre d’affaires, rentabilité, masse salariale, trésorerie (survol : détail).</p>';
 }
 /* Objectifs du catalogue (seuils des indicateurs suivis) non atteints sur la période. */
@@ -4143,7 +4172,7 @@ function rapPageHtml(per, ms, aj, principal) {
   h += '<div class="rap-bloc">' + titre("Activité") + rapTableIndic(A, ["TO", "PM", "REVPAR", "TREVPAR", "LNV", "LND", "DMS", "PDJ"], rapSuiviLignes(A)) + "</div>";
   h += '<div class="rap-bloc">' + titre("Chiffre d’affaires par nature") + rapTableCR(A, rapLignesCA().filter(function (l) { return l.niveau >= 2 || l.code === "CA"; }), "CA") + "</div>";
   h += '<div class="rap-bloc">' + titre("Compte de résultat de gestion") + rapTableCR(A, rapLignesCR(), "CA") + "</div>";
-  h += '<div class="rap-bloc">' + titre("Charges et rentabilité : ce qui évolue") + rapChargesMouvements(A) + rapTableIndic(A, ["ENER_CA", "ENER_NV", "COMM", "CF_CA", "LOY_CA", "EBITDA_ND"]) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Charges et rentabilité : ce qui évolue") + "<h4>Postes qui évoluent le plus par rapport à N-1</h4>" + rapChargesMouvements(A) + "<h4>Ratios de charges et de rentabilité</h4>" + rapTableIndic(A, ["ENER_CA", "ENER_NV", "COMM", "CF_CA", "LOY_CA", "EBITDA_ND"]) + "</div>";
   h += '<div class="rap-bloc">' + titre("Personnel") + rapPersonnelHtml(A) + "</div>";
   h += '<div class="rap-bloc">' + titre("Trésorerie et encaissements") + rapTresoHtml(A, T) + "</div>";
   h += '<div class="rap-bloc">' + titre("Évolution sur 12 mois") + rapGraphesHtml(A) + "</div>";

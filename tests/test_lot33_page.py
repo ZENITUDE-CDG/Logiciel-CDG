@@ -93,7 +93,7 @@ def test_social_reserve_aux_administrateurs(site):
     aller(pg)
     r = pg.evaluate("""() => { var p = perimetre('GROUPE'), A = rapAnalyse(p, rapPeriode(p), false); dsnMoisAvec = function () { return ['x']; };
       dsnCarte = function () { return '<i>carte</i>'; }; dsnCarteRatio = dsnCarte; var a = rapPersonnelHtml(A);
-      D.enLigne = { email: 'ds@exemple.invalid', role: 'lecture' }; var b = rapPersonnelHtml(A); D.enLigne = null; return [a.indexOf('<i>carte</i>') >= 0, b.indexOf('<i>carte</i>') >= 0, b.indexOf('réservés aux administrateurs') >= 0]; }""")
+      D.enLigne = { email: 'ds@exemple.invalid', role: 'lecture' }; var b = rapPersonnelHtml(A); D.enLigne = null; return [a.indexOf('Effectifs et absences (DSN)') >= 0, b.indexOf('Effectifs et absences') >= 0, b.indexOf('réservés aux administrateurs') >= 0]; }""")
     assert r == [True, False, True]
     assert erreurs == []
     pg.close()
@@ -124,11 +124,80 @@ def test_cartes_lisibles_et_moyenne_12_mois(site):
       return { ca: ca.v, attCa: T.CA / 100 / ms.length, mg: mg.v, attMg: T.EBITDA / T.CA, n: ca.n }; }""", dm)
     assert r["n"] == 12 and abs(r["ca"] - r["attCa"]) < 1e-6 and abs(r["mg"] - r["attMg"]) < 1e-12  # montant : moyenne mensuelle ; ratio : ratio de sommes
     carte = pg.inner_text(".rap-carte >> nth=0")
-    assert "M-1" in carte and "N-1" in carte and "Moy. " in carte and " à " in carte
+    assert "M-1" in carte and "N-1" in carte and "Moy. " in carte and "min." in carte and "max." in carte
     assert pg.evaluate("document.querySelectorAll('.rap-carte')[0].querySelectorAll('svg rect').length") == 12
     assert pg.evaluate("document.querySelector('.rap-carte svg rect:last-of-type').getAttribute('fill')") == "#DE7233"  # mois du rapport en orange
     # Sans N-1, le feu se compare à la moyenne des 12 mois précédents
     f = pg.evaluate("""(dm) => { var A = rapAnalyse(perimetre('DEMO-2001'), [dm], ajuste()); A.cN = { ds: [], ref: null, cur: null }; return rapFeux(A, null)[1]; }""", dm)
     assert "vs moy. 12 mois" in f["txt"] and f["feu"] in ("vert", "orange", "rouge")
+    assert erreurs == []
+    pg.close()
+
+
+# Lot 36 : contrôle automatique de la mise en page. Tout texte reste dans sa zone, aucune police sous 8,5 px, aucune
+# colonne écrasée ; à partir de 760 px de large et à l'impression A4, aucun tableau ne défile.
+AUDIT = """(sel) => {
+  var out = [];
+  document.querySelectorAll(sel).forEach(function (page, ip) {
+    var pr = page.getBoundingClientRect();
+    page.querySelectorAll('*').forEach(function (e) {
+      if (e.closest('svg') && e.tagName.toLowerCase() !== 'svg') return;
+      var r = e.getBoundingClientRect(); if (!r.width || !r.height) return;
+      var cs = getComputedStyle(e), defile = e.closest('.rap-defile'), dr = defile && getComputedStyle(defile).overflowX === 'auto';
+      var nom = e.tagName + ' « ' + (e.textContent || '').trim().slice(0, 40) + ' »';
+      if (!dr && (r.right > pr.right + 1 || r.left < pr.left - 1)) out.push('sort de la page : ' + nom);
+      if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && ['auto', 'scroll'].indexOf(cs.overflowX) < 0 && !dr && !/^(TABLE|TBODY|THEAD|TR|svg)$/i.test(e.tagName)) out.push('déborde : ' + nom);
+      if (defile && defile.scrollWidth > defile.clientWidth + 1) out.push('défile : ' + defile.textContent.slice(0, 30));
+      if (Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); }) && parseFloat(cs.fontSize) < 8.5) out.push('texte trop petit : ' + nom);
+      if ((e.tagName === 'TD' || e.tagName === 'TH') && r.width < 34 && e.textContent.trim().length > 4) out.push('colonne trop étroite : ' + nom);
+    });
+  });
+  return Array.from(new Set(out));
+}"""
+
+
+def defauts(pg, largeur, imprime=False):
+    sel = ".rap-page"
+    if imprime:
+        pg.emulate_media(media="print")
+        pg.evaluate("document.body.appendChild(Object.assign(document.createElement('div'), { id: 'rap-impression', innerHTML: el('rap-doc').innerHTML })); document.body.classList.add('impression-rapport')")
+        sel = "#rap-impression .rap-page"
+    d = pg.evaluate(AUDIT, sel)
+    if largeur < 760 and not imprime:
+        d = [x for x in d if not x.startswith("défile")]  # téléphone : les tableaux larges défilent dans leur cadre
+    return d
+
+
+@pytest.mark.parametrize("per", ["DEMO-2001", "GROUPE"])
+@pytest.mark.parametrize("mode", ["mois", "cumul", "periode"])
+def test_mise_en_page(site, per, mode):
+    for largeur, imprime in ((1400, False), (1000, False), (760, False), (390, False), (718, True)):
+        ctx = site["nav"].new_context(viewport={"width": largeur, "height": 1000})
+        pg = ctx.new_page()
+        erreurs = []
+        pg.on("pageerror", lambda x: erreurs.append(str(x)))
+        pg.goto(site["complet"].as_uri())
+        pg.evaluate("sessionStorage.setItem('zen-utilisateur', JSON.stringify({ mail: 'demo@exemple.invalid', nom: 'Démo', ini: 'D' })); localStorage.clear()")
+        pg.reload()
+        pg.wait_for_selector("#ecran-choix.visible")
+        pg.evaluate(f"choisir('{per}'); RAP.mode = '{mode}'; RAP.pages = {'true' if per == 'GROUPE' else 'false'}; allerA('rapports', 'rapport_activite')")
+        pg.wait_for_selector(".rap-page")
+        assert defauts(pg, largeur, imprime) == [], (per, mode, largeur, imprime)
+        assert erreurs == []
+        ctx.close()
+
+
+def test_tableau_dsn_compact(site):
+    pg, erreurs = ouvrir(site, "DEMO-2001")
+    aller(pg)
+    pg.evaluate("""() => { dsnMoisAvec = function () { return ['x']; };
+      dsnSomme = function (k) { return { effectif: 13, etp: 11500, entrees: 1, sorties: 0, brut: 4512300, hs_heures: 400 }[k]; };
+      dsnRatio = function (k) { return { val: { absenteisme: 0.074, turnover: 0.038, cout_etp: 5019 }[k], fmt: k === 'cout_etp' ? 'eur' : 'pct', formule: 'définition' }; }; majContenu(); }""")
+    pg.wait_for_selector("text=Effectifs et absences (DSN)")
+    t = pg.inner_text("#rap-doc")
+    for x in ("Effectif fin de mois", "ETP fin de mois", "Taux d’absentéisme", "Turnover", "Coût mensuel par ETP", "Heures supplémentaires"):
+        assert x in t, x
+    assert pg.query_selector(".rap-page .indic") is None  # plus de cartes à longues définitions dans le rapport
+    assert defauts(pg, 1500) == [] and defauts(pg, 718, True) == []
     assert erreurs == []
     pg.close()

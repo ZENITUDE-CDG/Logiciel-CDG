@@ -28,3 +28,7 @@ Aucune migration, la base n'est pas touchée.
 ## Lot 35 (décision 0027)
 Même dépôt que ci-dessus, sans migration. À vérifier : plus de section « Points d'attention » ; chiffres clés avec
 barres sur 12 mois, M-1, N-1 et moyenne des mois précédents ; feux renseignés même sans N-1.
+
+## Lot 36 (décision 0028)
+Même dépôt, sans migration. À vérifier : section Personnel avec un tableau « Effectifs et absences (DSN) » lisible ;
+aucun texte qui sort de sa zone, à l'écran comme dans le PDF.

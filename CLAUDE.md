@@ -45,7 +45,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (556 tests au lot 35 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (563 tests au lot 36 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -386,4 +386,11 @@ Décision : `docs/decisions/0027-rapport-mensuel-sans-ecarts-comptables-et-carte
 - `rapRef12` : moyenne des mois précédents (jusqu'à 12, mode mois), ratio de sommes ou montant mensuel moyen (`rapCumulatif`) ; repli des feux (`rapFeux(A, T)`) et de `rapMessages` quand N-1 manque.
 - Cartes : `rapMiniBarres` (12 barres, mois du rapport en orange, moyenne en pointillé, axe et plage en HTML), comparaisons M-1, N-1, moyenne.
 - Tests : `tests/test_lot33_page.py` (6).
+
+## Lot 36 - STATUT : réalisé (mise en page contrôlée du rapport mensuel)
+Décision : `docs/decisions/0028-mise-en-page-controlee-du-rapport.md`.
+- Personnel : tableau `rapDsnHtml` (`RAP_DSN`, `rapDsnVal` : `dsnSomme`, `dsnRatio`) à la place des cartes de la section Social.
+- Mise en page : textes des cartes à la ligne (`.rap-plage`, `.rap-cmp`), grille souple, tableaux dans `.rap-defile`, tableaux compacts sous 1 200 px et à l'impression ; compte de résultat sans M-1.
+- Règle : tout contenu du rapport passe `tests/test_lot33_page.py::test_mise_en_page` (aucun débordement, police ≥ 8,5 px, colonnes ≥ 34 px, pas de défilement sauf téléphone, à 1 400, 1 000, 760, 390 px et en A4).
+- Tests : `tests/test_lot33_page.py` (13).
 

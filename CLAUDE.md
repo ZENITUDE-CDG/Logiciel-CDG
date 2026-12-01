@@ -45,7 +45,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (555 tests au lot 33 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (555 tests au lot 34 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -371,4 +371,12 @@ Décision : `docs/decisions/0025-rapport-d-activite.md`. Mise en route : `docs/l
 - Aucun calcul officiel nouveau : montants de `tableauJS`, `resultatFen`, `sommeMesure`, `TR`, DSN, `anCalculer` ; ratios de sommes.
 - Tests : `tests/test_lot33_page.py` (4) ; rapport en lecture seule dans `tests/test_lot32_page_en_ligne.py`.
 - Limites : frais de personnel = MEN + PERS_HB + CF_REST (à valider) ; pas de génération en lot de fichiers séparés ; données réelles après publication des vraies résidences.
+
+## Lot 34 - STATUT : réalisé (Rapports simplifiés, rapport mensuel de pilotage)
+Décision : `docs/decisions/0026-rapports-simplifies-et-rapport-mensuel.md`. Mise en route : `docs/lot34_mise_en_route.md`.
+- Menu Rapports : `rapport_activite` (« Rapport mensuel ») et `prompts` (« Prompts Claude »). Retirées : `prompt`, `missions`, `claude`, `rapports` (Plaquettes).
+- `PAGES.prompts` : vue `liste` (`promptListe` : bibliothèque, versions, archivés sur demande, historique `promptBlocUtilisations` et `socleBlocHistorique`) et vue `edition` (`promptEdition` : modèle ou utilisation ; à l'utilisation, copie et paquet `socleTelecharger` avec `SOC.usage`). `PR.vue`. Création en texte libre retirée ; une mission libre s'utilise ou se convertit à l'ouverture.
+- `promptControler` (et `prompt.controler`) : à l'utilisation, seuls les champs à compléter sont contrôlés.
+- Rapport : `rapPageHtml` (tableau de bord `rapFeux`, `rapCartesHtml` avec `rapSpark`, `rapMessages` ; `rapResidencesHtml` ; `rapTableIndic` ; `rapTableCR` ; `rapChargesMouvements` ; `rapPersonnelHtml` ; `rapTreso`/`rapTresoHtml` ; `rapGraphesHtml` ; `rapAttentionHtml` ; `rapGlossaireHtml`). Comparaisons N-1, mois précédent (mode mois) et cumul de l'exercice (`rapAnalyse`, `rapLigne`, `rapLigneCR`), toujours sur les résidences complètes sur les deux périodes. Seuils des feux : `RAP_SEUILS`. Impression : règles `@media print`, A4.
+- Tests : `tests/test_lot25_page.py` (parcours par Prompts Claude), `tests/test_lot32_page.py`, `tests/test_lot32_page_en_ligne.py`, `tests/test_lot33_page.py` (5) adaptés.
 

@@ -205,7 +205,10 @@ def controler(p, mode="modele"):
         t = _texte(p, s["code"])
         if t:
             remplies += 1
-        if s["obligatoire"] and not t and (mode == "usage" or s["code"] not in usage):
+        # Modèle : un champ obligatoire est rempli, sauf s'il est à compléter à chaque utilisation.
+        # Utilisation : seuls les champs à compléter sont contrôlés (le modèle a été accepté à l'enregistrement,
+        # ou c'est une mission en texte libre du lot 25).
+        if s["obligatoire"] and not t and (mode == "usage") == (s["code"] in usage):
             erreurs.append("« " + s["libelle"] + " » est obligatoire.")
         if len(t) > LONGUEUR_SECTION:
             erreurs.append("« " + s["libelle"] + " » dépasse " + f"{LONGUEUR_SECTION:,}".replace(",", " ") + " caractères.")

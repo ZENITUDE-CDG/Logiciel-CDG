@@ -607,11 +607,28 @@ dl.fiche dd .btn-petit { margin-left:6px; padding:0 7px; }
 .rap-tab td { border-bottom:1px solid #EEF1F3; padding:4px 6px; vertical-align:top; } .rap-tab .num { text-align:right; white-space:nowrap; } .rap-tab .mut { color:#6B7782; }
 .rap-tab tr.rub td { background:#F3F5F7; font-weight:600; color:#333E48; } .rap-tab tr.tot td { font-weight:700; border-top:2px solid #0F506C; } .rap-tab td div.rap-ev { font-size:10px; }
 .rap-res td:first-child { min-width:120px; } .rap-res { table-layout:auto; }
-.rap-graphes { grid-template-columns:repeat(2,minmax(0,1fr)); } .rap-graphes .graphe { break-inside:avoid; }
+.rap-graphes { grid-template-columns:repeat(3,minmax(0,1fr)); } .rap-graphes .graphe { break-inside:avoid; }
 .rap-social { margin-bottom:0; } .rap-page ul { padding-left:18px; } .rap-page li { margin:2px 0; }
 .rap-pied { margin-top:14px; padding-top:6px; border-top:1px solid #E7EAED; font-size:9.5px; color:#9AA4AD; }
+.rap-feux { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:6px 0 10px; }
+.rap-feu { display:flex; gap:8px; align-items:flex-start; border:1px solid #E7EAED; border-radius:6px; padding:7px 9px; font-size:11px; } .rap-feu b { font-size:11.5px; color:#1E2A33; }
+.rap-feu .pt, .rap-mini-feux .pt { flex:none; width:12px; height:12px; border-radius:50%; margin-top:2px; display:inline-block; background:#C8CED3; }
+.rap-mini-feux .pt { margin:0 2px; width:10px; height:10px; }
+.pt.vert { background:#2E9E6B; } .pt.orange { background:#E59B2D; } .pt.rouge { background:#C8343E; } .pt.gris { background:#C8CED3; }
+.rap-feu.rouge { border-color:#F1C6C9; background:#FDF5F5; } .rap-feu.orange { border-color:#F4DEB8; background:#FEFAF2; }
+.rap-spark { display:block; width:100%; height:26px; margin:2px 0 3px; }
+.rap-deux { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+.rap-msg { border-radius:6px; padding:7px 10px; font-size:11.5px; } .rap-msg.ok { background:#EEF7F2; } .rap-msg.ko { background:#FCF1F1; } .rap-msg ul { margin:4px 0 0; padding-left:16px; }
+.rap-page h4 { font-size:11.5px; color:#333E48; margin:10px 0 4px; }
+.rap-tab tr.sous td { font-weight:600; } .rap-tab tr.tot td { font-weight:700; border-top:2px solid #0F506C; }
+.rap-glossaire { columns:2; column-gap:18px; font-size:10px; color:#333E48; } .rap-glossaire div { break-inside:avoid; margin:0 0 4px; }
+.pr-etapes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0 0 16px; } .pr-etapes div { background:var(--surface); border:1px solid var(--bord); border-radius:10px; padding:10px 12px; font-size:13px; }
+.pr-etapes b { display:inline-flex; width:22px; height:22px; border-radius:50%; background:var(--marque); color:#fff; align-items:center; justify-content:center; margin-right:6px; font-size:12px; }
+.btn-petit.btn-fort { background:var(--marque); color:#fff; border-color:var(--marque); }
+details.pr-section summary, .pr-details summary { cursor:pointer; font-weight:600; font-size:13px; color:var(--titre); } .pr-details { margin-top:10px; font-size:12.5px; }
+@media screen and (max-width:900px) { .rap-feux { grid-template-columns:repeat(2,minmax(0,1fr)); } .rap-deux { grid-template-columns:1fr; } .pr-etapes { grid-template-columns:1fr; } }
 #rap-impression { display:none; }
-@media (max-width:900px) { .rap-cartes { grid-template-columns:repeat(2,minmax(0,1fr)); } .rap-graphes { grid-template-columns:minmax(0,1fr); } .rap-page { padding:16px; } }
+@media screen and (max-width:900px) { .rap-cartes { grid-template-columns:repeat(2,minmax(0,1fr)); } .rap-graphes { grid-template-columns:minmax(0,1fr); } .rap-page { padding:16px; } }
 @media print {
   @page { size:A4; margin:10mm; }
   body.impression-rapport { background:#fff !important; }
@@ -619,6 +636,9 @@ dl.fiche dd .btn-petit { margin-left:6px; padding:0 7px; }
   body.impression-rapport #rap-impression { display:block; }
   #rap-impression .rap-page { border:none; box-shadow:none; max-width:none; margin:0; padding:0; break-after:page; }
   #rap-impression .rap-page:last-child { break-after:auto; }
+  #rap-impression .rap-bloc { break-inside:avoid-page; }
+  #rap-impression .graphes { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:8px; }
+  #rap-impression .graphe { padding:6px; } #rap-impression .graphe svg { max-height:150px; }
   #rap-impression, #rap-impression * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 }
 /* Lot 32 : éditeur de prompt */
@@ -757,7 +777,7 @@ var SOUS = {
   social: [["so_synthese", "Tableau de bord social"], ["so_effectifs", "Effectifs et mouvements"], ["so_remun", "Rémunérations"], ["so_absences", "Absentéisme"], ["so_productivite", "Productivité"], ["so_paie", "Contrôles de paie"], ["so_controle", "Paie et comptabilité"], ["so_budget", "Base budget"]],
   import: [["pennylane", "Import comptable"], ["externes", "Données externes"], ["so_import", "Import DSN"], ["so_postes", "Référentiel des postes"], ["plan", "Plan comptable"], ["journaux", "Journaux"], ["analytique", "Sections analytiques"], ["parametres", "Paramètres KPI"]],
   residence: [["residence", "Société"]],
-  budgets: [["budgets", "Budgets"]], rapports: [["rapport_activite", "Rapport d’activité"], ["prompt", "Éditeur de prompt"], ["missions", "Bibliothèque de prompts"], ["claude", "Paquet pour Claude"], ["rapports", "Plaquettes"]]
+  budgets: [["budgets", "Budgets"]], rapports: [["rapport_activite", "Rapport mensuel"], ["prompts", "Prompts Claude"]]
 };
 /* Menu latéral : ordre, libellés et icônes (lot 10 ; ordre du lot 17 : Résidence, Import et paramètres, Tableaux de bord, Ajustements, Trésorerie, Budgets, Rapports ;
    lot 24 : Comptabilité juste avant Trésorerie ; lot 26 : Social juste après Comptabilité, réservé aux administrateurs) */
@@ -1439,8 +1459,8 @@ function libFenetre() {
   var f = fenetre(), a = moisCourt(f[0]), b = moisCourt(f[f.length - 1]);
   return f.length === 1 ? moisLong(f[0]) : a + " → " + b;
 }
-var PAGES_PERIODE = ["rapport_activite", "prompt", "so_remun", "so_productivite", "so_paie", "so_budget", "so_synthese", "so_effectifs", "so_absences", "so_controle", "claude", "cp_ca", "synthese", "suivi", "indicateurs", "provisions", "ecarts", "tr_position", "tr_banques", "tr_analyse", "tr_creances", "tr_dettes", "equilibre", "externes"];
-var PAGES_SANS_VUE = ["prompt", "so_remun", "so_productivite", "so_paie", "so_budget", "so_postes", "so_synthese", "so_effectifs", "so_absences", "so_controle", "so_import", "claude", "cp_ca", "suivi", "tr_position", "tr_banques", "tr_analyse", "tr_creances", "tr_dettes", "equilibre", "externes"];
+var PAGES_PERIODE = ["rapport_activite", "prompts", "so_remun", "so_productivite", "so_paie", "so_budget", "so_synthese", "so_effectifs", "so_absences", "so_controle", "cp_ca", "synthese", "suivi", "indicateurs", "provisions", "ecarts", "tr_position", "tr_banques", "tr_analyse", "tr_creances", "tr_dettes", "equilibre", "externes"];
+var PAGES_SANS_VUE = ["prompts", "so_remun", "so_productivite", "so_paie", "so_budget", "so_postes", "so_synthese", "so_effectifs", "so_absences", "so_controle", "so_import", "cp_ca", "suivi", "tr_position", "tr_banques", "tr_analyse", "tr_creances", "tr_dettes", "equilibre", "externes"];
 function raccourcis(p) {
   var iD = idxMois(D.meta.dernier_mois_importe), an = String(D.meta.annee), n = MOIS.length;
   var r = [["Dernier mois importé", iD, iD + 1], ["12 derniers mois", Math.max(0, iD - 11), iD + 1]];
@@ -2953,7 +2973,6 @@ PAGES.residence = function (p) {
 };
 
 PAGES.budgets = function (p) { el("contenu").innerHTML = enTete("Budgets", p, "") + '<div class="bloc vide-etat"><h2>Module à venir</h2><p>Saisie et import des budgets par résidence. Il alimentera les colonnes Projection des tableaux EBITDA et SIG.</p></div>'; };
-PAGES.rapports = function (p) { el("contenu").innerHTML = enTete("Plaquettes", p, "") + '<div class="bloc vide-etat"><h2>Module à venir</h2><p>Plaquettes PDF et présentations par résidence ou par groupe.</p></div>'; };
 
 /* ======================================================================================
    Lot 25 : socle de données pour Claude (décision 0019).
@@ -3345,41 +3364,6 @@ function socleBrancherHistorique() {
   }); });
 }
 
-PAGES.claude = function (p) {
-  var f = fenetre(), n = p.dossiers.length, missions = missionsListe().filter(function (m) { return m.actif; });
-  if (SOC.cle !== p.id) { SOC.complet = n <= 10; SOC.cle = p.id; }
-  if (SOC.mission && !missions.some(function (m) { return m.id === SOC.mission; })) SOC.mission = "";
-  var P;
-  try { P = socleConstruire(p.dossiers, f[0], f[f.length - 1], SOC.complet, { perimetre: p.libelle }); }
-  catch (e) { el("contenu").innerHTML = enTete("Paquet pour Claude", p, "") + '<div class="bloc"><p class="erreur-form">' + esc(e.message || e) + "</p></div>"; return; }
-  var cats = {}; missions.forEach(function (m) { (cats[m.categorie || "Sans catégorie"] = cats[m.categorie || "Sans catégorie"] || []).push(m); });
-  var h = enTete("Paquet pour Claude", p, "Chiffres réels de la période, prêts à joindre à Claude") +
-    '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>Le paquet contient <b>uniquement des chiffres réels</b> (écritures Pennylane synchronisées, données d’exploitation importées), sans ajustement ni hypothèse. ' +
-    "Joignez le fichier .zip à Claude avec une mission : Claude n’a plus besoin d’aller chercher les données dans Pennylane. Chaque paquet reçoit une référence, citée dans les documents produits.</div></div>" +
-    '<div class="bloc"><div class="bloc-tete"><h2>Préparer le paquet</h2><span class="legende">Périmètre et période : ruban et réglette en haut de page</span></div><div class="aj-grille">' +
-    '<label class="champ-aj"><span>Niveau de détail</span><select id="soc-niveau"><option value="complet"' + (SOC.complet ? " selected" : "") + ">Complet : avec toutes les écritures et les mouvements bancaires</option>" +
-    '<option value="synthese"' + (SOC.complet ? "" : " selected") + ">Synthèse : balances, tiers, fournisseurs, banque, KPI, contrôles</option></select></label>" +
-    '<label class="champ-aj"><span>Mission jointe (facultatif)</span><select id="soc-mission"><option value="">Aucune : je donnerai la mission dans le message</option>' +
-    Object.keys(cats).sort(socleTri).map(function (c) { return '<optgroup label="' + esc(c) + '">' + cats[c].map(function (m) { return '<option value="' + esc(m.id) + '"' + (m.id === SOC.mission ? " selected" : "") + ">" + esc(m.titre + " (" + m.code + ", v" + m.version + ")") + "</option>"; }).join("") + "</optgroup>"; }).join("") +
-    "</select></label></div>" + (missionPourPaquet() && missionPourPaquet()._usage ? '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>Mission complétée dans l’éditeur de prompt : MISSION.md reprendra votre saisie, et l’utilisation sera inscrite dans l’historique de la bibliothèque. <button class="btn-petit" id="soc-usage-retirer">Revenir au modèle seul</button></div></div>' : "") +
-    '<p class="legende">' + n + " résidence" + (n > 1 ? "s" : "") + ", " + esc(libFenetre()) + ". Empreinte des données : <code>" + P.empreinte.slice(0, 16) + "…</code>. " + (n > 10 && SOC.complet ? "Attention : le niveau complet sur un grand périmètre produit un paquet volumineux ; la synthèse suffit en général pour un groupe." : "") + "</p>" +
-    '<div class="aj-actions"><button class="btn btn-principal" id="soc-telecharger">Télécharger le paquet (.zip)</button><button class="btn btn-ligne" id="soc-copier">Copier le message pour Claude</button></div><p class="legende" id="soc-etat"></p></div>';
-  h += '<div class="bloc"><div class="bloc-tete"><h2>Contenu</h2><span class="legende">Fichiers CSV (virgule, point décimal), LISEZ-MOI.md, MISSION.md si une mission est jointe, et un classeur synthese.xlsx pour lecture</span></div><div class="defile"><table class="tab"><thead><tr><th>Fichier</th><th class="num">Lignes</th><th>Contenu</th></tr></thead><tbody>' +
-    D.socle.fichiers.filter(function (x) { return x.nom in P.nb; }).map(function (x) { return "<tr><td><code>" + esc(x.nom) + '</code></td><td class="num">' + nb(P.nb[x.nom]) + "</td><td>" + esc(x.description) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
-  h += '<div class="bloc"><div class="bloc-tete"><h2>Contrôles automatiques</h2><span class="legende">Constats, pas des corrections : la mission dit comment les traiter</span></div><div class="defile"><table class="tab"><thead><tr><th>Code</th><th>Contrôle</th><th class="num">Nombre</th><th>Définition</th></tr></thead><tbody>' +
-    D.socle.controles.map(function (c) { var k = P.cpt[c[0]] || 0; return "<tr><td>" + c[0] + "</td><td>" + esc(c[1]) + '</td><td class="num">' + (k ? '<span class="pastille att">' + k + "</span>" : '<span class="pastille ok">0</span>') + '</td><td class="mut">' + esc(c[2]) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
-  h += socleBlocHistorique(paquetsListe().slice(0, 20), "Historique des paquets et documents");
-  el("contenu").innerHTML = h;
-  el("soc-niveau").addEventListener("change", function (e) { SOC.complet = e.target.value === "complet"; rendre(); });
-  el("soc-mission").addEventListener("change", function (e) { SOC.mission = e.target.value; rendre(); });
-  el("soc-copier").addEventListener("click", function () {
-    var m = missionPourPaquet();
-    socleCopier(m ? socleTexteMission(m, null, null, promptDef() ? promptValeurs(p) : null) : D.socle.entete_mission + "\n\n## Consignes\n\n", el("soc-etat"));
-  });
-  if (el("soc-usage-retirer")) el("soc-usage-retirer").addEventListener("click", function () { SOC.usage = null; rendre(); });
-  el("soc-telecharger").addEventListener("click", function () { socleTelecharger(p, el("soc-telecharger"), el("soc-etat")); });
-  socleBrancherHistorique();
-};
 /* Lot 32 : mission jointe au paquet. Complétée dans l'éditeur de prompt (champs « à compléter »), elle prend le texte saisi. */
 function missionPourPaquet() {
   var m = missionsListe().find(function (x) { return x.id === SOC.mission; }) || null;
@@ -3425,87 +3409,6 @@ function socleTelecharger(p, btn, cible) {
   }, 30);
 }
 
-PAGES.missions = function (p) {
-  var toutes = missionsListe(), edit = SOC.edition, q = (SOC.recherche || "").toLowerCase(), cat = SOC.categorie || "";
-  var categories = toutes.map(function (m) { return m.categorie || ""; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).sort(socleTri);
-  var l = toutes.filter(function (m) { return (!cat || (m.categorie || "") === cat) && (!q || (m.code + " " + m.titre + " " + (m.description || "") + " " + (m.categorie || "") + " " + (m.auteur || "")).toLowerCase().indexOf(q) >= 0); })
-    .sort(function (a, b) { return socleTri(a.categorie || "~", b.categorie || "~") || socleTri(a.code, b.code); });
-  var h = enTete("Bibliothèque de prompts", p, "Modèles communs à toute l’équipe : même processus, mêmes rendus. Jamais de chiffre réel : ils viennent du paquet") +
-    '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>Chaque prompt décrit une analyse ou un document standard : contexte, rôle, règles, données, hypothèses, contrôles et livrable. ' +
-    "Tout le monde peut utiliser, dupliquer et créer des prompts ; l’auteur ou un administrateur les modifie. Chaque modification crée une nouvelle version, et chaque paquet ou utilisation garde la version employée.</div></div>";
-  if (edit) {
-    h += '<div class="bloc"><div class="bloc-tete"><h2>' + (edit.id ? "Modifier la mission " + esc(edit.code) + " (v" + edit.version + " ; l’enregistrement crée une nouvelle version)" : "Nouvelle mission en texte libre") + '</h2><button class="btn btn-ligne" id="mi-convertir">Passer à l’éditeur structuré</button></div><div class="aj-grille">' +
-      '<label class="champ-aj"><span>Code (stable)</span><input id="mi-code" maxlength="40" value="' + esc(edit.code || "") + '" placeholder="NORMATIF-BUDGET"></label>' +
-      '<label class="champ-aj"><span>Catégorie</span><input id="mi-cat" maxlength="60" list="mi-cats" value="' + esc(edit.categorie || "") + '" placeholder="Budget, Analyse, Négociation…"><datalist id="mi-cats">' + categories.map(function (c) { return '<option value="' + esc(c) + '">'; }).join("") + "</datalist></label>" +
-      '<label class="champ-aj large"><span>Titre</span><input id="mi-titre" maxlength="120" value="' + esc(edit.titre || "") + '"></label>' +
-      '<label class="champ-aj large"><span>Description courte</span><input id="mi-desc" maxlength="300" value="' + esc(edit.description || "") + '"></label></div>' +
-      '<label class="champ-aj large" style="display:block"><span>Consignes : méthode et hypothèses (taux, scénarios, règles de retraitement)</span><textarea id="mi-consignes" class="socle-txt" maxlength="60000">' + esc(edit.consignes || "") + "</textarea></label>" +
-      '<label class="champ-aj large" style="display:block"><span>Livrables attendus : documents, noms de fichiers, plan type</span><textarea id="mi-livrables" class="socle-txt" style="min-height:120px" maxlength="10000">' + esc(edit.livrables || "") + "</textarea></label>" +
-      '<p class="erreur-form" id="mi-erreur"></p><div class="aj-actions"><button class="btn btn-principal" id="mi-ok">Enregistrer</button><button class="btn btn-ligne" id="mi-annuler">Annuler</button></div></div>';
-  }
-  if (SOC.versions) {
-    var mv = toutes.find(function (x) { return x.id === SOC.versions; });
-    if (mv) h += '<div class="bloc"><div class="bloc-tete"><h2>Versions de ' + esc(mv.code) + '</h2><button class="btn btn-ligne" id="mi-vfermer">Fermer</button></div><div class="defile"><table class="tab"><thead><tr><th>Version</th><th>Titre</th><th>Format</th><th>Modifiée par</th><th>Le</th><th></th></tr></thead><tbody>' +
-      '<tr><td><b>v' + mv.version + ' (en cours)</b></td><td>' + esc(mv.titre) + "</td><td>" + (mv.format === "structure" ? "Structuré" : "Texte libre") + "</td><td>" + esc(mv.par || "") + "</td><td>" + esc(String(mv.le || "").slice(0, 16).replace("T", " ") || "") + '</td><td><button class="btn-petit" data-v-copier="' + mv.version + '">Copier</button></td></tr>' +
-      missionVersions(mv).map(function (v) { return "<tr><td>v" + v.version + "</td><td>" + esc(v.titre) + "</td><td>" + (v.format === "structure" ? "Structuré" : "Texte libre") + "</td><td>" + esc(v.par) + "</td><td>" + esc(String(v.le).slice(0, 16).replace("T", " ")) + '</td><td><button class="btn-petit" data-v-copier="' + v.version + '">Copier</button></td></tr>'; }).join("") +
-      "</tbody></table></div></div>";
-  }
-  h += '<div class="bloc"><div class="bloc-tete"><h2>Prompts (' + l.length + " sur " + toutes.length + ")</h2>" + (!edit ? '<div class="aj-actions"><button class="btn btn-principal" id="mi-nouveau-structure">Nouveau prompt structuré</button><button class="btn btn-ligne" id="mi-nouvelle">Nouvelle mission en texte libre</button></div>' : "") + "</div>" +
-    '<div class="aj-grille"><label class="champ-aj"><span>Rechercher</span><input id="mi-rech" value="' + esc(SOC.recherche || "") + '" placeholder="Code, titre, description, auteur"></label>' +
-    '<label class="champ-aj"><span>Catégorie</span><select id="mi-fcat"><option value="">Toutes</option>' + categories.map(function (c) { return '<option' + (c === cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select></label></div>" +
-    (l.length ? '<div class="defile"><table class="tab"><thead><tr><th>Code</th><th>Prompt</th><th>Catégorie</th><th>Format</th><th>Auteur</th><th class="num">Version</th><th>État</th><th></th></tr></thead><tbody>' + l.map(function (m) {
-      var mod = missionPeutModifier(m), st = m.format === "structure";
-      return "<tr><td><code>" + esc(m.code) + "</code></td><td><b>" + esc(m.titre) + "</b>" + (m.description ? '<div class="legende">' + esc(m.description) + "</div>" : "") + "</td><td>" + esc(m.categorie || "") + "</td><td>" + (st ? '<span class="pastille ok">structuré</span>' : '<span class="pastille att">texte libre</span>') + "</td><td>" + esc(m.auteur || "") + '</td><td class="num">v' + m.version + "</td><td>" +
-        (m.actif ? '<span class="pastille ok">active</span>' : '<span class="pastille ko">archivée</span>') + '</td><td class="aj-actions">' +
-        (st && m.actif ? '<button class="btn-petit" data-mi-utiliser="' + esc(m.id) + '">Utiliser</button>' : "") +
-        '<button class="btn-petit" data-mi-copier="' + esc(m.id) + '">Copier pour Claude</button><button class="btn-petit" data-mi-versions="' + esc(m.id) + '">Versions</button><button class="btn-petit" data-mi-dupliquer="' + esc(m.id) + '">Dupliquer</button>' +
-        (mod ? '<button class="btn-petit" data-mi-modifier="' + esc(m.id) + '">Modifier</button><button class="btn-petit" data-mi-archiver="' + esc(m.id) + '">' + (m.actif ? "Archiver" : "Réactiver") + "</button>" : "") + "</td></tr>";
-    }).join("") + "</tbody></table></div>" : '<p class="mut">Aucune mission ne correspond.</p>') + '<p class="legende" id="mi-etat"></p></div>';
-  h += promptBlocUtilisations(toutes);
-  el("contenu").innerHTML = h;
-  var trouve = function (id) { return missionsListe().find(function (x) { return x.id === id; }); };
-  /* Copie depuis la bibliothèque : texte libre comme au lot 25 ; prompt structuré avec ses variables remplacées (périmètre et période actuels). */
-  var texteCopie = function (x) {
-    if (x.format !== "structure" || !promptDef()) return socleTexteMission(x);
-    return promptTextePrompt(x.titre, promptAssembler(x.structure, promptValeurs(p), true), x.structure.source, x.code, x.version, null);
-  };
-  el("mi-rech").addEventListener("change", function (e) { SOC.recherche = e.target.value; rendre(); });
-  el("mi-fcat").addEventListener("change", function (e) { SOC.categorie = e.target.value; rendre(); });
-  el("contenu").querySelectorAll("[data-mi-copier]").forEach(function (b) { b.addEventListener("click", function () { socleCopier(texteCopie(trouve(b.dataset.miCopier)), el("mi-etat")); }); });
-  el("contenu").querySelectorAll("[data-mi-utiliser]").forEach(function (b) { b.addEventListener("click", function () { promptOuvrir("usage", trouve(b.dataset.miUtiliser)); }); });
-  el("contenu").querySelectorAll("[data-mi-dupliquer]").forEach(function (b) { b.addEventListener("click", function () { promptDupliquer(trouve(b.dataset.miDupliquer)); }); });
-  el("contenu").querySelectorAll("[data-mi-versions]").forEach(function (b) { b.addEventListener("click", function () { SOC.versions = b.dataset.miVersions; rendre(); }); });
-  el("contenu").querySelectorAll("[data-mi-modifier]").forEach(function (b) { b.addEventListener("click", function () {
-    var m = trouve(b.dataset.miModifier);
-    if (m.format === "structure") { promptOuvrir("modele", m); return; }
-    SOC.edition = Object.assign({}, m); rendre(); }); });
-  el("contenu").querySelectorAll("[data-mi-archiver]").forEach(function (b) { b.addEventListener("click", function () {
-    var m = Object.assign({}, trouve(b.dataset.miArchiver)); m.actif = !m.actif;
-    missionEnregistrer(m).then(rendre, function (e) { el("mi-etat").textContent = messageErreur(e); }); }); });
-  el("contenu").querySelectorAll("[data-pr-reprendre]").forEach(function (b) { b.addEventListener("click", function () {
-    var j = promptUtilisations().find(function (x) { return x.reference === b.dataset.prReprendre; });
-    var m = toutes.find(function (x) { return (j.mission_id !== null && j.mission_id !== undefined && x.id === String(j.mission_id)) || (j.mission_local && x.id === j.mission_local); });
-    if (m) promptOuvrir("usage", m, j.valeurs || {}); }); });
-  if (el("mi-vfermer")) el("mi-vfermer").addEventListener("click", function () { SOC.versions = null; rendre(); });
-  el("contenu").querySelectorAll("[data-v-copier]").forEach(function (b) { b.addEventListener("click", function () {
-    var mv = trouve(SOC.versions), v = +b.dataset.vCopier, x = v === mv.version ? mv : Object.assign({}, mv, missionVersions(mv).find(function (y) { return y.version === v; }));
-    socleCopier(texteCopie(x), el("mi-etat")); }); });
-  if (el("mi-nouvelle")) el("mi-nouvelle").addEventListener("click", function () { SOC.edition = { code: "", categorie: cat, titre: "", description: "", consignes: "", livrables: "", actif: true, version: 1, format: "libre" }; rendre(); });
-  if (el("mi-nouveau-structure")) el("mi-nouveau-structure").addEventListener("click", function () { promptOuvrir("modele", null); });
-  if (edit) {
-    var lu = function () { return Object.assign({}, edit, { code: el("mi-code").value.trim().toUpperCase(), categorie: el("mi-cat").value.trim(), titre: el("mi-titre").value, description: el("mi-desc").value,
-      consignes: el("mi-consignes").value, livrables: el("mi-livrables").value, format: "libre", structure: null }); };
-    el("mi-annuler").addEventListener("click", function () { SOC.edition = null; rendre(); });
-    el("mi-convertir").addEventListener("click", function () {
-      if (!promptDef()) { el("mi-erreur").textContent = "Structure des prompts absente des données publiées."; return; }
-      var m = lu(); SOC.edition = null;
-      PR.mode = "modele"; PR.id = m.id || null; PR.b = promptDepuisMission(m); PR.valeurs = {}; PR.focus = null; allerA("rapports", "prompt");
-    });
-    el("mi-ok").addEventListener("click", function () {
-      missionEnregistrer(lu()).then(function () { SOC.edition = null; rendre(); }, function (e) { el("mi-erreur").textContent = messageErreur(e); });
-    });
-  }
-};
 
 /* ======================================================================================
    Lot 32 : éditeur de prompt structuré et bibliothèque commune (décision 0024).
@@ -3551,7 +3454,7 @@ function promptControler(p, mode) {
   d.sections.forEach(function (s) {
     var t = promptTexte(p, s.code);
     if (t) remplies++;
-    if (s.obligatoire && !t && (mode === "usage" || usage.indexOf(s.code) < 0)) erreurs.push("« " + s.libelle + " » est obligatoire.");
+    if (s.obligatoire && !t && (mode === "usage") === (usage.indexOf(s.code) >= 0)) erreurs.push("« " + s.libelle + " » est obligatoire.");
     if (promptLen(t) > d.longueur_section) erreurs.push("« " + s.libelle + " » dépasse " + promptMille(d.longueur_section) + " caractères.");
     var mv = [];
     t.replace(RE_PROMPT_VAR, function (m, n) { if (noms.indexOf(n) < 0 && mv.indexOf(n) < 0) mv.push(n); return m; });
@@ -3598,7 +3501,7 @@ function promptValeurs(p, mois) {
 }
 
 /* ---------- État de l'éditeur ---------- */
-var PR = { mode: "modele", id: null, b: null, valeurs: {}, focus: null, retour: null };
+var PR = { vue: "liste", mode: "modele", id: null, b: null, valeurs: {}, focus: null };
 function promptStructure(b) { var s = {}; promptDef().sections.forEach(function (x) { s[x.code] = b.sections[x.code] || ""; }); return { source: b.source, sections: s, usage: b.usage.slice() }; }
 function promptBrouillonNeuf(cat) { var v = promptVide(); return { id: null, code: "", categorie: cat || "", titre: "", description: "", actif: true, version: 1, source: v.source, sections: v.sections, usage: [] }; }
 function promptDepuisMission(m) {
@@ -3620,11 +3523,11 @@ function promptOuvrir(mode, m, valeurs) {
     PR.id = m.id; PR.b = promptDepuisMission(m); PR.valeurs = {};
     if (mode === "usage") PR.b.usage.forEach(function (c) { PR.valeurs[c] = valeurs && valeurs[c] !== undefined ? String(valeurs[c]) : PR.b.sections[c] || ""; });
   }
-  allerA("rapports", "prompt"); window.scrollTo(0, 0);
+  PR.vue = "edition"; allerA("rapports", "prompts"); window.scrollTo(0, 0);
 }
 function promptDupliquer(m) {
   var b = promptDepuisMission(m); b.id = null; b.version = 1; b.auteur = ""; b.titre = ("Copie de " + m.titre).slice(0, 120); b.code = (m.code + "-COPIE").slice(0, 40);
-  PR.mode = "modele"; PR.id = null; PR.b = b; PR.valeurs = {}; PR.focus = null; allerA("rapports", "prompt");
+  PR.mode = "modele"; PR.id = null; PR.b = b; PR.valeurs = {}; PR.focus = null; PR.vue = "edition"; allerA("rapports", "prompts"); window.scrollTo(0, 0);
 }
 
 /* ---------- Journal des prompts utilisés (référence PR-000001 citée dans le texte copié) ---------- */
@@ -3646,7 +3549,10 @@ function promptInscrire(p, m, valeurs, paquet, mois) {
   return sb(ZCLIENT.from("prompts_utilisations").insert(ligne).select("*")).then(verifierTouche).then(function (r) { D.prompts_utilisations = r.concat(D.prompts_utilisations || []); return r[0].reference || null; });
 }
 
-/* ---------- Page « Éditeur de prompt » ---------- */
+/* ---------- Page « Prompts Claude » (lot 34) : une seule façon de créer, d'enregistrer et d'utiliser un prompt ----------
+   Trois vues dans la même page : la bibliothèque (liste), l'éditeur (création ou modification d'un modèle) et
+   l'utilisation (champs à compléter, copie du prompt ou paquet de données avec le prompt dans MISSION.md).
+   Remplace les pages « Éditeur de prompt », « Bibliothèque de prompts » et « Paquet pour Claude » du lot 32. */
 function promptNomFichier(b, p) {
   var net = function (s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); };
   return "Prompt_" + (net(b.code || b.titre || "sans-titre").slice(0, 40) || "sans-titre") + "_" + net(p.libelle).slice(0, 30) + ".md";
@@ -3673,29 +3579,85 @@ function promptMaj(p) {
   });
   return c;
 }
-PAGES.prompt = function (p) {
+function promptRetourListe() { PR.vue = "liste"; PR.mode = "modele"; PR.id = null; PR.b = null; PR.valeurs = {}; rendre(); window.scrollTo(0, 0); }
+
+PAGES.prompts = function (p) {
   var d = promptDef();
-  if (!d) { el("contenu").innerHTML = enTete("Éditeur de prompt", p, "") + '<div class="bloc"><p class="erreur-form">La structure des prompts n’est pas encore dans les données publiées : relancez la publication (GitHub, Actions, « Tests et publication »), puis rechargez la page.</p></div>'; return; }
-  var toutes = missionsListe(), m = PR.id ? toutes.find(function (x) { return x.id === PR.id; }) : null;
-  if (!PR.b || (PR.id && !m)) { PR.mode = "modele"; PR.id = null; PR.b = promptBrouillonNeuf(""); PR.valeurs = {}; m = null; }
+  if (!d) { el("contenu").innerHTML = enTete("Prompts Claude", p, "") + '<div class="bloc"><p class="erreur-form">La structure des prompts n’est pas encore dans les données publiées : relancez la publication (GitHub, Actions, « Tests et publication »), puis rechargez la page.</p></div>'; return; }
+  if (PR.vue !== "edition" || !PR.b) return promptListe(p);
+  promptEdition(p);
+};
+
+/* ---- Vue 1 : bibliothèque ---- */
+function promptListe(p) {
+  PR.vue = "liste";
+  var toutes = missionsListe(), q = (SOC.recherche || "").toLowerCase(), cat = SOC.categorie || "";
+  var categories = toutes.map(function (m) { return m.categorie || ""; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).sort(socleTri);
+  var l = toutes.filter(function (m) { return (SOC.archives || m.actif) && (!cat || (m.categorie || "") === cat) && (!q || (m.code + " " + m.titre + " " + (m.description || "") + " " + (m.categorie || "") + " " + (m.auteur || "")).toLowerCase().indexOf(q) >= 0); })
+    .sort(function (a, b) { return socleTri(a.categorie || "~", b.categorie || "~") || socleTri(a.code, b.code); });
+  var h = enTete("Prompts Claude", p, "Créer un prompt une fois, l’enregistrer, l’utiliser autant de fois que nécessaire") +
+    '<div class="pr-etapes"><div><b>1</b> Choisir un prompt dans la bibliothèque, ou en créer un</div><div><b>2</b> Compléter les champs propres à cette utilisation</div><div><b>3</b> Copier le prompt, ou télécharger le paquet de données qui le contient, et le donner à Claude</div></div>';
+  if (SOC.versions) {
+    var mv = toutes.find(function (x) { return x.id === SOC.versions; });
+    if (mv) h += '<div class="bloc"><div class="bloc-tete"><h2>Versions de ' + esc(mv.code) + '</h2><button class="btn btn-ligne" id="mi-vfermer">Fermer</button></div><div class="defile"><table class="tab"><thead><tr><th>Version</th><th>Titre</th><th>Modifiée par</th><th>Le</th><th></th></tr></thead><tbody>' +
+      '<tr><td><b>v' + mv.version + ' (en cours)</b></td><td>' + esc(mv.titre) + "</td><td>" + esc(mv.par || "") + "</td><td>" + esc(String(mv.le || "").slice(0, 16).replace("T", " ")) + '</td><td><button class="btn-petit" data-v-copier="' + mv.version + '">Copier</button></td></tr>' +
+      missionVersions(mv).map(function (v) { return "<tr><td>v" + v.version + "</td><td>" + esc(v.titre) + "</td><td>" + esc(v.par) + "</td><td>" + esc(String(v.le).slice(0, 16).replace("T", " ")) + '</td><td><button class="btn-petit" data-v-copier="' + v.version + '">Copier</button></td></tr>'; }).join("") +
+      "</tbody></table></div></div>";
+  }
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Bibliothèque (' + l.length + ")</h2>" + '<button class="btn btn-principal" id="pr-nouveau">Nouveau prompt</button></div>' +
+    '<div class="aj-grille"><label class="champ-aj"><span>Rechercher</span><input id="mi-rech" value="' + esc(SOC.recherche || "") + '" placeholder="Code, titre, description, auteur"></label>' +
+    '<label class="champ-aj"><span>Catégorie</span><select id="mi-fcat"><option value="">Toutes</option>' + categories.map(function (c) { return '<option' + (c === cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select></label>" +
+    '<label class="pr-coche" style="align-self:end"><input type="checkbox" id="mi-archives"' + (SOC.archives ? " checked" : "") + "> Afficher les prompts archivés</label></div>" +
+    (l.length ? '<div class="defile"><table class="tab"><thead><tr><th>Prompt</th><th>Catégorie</th><th>Auteur</th><th class="num">Version</th><th></th></tr></thead><tbody>' + l.map(function (m) {
+      var mod = missionPeutModifier(m);
+      return "<tr><td><b>" + esc(m.titre) + "</b> <code>" + esc(m.code) + "</code>" + (m.actif ? "" : ' <span class="pastille ko">archivé</span>') + (m.description ? '<div class="legende">' + esc(m.description) + "</div>" : "") + "</td><td>" + esc(m.categorie || "") + "</td><td>" + esc(m.auteur || "") + '</td><td class="num">v' + m.version + '</td><td class="aj-actions">' +
+        (m.actif ? '<button class="btn-petit btn-fort" data-mi-utiliser="' + esc(m.id) + '">Utiliser</button>' : "") +
+        (mod ? '<button class="btn-petit" data-mi-modifier="' + esc(m.id) + '">Modifier</button>' : "") + '<button class="btn-petit" data-mi-dupliquer="' + esc(m.id) + '">Dupliquer</button><button class="btn-petit" data-mi-versions="' + esc(m.id) + '">Versions</button>' +
+        (mod ? '<button class="btn-petit" data-mi-archiver="' + esc(m.id) + '">' + (m.actif ? "Archiver" : "Réactiver") + "</button>" : "") + "</td></tr>";
+    }).join("") + "</tbody></table></div>" : '<p class="mut">Aucun prompt ne correspond.</p>') + '<p class="legende" id="mi-etat"></p></div>';
+  h += promptBlocUtilisations(toutes) + socleBlocHistorique(paquetsListe().slice(0, 20), "Paquets de données et documents produits");
+  el("contenu").innerHTML = h;
+  var trouve = function (id) { return missionsListe().find(function (x) { return x.id === id; }); };
+  el("mi-rech").addEventListener("change", function (e) { SOC.recherche = e.target.value; rendre(); });
+  el("mi-fcat").addEventListener("change", function (e) { SOC.categorie = e.target.value; rendre(); });
+  el("mi-archives").addEventListener("change", function (e) { SOC.archives = e.target.checked; rendre(); });
+  el("pr-nouveau").addEventListener("click", function () { promptOuvrir("modele", null); });
+  el("contenu").querySelectorAll("[data-mi-utiliser]").forEach(function (b) { b.addEventListener("click", function () { promptOuvrir("usage", trouve(b.dataset.miUtiliser)); }); });
+  el("contenu").querySelectorAll("[data-mi-modifier]").forEach(function (b) { b.addEventListener("click", function () { promptOuvrir("modele", trouve(b.dataset.miModifier)); }); });
+  el("contenu").querySelectorAll("[data-mi-dupliquer]").forEach(function (b) { b.addEventListener("click", function () { promptDupliquer(trouve(b.dataset.miDupliquer)); }); });
+  el("contenu").querySelectorAll("[data-mi-versions]").forEach(function (b) { b.addEventListener("click", function () { SOC.versions = b.dataset.miVersions; rendre(); }); });
+  el("contenu").querySelectorAll("[data-mi-archiver]").forEach(function (b) { b.addEventListener("click", function () {
+    var m = Object.assign({}, trouve(b.dataset.miArchiver)); m.actif = !m.actif;
+    missionEnregistrer(m).then(rendre, function (e) { el("mi-etat").textContent = messageErreur(e); }); }); });
+  el("contenu").querySelectorAll("[data-pr-reprendre]").forEach(function (b) { b.addEventListener("click", function () {
+    var j = promptUtilisations().find(function (x) { return x.reference === b.dataset.prReprendre; });
+    var m = toutes.find(function (x) { return (j.mission_id !== null && j.mission_id !== undefined && x.id === String(j.mission_id)) || (j.mission_local && x.id === j.mission_local); });
+    if (m) promptOuvrir("usage", m, j.valeurs || {}); }); });
+  if (el("mi-vfermer")) el("mi-vfermer").addEventListener("click", function () { SOC.versions = null; rendre(); });
+  el("contenu").querySelectorAll("[data-v-copier]").forEach(function (b) { b.addEventListener("click", function () {
+    var mv = trouve(SOC.versions), v = +b.dataset.vCopier, x = v === mv.version ? mv : Object.assign({}, mv, missionVersions(mv).find(function (y) { return y.version === v; }));
+    var s = x.format === "structure" && x.structure ? x.structure : promptDepuisTexteLibre(x.consignes, x.livrables);
+    socleCopier(promptTextePrompt(x.titre, promptAssembler(s, promptValeurs(p), true), s.source || "paquet", x.code, x.version, null), el("mi-etat")); }); });
+  socleBrancherHistorique();
+}
+
+/* ---- Vues 2 et 3 : éditeur d'un modèle, utilisation d'un modèle ---- */
+function promptEdition(p) {
+  var d = promptDef(), toutes = missionsListe(), m = PR.id ? toutes.find(function (x) { return x.id === PR.id; }) : null;
+  if (PR.id && !m) return promptRetourListe();
   var b = PR.b, usage = PR.mode === "usage", peut = !m || missionPeutModifier(m);
-  var modeles = toutes.filter(function (x) { return x.actif && x.format === "structure"; }), cats = {};
-  modeles.forEach(function (x) { (cats[x.categorie || "Sans catégorie"] = cats[x.categorie || "Sans catégorie"] || []).push(x); });
   var src = d.sources.find(function (s) { return s[0] === b.source; }) || d.sources[0];
-  var h = enTete("Éditeur de prompt", p, usage ? "Utilisation d’un modèle de la bibliothèque commune" : "Un champ par question, un prompt toujours structuré de la même façon") +
-    '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>Répondez à chaque question en face de son champ : le logiciel assemble le prompt dans un ordre fixe, pensé pour Claude (rôle, contexte, objectif, périmètre, données, règles, contrôles, livrable). ' +
-    "Enregistré dans la bibliothèque, le modèle sert à toute l’équipe : même processus, mêmes rendus. Les variables comme {{perimetre}} ou {{periode}} prennent le périmètre du ruban et la période de la réglette au moment de l’utilisation.</div></div>";
-  h += '<div class="bloc"><div class="aj-nvcompte"><label class="champ-aj large"><span>Utiliser un modèle de la bibliothèque</span><select id="pr-utiliser"><option value="">' + (modeles.length ? "Choisir un modèle…" : "Aucun modèle structuré pour l’instant") + "</option>" +
-    Object.keys(cats).sort(socleTri).map(function (c) { return '<optgroup label="' + esc(c) + '">' + cats[c].map(function (x) { return '<option value="' + esc(x.id) + '"' + (usage && x.id === PR.id ? " selected" : "") + ">" + esc(x.titre + " (" + x.code + ", v" + x.version + ")") + "</option>"; }).join("") + "</optgroup>"; }).join("") +
-    '</select></label><button class="btn btn-ligne" id="pr-nouveau">Nouveau prompt</button><button class="btn btn-ligne" id="pr-biblio">Bibliothèque</button></div>';
+  var h = enTete(usage ? "Utiliser un prompt" : b.id ? "Modifier un prompt" : "Nouveau prompt", p, usage ? "Complétez les champs de cette utilisation, puis donnez le prompt à Claude" : "Un champ par question ; le prompt est toujours assemblé dans le même ordre") +
+    '<div class="bloc"><div class="aj-actions" style="margin-bottom:10px"><button class="btn btn-ligne" id="pr-biblio">← Bibliothèque</button>' +
+    (usage && peut ? '<button class="btn-petit" id="pr-modifier">Modifier le modèle</button>' : "") + (usage ? '<button class="btn-petit" id="pr-dupliquer">Dupliquer pour l’adapter</button>' : "") + "</div>";
   if (usage) {
     h += '<h2 class="pr-titre">' + esc(b.titre) + ' <span class="legende">' + esc(b.code) + ", v" + b.version + (b.auteur ? ", par " + esc(b.auteur) : "") + "</span></h2>" + (b.description ? '<p class="mut">' + esc(b.description) + "</p>" : "") +
-      '<p class="legende">' + (b.usage.length ? b.usage.length + " champ" + (b.usage.length > 1 ? "s" : "") + " à compléter pour cette utilisation ; les autres viennent du modèle." : "Ce modèle ne demande aucune saisie : vérifiez l’aperçu et copiez.") + "</p>" +
-      '<div class="aj-actions">' + (peut ? '<button class="btn-petit" id="pr-modifier">Modifier le modèle</button>' : "") + '<button class="btn-petit" id="pr-dupliquer">Dupliquer pour l’adapter</button></div>';
+      '<p class="legende">' + (b.usage.length ? b.usage.length + " champ" + (b.usage.length > 1 ? "s" : "") + " à compléter pour cette utilisation ; les autres viennent du modèle. " : "Ce modèle ne demande aucune saisie. ") +
+      "Périmètre et période : ruban et réglette (" + esc(p.libelle) + ", " + esc(libFenetre()) + ").</p>";
   } else {
-    h += '<h2 class="pr-titre">' + (b.id ? "Modifier " + esc(b.code) + ' <span class="legende">v' + b.version + " ; l’enregistrement crée une nouvelle version</span>" : "Nouveau prompt") + "</h2>" +
-      '<div class="aj-grille"><label class="champ-aj large"><span>Titre</span><input id="pr-titre" maxlength="120" value="' + esc(b.titre) + '" placeholder="Analyse des écarts d’EBITDA"></label>' +
-      '<label class="champ-aj"><span>Code (stable)</span><input id="pr-code" maxlength="40" value="' + esc(b.code) + '" placeholder="ECARTS-EBITDA"></label>' +
+    h += '<h2 class="pr-titre">' + (b.id ? esc(b.code) + ' <span class="legende">v' + b.version + " ; l’enregistrement crée une nouvelle version</span>" : "Nouveau prompt") + "</h2>" +
+      '<div class="aj-grille"><label class="champ-aj large"><span>Titre</span><input id="pr-titre" maxlength="120" value="' + esc(b.titre) + '" placeholder="Rapport mensuel du directeur"></label>' +
+      '<label class="champ-aj"><span>Code (stable)</span><input id="pr-code" maxlength="40" value="' + esc(b.code) + '" placeholder="RAPPORT-MENSUEL"></label>' +
       '<label class="champ-aj"><span>Catégorie</span><input id="pr-cat" maxlength="60" list="pr-cats" value="' + esc(b.categorie) + '" placeholder="Analyse, Budget, Contrôle…"><datalist id="pr-cats">' +
       toutes.map(function (x) { return x.categorie || ""; }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).sort(socleTri).map(function (c) { return '<option value="' + esc(c) + '">'; }).join("") + "</datalist></label>" +
       '<label class="champ-aj large"><span>Description courte (affichée dans la bibliothèque)</span><input id="pr-desc" maxlength="300" value="' + esc(b.description) + '"></label>' +
@@ -3705,12 +3667,12 @@ PAGES.prompt = function (p) {
   h += '<div class="pr-grille"><div class="pr-champs">';
   if (!usage || b.usage.length) h += '<div class="pr-vars"><span class="legende">Insérer une variable :</span>' + d.variables.map(function (v) { return '<button class="btn-petit" data-pr-var="' + v[0] + '" title="' + esc(v[1]) + '">{{' + v[0] + "}}</button>"; }).join("") + "</div>";
   d.blocs.forEach(function (bl) {
-    var ss = d.sections.filter(function (s) { return s.bloc === bl[0]; }), corps = "";
-    ss.forEach(function (s) {
+    var corps = "";
+    d.sections.filter(function (s) { return s.bloc === bl[0]; }).forEach(function (s) {
       var aComp = b.usage.indexOf(s.code) >= 0, tete = '<div class="pr-s-tete"><b>' + esc(s.libelle) + '</b><span id="pr-e-' + s.code + '" class="pastille"></span></div><p class="legende">' + esc(s.question) + "</p>";
       if (usage) {
         if (aComp) corps += '<div class="pr-section a-completer">' + tete + '<textarea class="pr-txt" id="pr-t-' + s.code + '" data-pr="' + s.code + '" placeholder="' + esc("Exemple : " + s.exemple) + '">' + esc(PR.valeurs[s.code] || "") + "</textarea></div>";
-        else if (promptTexte(b, s.code)) corps += '<div class="pr-section fige">' + tete + '<div class="pr-fige">' + esc(promptRemplacer(promptTexte(b, s.code), promptValeurs(p))) + "</div></div>";
+        else if (promptTexte(b, s.code)) corps += '<details class="pr-section fige"><summary>' + esc(s.libelle) + '</summary><div class="pr-fige">' + esc(promptRemplacer(promptTexte(b, s.code), promptValeurs(p))) + "</div></details>";
         return;
       }
       corps += '<div class="pr-section">' + tete + '<textarea class="pr-txt" id="pr-t-' + s.code + '" data-pr="' + s.code + '" placeholder="' + esc("Exemple : " + s.exemple) + '">' + esc(b.sections[s.code] || "") + "</textarea>" +
@@ -3718,16 +3680,27 @@ PAGES.prompt = function (p) {
         '<div class="pr-s-pied"><label class="pr-coche"><input type="checkbox" data-pr-usage="' + s.code + '"' + (aComp ? " checked" : "") + "> À compléter à chaque utilisation</label>" +
         '<button class="btn-petit" data-pr-ex="' + s.code + '">Reprendre l’exemple</button></div></div>';
     });
-    if (corps) h += '<div class="bloc"><div class="bloc-tete"><h2>' + esc(bl[1]) + "</h2></div>" + corps + "</div>";
+    if (corps) h += '<div class="bloc"><div class="bloc-tete"><h2>' + esc(usage && !corps.match(/a-completer/) ? bl[1] + " (modèle)" : bl[1]) + "</h2></div>" + corps + "</div>";
   });
+  /* Colonne de droite : qualité, aperçu, actions */
+  var actions = usage ? '<button class="btn btn-principal" id="pr-copier">Copier le prompt</button><button class="btn btn-ligne" id="pr-md">Télécharger (.md)</button>' :
+    (peut ? '<button class="btn btn-principal" id="pr-enregistrer">Enregistrer dans la bibliothèque</button>' : "") + '<button class="btn btn-ligne" id="pr-copier">Copier le prompt</button>';
   h += '</div><div class="pr-cote"><div class="bloc"><div class="bloc-tete"><h2>Qualité du prompt</h2></div><div id="pr-qualite"></div></div>' +
-    '<div class="bloc"><div class="bloc-tete"><h2>Aperçu</h2><span class="legende">Ordre fixe ; variables remplacées pour ' + esc(p.libelle) + ", " + esc(libFenetre()) + '</span></div><pre id="pr-apercu" class="pr-apercu"></pre>' +
-    '<div class="aj-actions">' + (usage ? '<button class="btn btn-principal" id="pr-copier">Copier pour Claude</button>' + (b.source === "paquet" ? '<button class="btn btn-ligne" id="pr-paquet">Préparer le paquet avec ce prompt</button>' : "") :
-      (peut ? '<button class="btn btn-principal" id="pr-enregistrer">Enregistrer dans la bibliothèque</button>' : "") + '<button class="btn btn-ligne" id="pr-copier">Copier le prompt</button>') +
-    '<button class="btn btn-ligne" id="pr-md">Télécharger (.md)</button></div><p class="legende" id="pr-etat"></p></div></div></div>';
+    '<div class="bloc"><div class="bloc-tete"><h2>Aperçu</h2><span class="legende">Variables remplacées pour ' + esc(p.libelle) + ", " + esc(libFenetre()) + '</span></div><pre id="pr-apercu" class="pr-apercu"></pre>' +
+    '<div class="aj-actions">' + actions + '</div><p class="legende" id="pr-etat"></p></div>';
+  if (usage && b.source === "paquet") {
+    var n = p.dossiers.length; if (SOC.cle !== p.id) { SOC.complet = n <= 10; SOC.cle = p.id; }
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Paquet de données</h2></div><p class="legende">Chiffres réels de ' + esc(p.libelle) + ", " + esc(libFenetre()) + " : un .zip avec les fichiers de données et ce prompt (MISSION.md), à joindre à Claude.</p>" +
+      '<label class="champ-aj"><span>Niveau de détail</span><select id="soc-niveau"><option value="complet"' + (SOC.complet ? " selected" : "") + ">Complet : avec les écritures et les mouvements bancaires</option>" +
+      '<option value="synthese"' + (SOC.complet ? "" : " selected") + ">Synthèse : balances, tiers, fournisseurs, banque, KPI, contrôles</option></select></label>" +
+      '<div class="aj-actions" style="margin-top:10px"><button class="btn btn-principal" id="soc-telecharger">Télécharger le paquet (.zip)</button></div><p class="legende" id="soc-etat"></p>' +
+      '<details class="pr-details"><summary>Contenu du paquet et contrôles automatiques</summary><ul class="pr-liste att">' + D.socle.fichiers.filter(function (f) { return SOC.complet || !f.complet; }).map(function (f) { return "<li><code>" + esc(f.nom) + "</code> : " + esc(f.description) + "</li>"; }).join("") + "</ul>" +
+      '<ul class="pr-liste att">' + D.socle.controles.map(function (c) { return "<li>" + esc(c[0] + " " + c[1]) + "</li>"; }).join("") + "</ul></details></div>";
+  }
+  h += "</div></div>";
   el("contenu").innerHTML = h;
   promptMaj(p);
-  /* saisie : pas de nouveau rendu de la page, seulement la qualité, l'aperçu et les pastilles */
+  /* saisie : pas de nouveau rendu, seulement la qualité, l'aperçu et les pastilles */
   el("contenu").querySelectorAll("[data-pr]").forEach(function (t) {
     t.addEventListener("focus", function () { PR.focus = t.dataset.pr; });
     t.addEventListener("input", function () { if (usage) PR.valeurs[t.dataset.pr] = t.value; else b.sections[t.dataset.pr] = t.value; promptMaj(p); });
@@ -3749,12 +3722,10 @@ PAGES.prompt = function (p) {
   var champ = function (id, k, maj) { if (el(id)) el(id).addEventListener("input", function (e) { b[k] = maj ? e.target.value.toUpperCase() : e.target.value; promptMaj(p); }); };
   champ("pr-titre", "titre"); champ("pr-code", "code", true); champ("pr-cat", "categorie"); champ("pr-desc", "description");
   if (el("pr-source")) el("pr-source").addEventListener("change", function (e) { b.source = e.target.value; rendre(); });
-  el("pr-utiliser").addEventListener("change", function (e) { var x = toutes.find(function (y) { return y.id === e.target.value; }); if (x) promptOuvrir("usage", x); });
-  el("pr-nouveau").addEventListener("click", function () { promptOuvrir("modele", null); });
-  el("pr-biblio").addEventListener("click", function () { allerA("rapports", "missions"); });
+  el("pr-biblio").addEventListener("click", promptRetourListe);
   if (el("pr-modifier")) el("pr-modifier").addEventListener("click", function () { promptOuvrir("modele", m); });
   if (el("pr-dupliquer")) el("pr-dupliquer").addEventListener("click", function () { promptDupliquer(m); });
-  el("pr-md").addEventListener("click", function () { telechargerXl(new Blob([promptTexteFinal(p)], { type: "text/markdown;charset=utf-8" }), promptNomFichier(b, p)); });
+  if (el("pr-md")) el("pr-md").addEventListener("click", function () { telechargerXl(new Blob([promptTexteFinal(p)], { type: "text/markdown;charset=utf-8" }), promptNomFichier(b, p)); });
   if (el("pr-enregistrer")) el("pr-enregistrer").addEventListener("click", function () {
     var x = { id: b.id, code: (b.code || "").trim().toUpperCase(), categorie: (b.categorie || "").trim(), titre: b.titre, description: b.description, actif: b.actif !== false, version: b.version,
       format: "structure", structure: promptStructure(b), consignes: promptAssembler(promptStructure(b)), livrables: "" };
@@ -3764,7 +3735,9 @@ PAGES.prompt = function (p) {
     missionEnregistrer(x).then(function () {
       var n = missionsListe().find(function (y) { return y.code === x.code; });
       if (n) { PR.id = n.id; PR.b = promptDepuisMission(n); }
-      rendre(); if (el("pr-etat")) el("pr-etat").textContent = "Enregistré dans la bibliothèque : " + x.code + (n ? ", v" + n.version : "") + ". Toute l’équipe peut maintenant l’utiliser.";
+      rendre();
+      if (el("pr-etat")) el("pr-etat").innerHTML = "Enregistré dans la bibliothèque : " + esc(x.code) + (n ? ", v" + n.version : "") + '. <button class="btn-petit" id="pr-utiliser-apres">Utiliser ce prompt</button>';
+      if (el("pr-utiliser-apres")) el("pr-utiliser-apres").addEventListener("click", function () { promptOuvrir("usage", missionsListe().find(function (y) { return y.code === x.code; })); });
     }, function (e) { el("pr-enregistrer").disabled = false; el("pr-etat").textContent = messageErreur(e); });
   });
   el("pr-copier").addEventListener("click", function () {
@@ -3775,18 +3748,19 @@ PAGES.prompt = function (p) {
     promptInscrire(p, m, PR.valeurs, null, fenetre()).then(function (ref) {
       var t = promptTexteFinal(p, ref); el("pr-apercu").textContent = t; btn.disabled = false;
       socleCopier(t, el("pr-etat"));
-      if (ref) setTimeout(function () { if (el("pr-etat")) el("pr-etat").textContent += " Référence " + ref + " inscrite dans l’historique des utilisations."; }, 50);
+      if (ref) setTimeout(function () { if (el("pr-etat")) el("pr-etat").textContent += " Référence " + ref + " inscrite dans l’historique."; }, 50);
     }).catch(function (e) { btn.disabled = false; el("pr-etat").textContent = messageErreur(e); });
   });
-  if (el("pr-paquet")) el("pr-paquet").addEventListener("click", function () {
+  if (el("soc-niveau")) el("soc-niveau").addEventListener("change", function (e) { SOC.complet = e.target.value === "complet"; rendre(); });
+  if (el("soc-telecharger")) el("soc-telecharger").addEventListener("click", function () {
     var c = promptControler(promptEffectif(), "usage");
-    if (c.erreurs.length) { el("pr-etat").textContent = "À compléter avant de préparer le paquet : " + c.erreurs.join(" "); return; }
+    if (c.erreurs.length) { el("soc-etat").textContent = "À compléter avant de préparer le paquet : " + c.erreurs.join(" "); return; }
     SOC.mission = m.id; SOC.usage = { id: m.id, version: m.version, consignes: promptAssembler(promptEffectif(), null, false), valeurs: JSON.parse(JSON.stringify(PR.valeurs)) };
-    allerA("rapports", "claude"); window.scrollTo(0, 0);
+    socleTelecharger(p, el("soc-telecharger"), el("soc-etat"));
   });
-};
+}
 
-/* ---------- Bibliothèque : historique des utilisations ---------- */
+/* ---------- Historique des utilisations ---------- */
 function promptBlocUtilisations(toutes) {
   var l = promptUtilisations().slice(0, 50);
   if (enLigne() && !D.lot32) return "";
@@ -3794,67 +3768,80 @@ function promptBlocUtilisations(toutes) {
     '<div class="defile"><table class="tab"><thead><tr><th>Référence</th><th>Date</th><th>Par</th><th>Prompt</th><th>Périmètre</th><th>Période</th><th>Paquet</th><th></th></tr></thead><tbody>' + l.map(function (j) {
       var m = toutes.find(function (x) { return (j.mission_id !== null && j.mission_id !== undefined && x.id === String(j.mission_id)) || (j.mission_local && x.id === j.mission_local); });
       return "<tr><td><code>" + esc(j.reference) + "</code></td><td>" + esc(String(j.cree_le || "").slice(0, 16).replace("T", " ")) + "</td><td>" + esc(j.cree_par || "") + "</td><td>" + esc(j.mission_code + " v" + j.mission_version) + "</td><td>" + esc(j.perimetre) +
-        "</td><td>" + esc(j.du + " → " + j.au) + "</td><td>" + esc(j.paquet || "") + "</td><td>" + (m && m.actif && m.format === "structure" ? '<button class="btn-petit" data-pr-reprendre="' + esc(j.reference) + '">Réutiliser</button>' : "") + "</td></tr>";
+        "</td><td>" + esc(j.du + " → " + j.au) + "</td><td>" + esc(j.paquet || "") + "</td><td>" + (m && m.actif ? '<button class="btn-petit" data-pr-reprendre="' + esc(j.reference) + '">Réutiliser</button>' : "") + "</td></tr>";
     }).join("") + "</tbody></table></div>" : '<p class="mut">Aucun prompt utilisé pour l’instant.</p>') + "</div>";
 }
 
 
 /* ======================================================================================
-   Lot 33 : rapport d'activité (décision 0025).
-   Un rapport de même présentation pour une résidence (directeur de site) ou un groupe (directeur régional,
-   direction) : l'essentiel en quelques phrases, indicateurs clés, tableau de pilotage avec N-1 et cumul de
-   l'exercice, évolution sur 12 mois, détail par résidence, trésorerie, social (administrateurs), points
-   d'attention. Les montants viennent des mêmes fonctions que les autres pages (tableau EBITDA, KPI, mesures,
-   trésorerie, DSN, analyse des écarts) : le rapport ne recalcule aucune formule officielle, il divise des sommes
-   (ratios de sommes, jamais de moyenne de ratios). Une résidence dont la comptabilité ne couvre pas tous les mois
-   est écartée des montants et signalée (une absence n'est jamais zéro). Le PDF est l'impression de la page
-   (« Enregistrer au format PDF ») : aucun service externe, chaque personne ne voit que son parc.
+   Lots 33 et 34 : rapport mensuel de pilotage (décisions 0025 et 0026).
+   Pensé pour un directeur de site ou régional qui n'aurait que ce document chaque mois : tableau de bord (feux par
+   domaine, chiffres clés avec tendance, ce qui va bien et ce qui est à surveiller), activité, chiffre d'affaires par
+   nature, compte de résultat de gestion, charges qui évoluent, personnel, trésorerie et encaissements, évolution sur
+   12 mois, points d'attention, définitions ; pour un groupe, classement des résidences avec leurs feux.
+   Les montants viennent des fonctions des autres pages (tableau EBITDA, KPI, mesures, trésorerie, DSN, analyse des
+   écarts) : le rapport ne recalcule aucune formule officielle et divise des sommes (invariant 4). Une résidence dont la
+   comptabilité ne couvre pas tous les mois est écartée des montants et signalée (invariant 1). Le PDF est
+   l'impression du seul rapport (« Enregistrer au format PDF ») ; chacun ne voit que son parc.
    ====================================================================================== */
 var RAP = { mode: "mois", pages: false };
 var RAP_PERS = ["MEN", "PERS_HB", "CF_REST"];
 var RAP_MODES = [["mois", "Mois"], ["cumul", "Cumul de l’exercice"], ["periode", "Période de la réglette"]];
+/* Seuils des feux : écart à N-1 au-delà duquel le feu passe à l'orange, puis au rouge (points ou %). */
+var RAP_SEUILS = { pts: [1, 3], pct: [1, 5], creances60: [0.10, 0.25] };
 function rapE(c, code) { var v = c.L(code); return v === null ? null : v / 100; }
 function rapR(a, b) { return a === null || b === null || !b ? null : a / b; }
 function rapSomme(c, codes) { var v = codes.map(function (x) { return c.L(x); }); return v.every(function (x) { return x === null; }) ? null : v.reduce(function (s, x) { return s + (x || 0); }, 0) / 100; }
 /* [rubrique, code, libellé, unité, sens (1 : plus haut = mieux, -1 : plus bas = mieux, 0 : neutre), calcul, définition] */
 var RAP_IND = [
-  ["Activité", "TO", "Taux d’occupation", "%", 1, function (c) { return c.K("TO-SEN"); }, "Nuitées vendues / nuitées disponibles"],
-  ["Activité", "PM", "Prix moyen", "€u", 1, function (c) { return c.K("PRIX-MOYEN"); }, "CA hébergement / nuitées vendues"],
-  ["Activité", "REVPAR", "RevPAR", "€u", 1, function (c) { return c.K("REVPAR"); }, "CA hébergement / nuitées disponibles"],
-  ["Activité", "DMS", "Durée moyenne de séjour", "nuitées", 0, function (c) { return c.K("DMS"); }, "Nuitées clients / séjours"],
-  ["Activité", "PDJ", "Captage petit-déjeuner", "%", 1, function (c) { return c.K("CAPTAGE-PDJ"); }, "Couverts petit-déjeuner / nuitées clients"],
-  ["Activité", "LNV", "Nuitées vendues", "nb", 1, function (c) { return c.M("LN_VENDUES"); }, "Données d’exploitation importées"],
-  ["Chiffre d’affaires", "CA", "Chiffre d’affaires total", "€", 1, function (c) { return rapE(c, "CA"); }, "Compte de résultat de gestion"],
-  ["Chiffre d’affaires", "CA_HEB", "CA hébergement", "€", 1, function (c) { return rapE(c, "CA_HEB"); }, "Compte de résultat de gestion"],
-  ["Chiffre d’affaires", "CA_ANN", "CA annexes et restauration", "€", 1, function (c) { return rapSomme(c, ["CA_ANN", "CA_REST"]); }, "Services annexes + restauration"],
-  ["Chiffre d’affaires", "TREVPAR", "CA total par nuitée disponible", "€u", 1, function (c) { return rapR(rapE(c, "CA"), c.M("LN_DISPONIBLES")); }, "CA total / nuitées disponibles (TRevPAR)"],
-  ["Charges", "PERS", "Frais de personnel", "€", -1, function (c) { return rapSomme(c, RAP_PERS); }, "Ménage, hébergement et restauration (salaires, charges, primes, intérim)"],
-  ["Charges", "PERS_CA", "Frais de personnel en % du CA", "%", -1, function (c) { return rapR(rapSomme(c, RAP_PERS), rapE(c, "CA")); }, "Frais de personnel / CA total"],
-  ["Charges", "PERS_NV", "Frais de personnel par nuitée vendue", "€u", -1, function (c) { return rapR(rapSomme(c, RAP_PERS), c.M("LN_VENDUES")); }, "Frais de personnel / nuitées vendues"],
-  ["Charges", "ENER_CA", "Énergie et fluides en % du CA", "%", -1, function (c) { return rapR(rapE(c, "ENERGIE"), rapE(c, "CA")); }, "Eau, électricité, gaz / CA total"],
-  ["Charges", "ENER_NV", "Énergie par nuitée vendue", "€u", -1, function (c) { return rapR(rapE(c, "ENERGIE"), c.M("LN_VENDUES")); }, "Énergie et fluides / nuitées vendues"],
-  ["Charges", "COMM", "Commissions en % du CA hébergement", "%", -1, function (c) { return rapR(rapE(c, "COMM"), rapE(c, "CA_HEB")); }, "Coût de distribution (OTA, apporteurs)"],
-  ["Charges", "LOY_CA", "Effort de loyer", "%", -1, function (c) { return rapR(rapE(c, "LOYERS"), rapE(c, "CA")); }, "Loyers propriétaires / CA total"],
-  ["Rentabilité", "MV", "Marge variable en % du CA", "%", 1, function (c) { return rapR(rapE(c, "MARGE_VAR"), rapE(c, "CA")); }, "Marge variable / CA total"],
-  ["Rentabilité", "EBITDAR", "EBITDAR", "€", 1, function (c) { return rapE(c, "EBITDAR"); }, "Avant loyers, frais de siège et fees compris"],
-  ["Rentabilité", "EBITDA", "EBITDA", "€", 1, function (c) { return rapE(c, "EBITDA"); }, "Compte de résultat de gestion"],
-  ["Rentabilité", "EBITDA_CA", "Marge d’EBITDA", "%", 1, function (c) { return rapR(rapE(c, "EBITDA"), rapE(c, "CA")); }, "EBITDA / CA total"],
-  ["Rentabilité", "EBITDA_ND", "EBITDA par nuitée disponible", "€u", 1, function (c) { return rapR(rapE(c, "EBITDA"), c.M("LN_DISPONIBLES")); }, "EBITDA / nuitées disponibles"]
+  ["Activité", "TO", "Taux d’occupation", "%", 1, function (c) { return c.K("TO-SEN"); }, "Nuitées vendues / nuitées disponibles."],
+  ["Activité", "PM", "Prix moyen", "€u", 1, function (c) { return c.K("PRIX-MOYEN"); }, "CA hébergement / nuitées vendues."],
+  ["Activité", "REVPAR", "RevPAR", "€u", 1, function (c) { return c.K("REVPAR"); }, "CA hébergement / nuitées disponibles : occupation et prix réunis."],
+  ["Activité", "TREVPAR", "CA total par nuitée disponible", "€u", 1, function (c) { return rapR(rapE(c, "CA"), c.M("LN_DISPONIBLES")); }, "CA total (hébergement, annexes, restauration) / nuitées disponibles (TRevPAR)."],
+  ["Activité", "LNV", "Nuitées vendues", "nb", 1, function (c) { return c.M("LN_VENDUES"); }, "Données d’exploitation importées."],
+  ["Activité", "LND", "Nuitées disponibles", "nb", 0, function (c) { return c.M("LN_DISPONIBLES"); }, "Capacité de la période (chambres ou lits × jours)."],
+  ["Activité", "DMS", "Durée moyenne de séjour", "nuitées", 0, function (c) { return c.K("DMS"); }, "Nuitées clients / séjours."],
+  ["Activité", "PDJ", "Captage petit-déjeuner", "%", 1, function (c) { return c.K("CAPTAGE-PDJ"); }, "Couverts petit-déjeuner / nuitées clients."],
+  ["Chiffre d’affaires", "CA", "Chiffre d’affaires total", "€", 1, function (c) { return rapE(c, "CA"); }, "Total des produits d’exploitation du compte de résultat de gestion."],
+  ["Charges", "PERS", "Frais de personnel", "€", -1, function (c) { return rapSomme(c, RAP_PERS); }, "Ménage, hébergement et restauration : salaires, charges, congés payés, primes, intérim."],
+  ["Charges", "PERS_CA", "Frais de personnel en % du CA", "%", -1, function (c) { return rapR(rapSomme(c, RAP_PERS), rapE(c, "CA")); }, "Frais de personnel / CA total."],
+  ["Charges", "PERS_NV", "Frais de personnel par nuitée vendue", "€u", -1, function (c) { return rapR(rapSomme(c, RAP_PERS), c.M("LN_VENDUES")); }, "Frais de personnel / nuitées vendues : productivité."],
+  ["Charges", "ENER_CA", "Énergie et fluides en % du CA", "%", -1, function (c) { return rapR(rapE(c, "ENERGIE"), rapE(c, "CA")); }, "Eau, électricité, gaz / CA total."],
+  ["Charges", "ENER_NV", "Énergie par nuitée vendue", "€u", -1, function (c) { return rapR(rapE(c, "ENERGIE"), c.M("LN_VENDUES")); }, "Énergie et fluides / nuitées vendues."],
+  ["Charges", "COMM", "Commissions en % du CA hébergement", "%", -1, function (c) { return rapR(rapE(c, "COMM"), rapE(c, "CA_HEB")); }, "Coût de distribution (plateformes, apporteurs) / CA hébergement."],
+  ["Charges", "CF_CA", "Charges fixes en % du CA", "%", -1, function (c) { return rapR(rapE(c, "CF"), rapE(c, "CA")); }, "Charges fixes hébergement et restauration / CA total."],
+  ["Charges", "LOY_CA", "Effort de loyer", "%", -1, function (c) { return rapR(rapE(c, "LOYERS"), rapE(c, "CA")); }, "Loyers propriétaires / CA total."],
+  ["Rentabilité", "MV", "Marge variable en % du CA", "%", 1, function (c) { return rapR(rapE(c, "MARGE_VAR"), rapE(c, "CA")); }, "(CA − charges variables) / CA total."],
+  ["Rentabilité", "EBITDA", "EBITDA", "€", 1, function (c) { return rapE(c, "EBITDA"); }, "Résultat d’exploitation avant amortissements, après loyers, frais de siège et fees."],
+  ["Rentabilité", "EBITDA_CA", "Marge d’EBITDA", "%", 1, function (c) { return rapR(rapE(c, "EBITDA"), rapE(c, "CA")); }, "EBITDA / CA total."],
+  ["Rentabilité", "EBITDA_ND", "EBITDA par nuitée disponible", "€u", 1, function (c) { return rapR(rapE(c, "EBITDA"), c.M("LN_DISPONIBLES")); }, "EBITDA / nuitées disponibles : rentabilité de chaque chambre ou lit."]
 ];
 var RAP_CARTES = ["CA", "TO", "PM", "REVPAR", "EBITDA", "EBITDA_CA", "PERS_CA", "LOY_CA"];
 function rapInd(code) { return RAP_IND.find(function (x) { return x[1] === code; }); }
+function rapDecale(ms, n) { var x = ms.map(function (m) { var i = idxMois(m); return i - n >= 0 ? MOIS[i - n] : null; }); return x.every(Boolean) ? x : null; }
 function rapN1(ms) { var x = ms.map(socleMoinsDouze); return x.every(function (m) { return MOIS.indexOf(m) >= 0; }) ? x : null; }
 function rapCouvre(d, ms) { return ms.every(function (m) { return COUV[d] && COUV[d][m]; }); }
+function rapCtxDe(T, K, ds, ms, aj) {
+  var cache = {};
+  return { ds: ds, ms: ms,
+    L: function (code) { var v = T[code]; return v === NC || v === undefined || v === null ? null : v; },
+    K: function (code) { var r = K()[code]; return r && r.statut === "calculé" ? r.valeur : null; },
+    M: function (m) { if (!(m in cache)) { var v = sommeMesure(m, ds, ms, aj); cache[m] = typeof v === "number" ? v : null; } return cache[m]; } };
+}
 /* Contexte de calcul : lignes du compte de résultat de gestion (centimes), KPI, mesures d'exploitation. */
 function rapCtx(ds, ms, aj) {
   if (!ds.length || !ms || !ms.length) return null;
-  var T = tableauJS(D.lignes_ebitda, ds, ms, aj, VUES_FIN.ebitda.ratio).total, K = resultatFen(ds, ms, aj), cache = {};
-  return { ds: ds, ms: ms,
-    L: function (code) { var v = T[code]; return v === NC || v === undefined || v === null ? null : v; },
-    K: function (code) { var r = K[code]; return r && r.statut === "calculé" ? r.valeur : null; },
-    M: function (m) { if (!(m in cache)) { var v = sommeMesure(m, ds, ms, aj); cache[m] = typeof v === "number" ? v : null; } return cache[m]; } };
+  var T = tableauJS(D.lignes_ebitda, ds, ms, aj, VUES_FIN.ebitda.ratio).total, K = null;
+  return rapCtxDe(T, function () { return K || (K = resultatFen(ds, ms, aj)); }, ds, ms, aj);
 }
-function rapVal(ind, c) { if (!c) return null; try { var v = ind[5](c); return v === null || v === undefined || !isFinite(v) || v === NC ? null : v; } catch (e) { return null; } }
+/* Un contexte par mois (tendances sur 12 mois) à partir d'un seul tableau. */
+function rapCtxMois(ds, ms, aj) {
+  var o = {}; if (!ds.length) return o;
+  var T = tableauJS(D.lignes_ebitda, ds, ms, aj, VUES_FIN.ebitda.ratio).mois;
+  ms.forEach(function (m) { var K = null; o[m] = ds.some(function (d) { return COUV[d] && COUV[d][m]; }) ? rapCtxDe(T[m], function () { return K || (K = resultatFen(ds, [m], aj)); }, ds, [m], aj) : null; });
+  return o;
+}
+function rapVal(ind, c) { if (!c) return null; try { var v = ind[5](c); return v === null || v === undefined || v === NC || !isFinite(v) ? null : v; } catch (e) { return null; } }
 function rapFmt(v, u) {
   if (v === null || v === undefined) return "n.c.";
   if (u === "%") return (v * 100).toFixed(1).replace(".", ",") + " %";
@@ -3863,15 +3850,13 @@ function rapFmt(v, u) {
   if (u === "nb") return nb(Math.round(v));
   return v.toFixed(2).replace(".", ",") + (u ? " " + u : "");
 }
-/* Écart à N-1 : en points pour un pourcentage, en % pour le reste ; classe ok / ko selon le sens de l'indicateur. */
+/* Écart : en points pour un pourcentage, en % pour le reste ; x = valeur de l'écart (pt ou %) ; classe selon le sens. */
 function rapEcart(a, b, u, sens) {
-  if (a === null || b === null) return { txt: "", cl: "" };
-  var d = a - b, txt;
-  var x = u === "%" ? d * 100 : b ? d / Math.abs(b) * 100 : null;
-  if (x === null) return { txt: "", cl: "" };
+  if (a === null || b === null || a === undefined || b === undefined) return { txt: "", cl: "", x: null };
+  var d = a - b, x = u === "%" ? d * 100 : b ? d / Math.abs(b) * 100 : null;
+  if (x === null) return { txt: "", cl: "", x: null };
   if (Math.abs(x) < 0.05) { x = 0; d = 0; }
-  txt = (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1).replace(".", ",") + (u === "%" ? " pt" : " %");
-  return { txt: txt, cl: !sens || !d ? "neutre" : d * sens > 0 ? "ok" : "ko", d: d };
+  return { txt: (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1).replace(".", ",") + (u === "%" ? " pt" : " %"), cl: !sens || !d ? "neutre" : d * sens > 0 ? "ok" : "ko", d: d, x: x };
 }
 /* Le rapport porte sur des mois réalisés : la fin de période est le dernier mois de la réglette, au plus le dernier mois importé. */
 function rapPeriode(p) {
@@ -3884,144 +3869,264 @@ function rapPeriode(p) {
 }
 function rapExercice(p, i) { return exercicesPerim(p).find(function (x) { return x.lo <= i && i < x.hi; }) || null; }
 function rapLibMois(ms) { return ms.length === 1 ? moisLong(ms[0]) : moisLong(ms[0]) + " à " + moisLong(ms[ms.length - 1]); }
-/* Analyse d'un périmètre : résidences retenues (comptabilité complète), contextes période, comparaison N-1, cumul. */
+/* Analyse d'un périmètre : résidences retenues (comptabilité complète), période, mois précédent, N-1, cumul de l'exercice.
+   Chaque comparaison se fait sur les seules résidences complètes sur les deux périodes comparées. */
 function rapAnalyse(per, ms, aj) {
-  var ds = per.dossiers, n1 = rapN1(ms), fin = ms[ms.length - 1], ex = rapExercice(per, idxMois(fin));
-  var cum = RAP.mode === "cumul" || !ex ? null : MOIS.slice(ex.lo, idxMois(fin) + 1), cumN1 = cum ? rapN1(cum) : null;
-  var dP = ds.filter(function (d) { return rapCouvre(d, ms); }), dC = n1 ? dP.filter(function (d) { return rapCouvre(d, n1); }) : [];
-  var dK = cum ? ds.filter(function (d) { return rapCouvre(d, cum); }) : [], dKN = cumN1 ? dK.filter(function (d) { return rapCouvre(d, cumN1); }) : [];
-  return { per: per, ms: ms, n1: n1, cum: cum, aj: aj, ds: ds, dP: dP, dC: dC, dK: dK, dKN: dKN,
-    P: rapCtx(dP, ms, aj), C: dC.length === dP.length ? null : rapCtx(dC, ms, aj), N: n1 ? rapCtx(dC, n1, aj) : null,
-    K: cum ? rapCtx(dK, cum, aj) : null, KN: cumN1 ? rapCtx(dKN, cumN1, aj) : null, KC: cum && dKN.length !== dK.length ? rapCtx(dKN, cum, aj) : null };
+  var ds = per.dossiers, fin = ms[ms.length - 1], ex = rapExercice(per, idxMois(fin));
+  var cum = RAP.mode === "cumul" || !ex ? null : MOIS.slice(ex.lo, idxMois(fin) + 1);
+  var A = { per: per, ms: ms, aj: aj, ds: ds, n1: rapN1(ms), m1: ms.length === 1 ? rapDecale(ms, 1) : null, cum: cum, cumN1: cum ? rapN1(cum) : null };
+  A.dP = ds.filter(function (d) { return rapCouvre(d, ms); });
+  A.P = rapCtx(A.dP, ms, aj);
+  var comparer = function (base, dsBase, autre) {
+    if (!base || !autre) return { ds: [], ref: null, cur: null };
+    var dc = dsBase.filter(function (d) { return rapCouvre(d, autre); });
+    return { ds: dc, ref: rapCtx(dc, autre, aj), cur: dc.length === dsBase.length ? null : rapCtx(dc, base, aj) };
+  };
+  A.cN = comparer(ms, A.dP, A.n1); A.cM = comparer(ms, A.dP, A.m1);
+  A.dK = cum ? ds.filter(function (d) { return rapCouvre(d, cum); }) : []; A.K = cum ? rapCtx(A.dK, cum, aj) : null; A.cK = comparer(cum, A.dK, A.cumN1);
+  A.dC = A.cN.ds;
+  return A;
 }
-/* Valeurs d'un indicateur : période, N-1 (sur les résidences comparables), écart, cumul. */
 function rapLigne(A, ind) {
-  var v = rapVal(ind, A.P), vc = A.C ? rapVal(ind, A.C) : v, vn = rapVal(ind, A.N), k = rapVal(ind, A.K), kn = rapVal(ind, A.KN), kc = A.KC ? rapVal(ind, A.KC) : k;
-  return { v: v, n1: vn, e: rapEcart(vc, vn, ind[3], ind[4]), k: k, kn: kn, ek: rapEcart(kc, kn, ind[3], ind[4]) };
+  var v = rapVal(ind, A.P), k = rapVal(ind, A.K);
+  var cmp = function (c, cur, base) { var r = rapVal(ind, c.ref); return { ref: r, e: rapEcart(c.cur ? rapVal(ind, c.cur) : cur, r, ind[3], ind[4]) }; };
+  var n = cmp(A.cN, v), m = cmp(A.cM, v), kk = cmp(A.cK, k);
+  return { v: v, n1: n.ref, e: n.e, m1: m.ref, em: m.e, k: k, kn: kk.ref, ek: kk.e };
 }
-function rapEssentiel(A) {
-  var t = [], g = function (c) { return rapLigne(A, rapInd(c)); };
-  var ca = g("CA"), to = g("TO"), pm = g("PM"), eb = g("EBITDA"), mg = g("EBITDA_CA"), pe = g("PERS_CA");
-  var sens = function (e, fem) { return e.d > 0 ? "en hausse" : e.d < 0 ? "en baisse" : "stable"; };
-  if (ca.v !== null) t.push("Chiffre d’affaires de " + rapFmt(ca.v, "€") + (ca.e.txt ? ", " + sens(ca.e) + " de " + ca.e.txt.replace(/^[+−]/, "") + " par rapport à N-1." : "."));
-  if (to.v !== null) t.push("Taux d’occupation de " + rapFmt(to.v, "%") + (to.e.txt ? " (" + to.e.txt + " sur un an)" : "") + (pm.v !== null ? ", prix moyen de " + rapFmt(pm.v, "€u") + (pm.e.txt ? " (" + pm.e.txt + ")" : "") : "") + ".");
-  if (eb.v !== null) t.push("EBITDA de " + rapFmt(eb.v, "€") + (mg.v !== null ? ", soit " + rapFmt(mg.v, "%") + " du CA" : "") + (mg.e.txt ? " (" + mg.e.txt + " sur un an)" : "") + ".");
-  if (pe.e.d && Math.abs(pe.e.d) >= 0.02) t.push("Frais de personnel à " + rapFmt(pe.v, "%") + " du CA : " + (pe.e.d > 0 ? "dérive" : "amélioration") + " de " + pe.e.txt.replace(/^[+−]/, "") + " à surveiller.");
-  if (A.ds.length > 1 && A.dC.length > 1) {
-    var vs = A.dC.map(function (d) { var a = rapE(rapCtx([d], A.ms, A.aj), "CA"), b = rapE(rapCtx([d], A.n1, A.aj), "CA"); return [d, rapEcart(a, b, "€", 1), a !== null && b ? (a - b) / Math.abs(b) : null]; })
-      .filter(function (x) { return x[2] !== null; }).sort(function (a, b) { return b[2] - a[2]; });
-    if (vs.length >= 2) t.push("Meilleure évolution du CA : " + nomResidence(vs[0][0]) + " (" + vs[0][1].txt + ") ; plus faible : " + nomResidence(vs[vs.length - 1][0]) + " (" + vs[vs.length - 1][1].txt + ").");
-  }
-  var ex = A.ds.length - A.dP.length;
-  if (ex) t.push(ex + " résidence" + (ex > 1 ? "s" : "") + " sans comptabilité complète sur la période : hors des montants (voir Points d’attention).");
-  return t;
+/* Valeur d'une ligne du compte de résultat (euros) sur un contexte, et sa comparaison. */
+function rapLig(c, code) { return c ? rapE(c, code) : null; }
+function rapLigneCR(A, code, sens) {
+  var v = rapLig(A.P, code), k = rapLig(A.K, code);
+  var cmp = function (c, cur) { var r = rapLig(c.ref, code), x = c.cur ? rapLig(c.cur, code) : cur; return { ref: r, e: rapEcart(x, r, "€", sens), ecart: x !== null && r !== null ? x - r : null }; };
+  var n = cmp(A.cN, v), m = cmp(A.cM, v), kk = cmp(A.cK, k);
+  return { v: v, n1: n.ref, e: n.e, ecart: n.ecart, m1: m.ref, em: m.e, k: k, kn: kk.ref, ek: kk.e };
 }
-function rapCartesHtml(A) {
-  return '<div class="rap-cartes">' + RAP_CARTES.map(function (c) {
-    var ind = rapInd(c), l = rapLigne(A, ind);
-    return '<div class="rap-carte"><div class="n">' + esc(ind[2]) + '</div><div class="v">' + esc(rapFmt(l.v, ind[3])) + '</div><div class="c"><span class="rap-ev ' + l.e.cl + '">' + esc(l.e.txt || "N-1 n.d.") + "</span>" +
-      (l.n1 !== null ? '<span class="mut"> · N-1 ' + esc(rapFmt(l.n1, ind[3])) + "</span>" : "") + "</div></div>";
-  }).join("") + "</div>";
+
+/* ---------- Trésorerie : solde, flux, créances par ancienneté (mêmes données que les pages Trésorerie) ---------- */
+function rapTreso(A) {
+  try {
+    var ds = A.ds, dm = D.meta.dernier_mois_importe, ar = A.ms[A.ms.length - 1] > dm ? dm : A.ms[A.ms.length - 1], ms = A.ms.filter(function (m) { return m <= dm; });
+    var ok = function (m) { return ds.every(function (d) { return TR.dossiers[d] && TR.dossiers[d].position && TR.dossiers[d].position[m]; }); };
+    if (!ok(ar)) return null;
+    var pos = function (m, i) { return ok(m) ? ds.reduce(function (s, d) { return s + TR.dossiers[d].position[m][i]; }, 0) : null; };
+    var ouv = function (k, m) { return ds.every(function (d) { return TR.dossiers[d][k] && TR.dossiers[d][k][m]; }) ? ds.reduce(function (v, d) { return vecSomme(v, TR.dossiers[d][k][m].ouvert["30"]); }, [0, 0, 0, 0, 0, 0]) : null; };
+    var an1 = socleMoinsDouze(ar), flux = function (i) { return ms.every(ok) ? ms.reduce(function (s, m) { return s + pos(m, i); }, 0) : null; };
+    var cr = ouv("creances", ar), dt = ouv("dettes", ar), crN = ouv("creances", an1);
+    return { ar: ar, solde: pos(ar, 0), soldeN1: MOIS.indexOf(an1) >= 0 ? pos(an1, 0) : null, enc: flux(1), dec: flux(2), creances: cr, creancesN1: crN, dettes: dt,
+      retard60: cr ? cr[3] + cr[4] : null, total: cr ? somme(cr) : null };
+  } catch (e) { return null; }
 }
-function rapTableHtml(A, complet) {
-  var cumul = !!A.cum, rub = "", h = '<table class="rap-tab"><thead><tr><th>Indicateur</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + '</th><th class="num">N-1</th><th class="num">Évol.</th>' +
-    (cumul ? '<th class="num">Cumul exercice</th><th class="num">Cumul N-1</th><th class="num">Évol.</th>' : "") + "</tr></thead><tbody>";
-  RAP_IND.forEach(function (ind) {
-    if (!complet && ["LNV", "CA_HEB", "CA_ANN", "PERS", "ENER_NV", "EBITDAR", "DMS"].indexOf(ind[1]) >= 0) return;
-    var l = rapLigne(A, ind);
+function rapEcartsAttente(A) {
+  try {
+    anCacheValide();
+    var X = anCalculer(A.dP, A.ms, anReference(), anSeuils(), A.aj);
+    return (X.constats || []).map(function (c) { var s = anSuiviDe(c.cle); return { c: c, st: s ? s.statut : "a_analyser" }; })
+      .filter(function (x) { return x.st === "a_analyser" || x.st === "a_corriger"; }).sort(function (a, b) { return Math.abs(b.c.impact || 0) - Math.abs(a.c.impact || 0); });
+  } catch (e) { return []; }
+}
+
+/* ---------- Feux par domaine ---------- */
+function rapFeuEcart(e, type) { if (!e || e.x === null) return "gris"; var s = RAP_SEUILS[type], perte = e.cl === "ko" ? Math.abs(e.x) : 0; return perte <= s[0] ? "vert" : perte <= s[1] ? "orange" : "rouge"; }
+function rapFeux(A, T, attente) {
+  var L = function (c) { return rapLigne(A, rapInd(c)); }, to = L("TO"), ca = L("CA"), mg = L("EBITDA_CA"), pe = L("PERS_CA"), eb = L("EBITDA");
+  var f = [];
+  f.push(["Activité", to.v === null ? L("REVPAR") : to, to.v === null ? "RevPAR " : "Taux d’occupation "]);
+  f.push(["Chiffre d’affaires", ca, "CA "]);
+  f.push(["Rentabilité", mg, "Marge d’EBITDA "]);
+  f.push(["Masse salariale", pe, "Personnel / CA "]);
+  var out = f.map(function (x) { var l = x[1], ind = rapInd(x[0] === "Activité" && to.v === null ? "REVPAR" : x[0] === "Activité" ? "TO" : x[0] === "Chiffre d’affaires" ? "CA" : x[0] === "Rentabilité" ? "EBITDA_CA" : "PERS_CA");
+    var c = l.v === null ? "gris" : rapFeuEcart(l.e, ind[3] === "%" ? "pts" : "pct");
+    if (x[0] === "Rentabilité" && eb.v !== null && eb.v < 0) c = "rouge";
+    return { dom: x[0], feu: c, txt: x[2] + rapFmt(l.v, ind[3]) + (l.e.txt ? " (" + l.e.txt + " vs N-1)" : l.v === null ? "" : " (N-1 n.d.)") }; });
+  if (T && T.total !== null) {
+    var part = T.total ? T.retard60 / T.total : 0, s = RAP_SEUILS.creances60;
+    out.push({ dom: "Trésorerie", feu: T.solde < 0 ? "rouge" : part <= s[0] ? "vert" : part <= s[1] ? "orange" : "rouge", txt: "Solde " + eurC(T.solde) + " ; créances de plus de 60 j : " + (part * 100).toFixed(0) + " %" });
+  } else out.push({ dom: "Trésorerie", feu: "gris", txt: "Non disponible (comptes de disponibilités ou lettrage absents)" });
+  var manque = A.ds.length - A.dP.length;
+  out.push({ dom: "Fiabilité des données", feu: manque ? "rouge" : attente.length ? "orange" : "vert", txt: manque ? manque + " résidence(s) sans comptabilité complète" : attente.length ? attente.length + " écart(s) comptable(s) à expliquer" : "Données complètes, aucun écart en attente" });
+  return out;
+}
+function rapFeuxHtml(F) { return '<div class="rap-feux">' + F.map(function (x) { return '<div class="rap-feu ' + x.feu + '"><span class="pt ' + x.feu + '"></span><div><b>' + esc(x.dom) + "</b><div>" + esc(x.txt) + "</div></div></div>"; }).join("") + "</div>"; }
+
+/* ---------- Petites courbes de tendance (12 mois) ---------- */
+function rapSpark(vals) {
+  var v = vals.filter(function (x) { return x !== null; }); if (v.length < 2) return "";
+  var mi = Math.min.apply(null, v), ma = Math.max.apply(null, v), W = 120, H = 26, n = vals.length, pts = [], seg = [];
+  vals.forEach(function (x, i) { if (x === null) { if (seg.length) pts.push(seg); seg = []; return; } seg.push((i * W / (n - 1)).toFixed(1) + "," + (H - 3 - (ma === mi ? 0.5 : (x - mi) / (ma - mi)) * (H - 6)).toFixed(1)); });
+  if (seg.length) pts.push(seg);
+  var der = vals[n - 1] === null ? "" : '<circle cx="' + W + '" cy="' + pts[pts.length - 1][pts[pts.length - 1].length - 1].split(",")[1] + '" r="2.5" fill="#DE7233"/>';
+  return '<svg class="rap-spark" viewBox="-3 0 ' + (W + 6) + " " + H + '" preserveAspectRatio="none" aria-hidden="true">' + pts.map(function (s) { return '<polyline fill="none" stroke="#007298" stroke-width="1.6" points="' + s.join(" ") + '"/>'; }).join("") + der + "</svg>";
+}
+function rapDouzeMois(A) { var i = idxMois(A.ms[A.ms.length - 1]); return MOIS.slice(Math.max(0, i - 11), i + 1); }
+
+/* ---------- Sections ---------- */
+function rapTableIndic(A, codes, extra) {
+  var m1 = !!A.m1, cum = !!A.cum, n = 4 + (m1 ? 1 : 0) + (cum ? 3 : 0);
+  var h = '<table class="rap-tab"><thead><tr><th>Indicateur</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + "</th>" + (m1 ? '<th class="num">' + esc(moisCourt(A.m1[0])) + "</th>" : "") +
+    '<th class="num">N-1</th><th class="num">Évol. N-1</th>' + (cum ? '<th class="num">Cumul exercice</th><th class="num">Cumul N-1</th><th class="num">Évol.</th>' : "") + "</tr></thead><tbody>", lignes = 0;
+  codes.forEach(function (code) {
+    var ind = rapInd(code), l = rapLigne(A, ind);
     if (l.v === null && l.n1 === null && l.k === null) return;
-    if (ind[0] !== rub) { rub = ind[0]; h += '<tr class="rub"><td colspan="' + (cumul ? 7 : 4) + '">' + esc(rub) + "</td></tr>"; }
-    h += '<tr><td title="' + esc(ind[6]) + '">' + esc(ind[2]) + '</td><td class="num"><b>' + esc(rapFmt(l.v, ind[3])) + '</b></td><td class="num mut">' + esc(l.n1 === null ? "n.d." : rapFmt(l.n1, ind[3])) + '</td><td class="num rap-ev ' + l.e.cl + '">' + esc(l.e.txt) + "</td>" +
-      (cumul ? '<td class="num">' + esc(rapFmt(l.k, ind[3])) + '</td><td class="num mut">' + esc(l.kn === null ? "n.d." : rapFmt(l.kn, ind[3])) + '</td><td class="num rap-ev ' + l.ek.cl + '">' + esc(l.ek.txt) + "</td>" : "") + "</tr>";
+    lignes++;
+    h += '<tr><td title="' + esc(ind[6]) + '">' + esc(ind[2]) + '</td><td class="num"><b>' + esc(rapFmt(l.v, ind[3])) + "</b></td>" + (m1 ? '<td class="num mut">' + esc(l.m1 === null ? "n.d." : rapFmt(l.m1, ind[3])) + "</td>" : "") +
+      '<td class="num mut">' + esc(l.n1 === null ? "n.d." : rapFmt(l.n1, ind[3])) + '</td><td class="num rap-ev ' + l.e.cl + '">' + esc(l.e.txt) + "</td>" +
+      (cum ? '<td class="num">' + esc(rapFmt(l.k, ind[3])) + '</td><td class="num mut">' + esc(l.kn === null ? "n.d." : rapFmt(l.kn, ind[3])) + '</td><td class="num rap-ev ' + l.ek.cl + '">' + esc(l.ek.txt) + "</td>" : "") + "</tr>";
+  });
+  h += extra ? extra(n) : "";
+  return lignes || extra ? h + "</tbody></table>" : '<p class="mut">Aucune donnée.</p>';
+}
+function rapSuiviLignes(A) {
+  return function (n) {
+    try {
+      if (!catDispo()) return "";
+      var inds = CAT.filter(function (x) { return x.type === "indicateur" && x.actif && A.ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(x, m0); }); });
+      if (!inds.length) return "";
+      return '<tr class="rub"><td colspan="' + n + '">Indicateurs suivis (KPI importés)</td></tr>' + inds.map(function (ind) {
+        var u = ind.unite === "pourcent" ? "%" : "€", val = function (ms) { if (!ms) return null; var r = valeurIndicateur(ind, A.ds, ms); return r.nc ? null : r.v; };
+        var a = val(A.ms), b = val(A.n1), mm = val(A.m1), k = val(A.cum), kn = val(A.cumN1), e = rapEcart(a, b, u, ind.sens === "bas" ? -1 : 1), ek = rapEcart(k, kn, u, ind.sens === "bas" ? -1 : 1);
+        var f = function (v) { return v === null ? "n.c." : formatUnite(v, ind.unite); };
+        return "<tr><td>" + esc(ind.libelle) + '</td><td class="num"><b>' + esc(f(a)) + "</b></td>" + (A.m1 ? '<td class="num mut">' + esc(mm === null ? "n.d." : f(mm)) + "</td>" : "") + '<td class="num mut">' + esc(b === null ? "n.d." : f(b)) + '</td><td class="num rap-ev ' + e.cl + '">' + esc(e.txt) + "</td>" +
+          (A.cum ? '<td class="num">' + esc(f(k)) + '</td><td class="num mut">' + esc(kn === null ? "n.d." : f(kn)) + '</td><td class="num rap-ev ' + ek.cl + '">' + esc(ek.txt) + "</td>" : "") + "</tr>";
+      }).join("");
+    } catch (e) { return ""; }
+  };
+}
+/* Lignes du compte de résultat : CA par nature (lignes de détail avant le CA total) et lignes de gestion jusqu'à l'EBITDA. */
+function rapLignesCA() { var i = D.lignes_ebitda.findIndex(function (l) { return l.code === "CA"; }); return D.lignes_ebitda.slice(0, i + 1); }
+function rapLignesCR() { var a = D.lignes_ebitda.findIndex(function (l) { return l.code === "CA"; }), b = D.lignes_ebitda.findIndex(function (l) { return l.code === "EBITDA"; }); return D.lignes_ebitda.slice(a, b + 1).filter(function (l) { return l.niveau <= 2; }); }
+function rapSens(l) { return l.code === "CA" || l.code.indexOf("CA") === 0 || /SEJ|ETU|SEN/.test(l.code) || l.niveau === 0 ? 1 : -1; }
+function rapTableCR(A, lignes, partDe) {
+  var m1 = !!A.m1, cum = !!A.cum, ca = rapLig(A.P, partDe), detail = lignes.some(function (l) { return l.niveau === 3; });
+  var h = '<table class="rap-tab"><thead><tr><th></th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + '</th><th class="num">% CA</th>' + (m1 ? '<th class="num">' + esc(moisCourt(A.m1[0])) + "</th>" : "") +
+    '<th class="num">N-1</th><th class="num">Écart N-1</th><th class="num">Évol.</th>' + (cum ? '<th class="num">Cumul exercice</th><th class="num">Cumul N-1</th><th class="num">Évol.</th>' : "") + "</tr></thead><tbody>";
+  lignes.forEach(function (l) {
+    var r = rapLigneCR(A, l.code, rapSens(l)); if (r.v === null && r.n1 === null && r.k === null) return;
+    var cl = l.niveau === 0 || l.code === partDe ? "tot" : l.niveau === 1 || (l.niveau === 2 && detail) ? "sous" : "";
+    h += '<tr class="' + cl + '"><td>' + esc(l.libelle) + '</td><td class="num"><b>' + esc(r.v === null ? "n.c." : eur(r.v)) + '</b></td><td class="num mut">' + (r.v !== null && ca ? esc((r.v / ca * 100).toFixed(1).replace(".", ",") + " %") : "") + "</td>" +
+      (m1 ? '<td class="num mut">' + esc(r.m1 === null ? "n.d." : eur(r.m1)) + "</td>" : "") + '<td class="num mut">' + esc(r.n1 === null ? "n.d." : eur(r.n1)) + '</td><td class="num rap-ev ' + r.e.cl + '">' + (r.ecart === null ? "" : esc((r.ecart > 0 ? "+" : "") + eur(r.ecart))) + '</td><td class="num rap-ev ' + r.e.cl + '">' + esc(r.e.txt) + "</td>" +
+      (cum ? '<td class="num">' + esc(r.k === null ? "n.c." : eur(r.k)) + '</td><td class="num mut">' + esc(r.kn === null ? "n.d." : eur(r.kn)) + '</td><td class="num rap-ev ' + r.ek.cl + '">' + esc(r.ek.txt) + "</td>" : "") + "</tr>";
   });
   return h + "</tbody></table>";
 }
+/* Postes de charges (lignes de détail) qui évoluent le plus par rapport à N-1, en euros. */
+function rapChargesMouvements(A) {
+  var a = D.lignes_ebitda.findIndex(function (l) { return l.code === "CA"; }), b = D.lignes_ebitda.findIndex(function (l) { return l.code === "EBITDA"; });
+  var l = D.lignes_ebitda.slice(a + 1, b).filter(function (x) { return x.niveau === 3; }).map(function (x) { return [x, rapLigneCR(A, x.code, -1)]; })
+    .filter(function (x) { return x[1].ecart !== null && Math.abs(x[1].ecart) >= 1; }).sort(function (u, v) { return Math.abs(v[1].ecart) - Math.abs(u[1].ecart); }).slice(0, 8);
+  if (!l.length) return '<p class="mut">' + (A.n1 ? "Aucune variation de charge par rapport à N-1." : "N-1 non disponible.") + "</p>";
+  return '<table class="rap-tab"><thead><tr><th>Poste</th><th class="num">' + esc(A.ms.length === 1 ? moisCourt(A.ms[0]) : "Période") + '</th><th class="num">N-1</th><th class="num">Écart</th><th class="num">Évol.</th><th>Effet sur l’EBITDA</th></tr></thead><tbody>' +
+    l.map(function (x) { var r = x[1]; return "<tr><td>" + esc(x[0].libelle) + '</td><td class="num"><b>' + esc(eur(r.v || 0)) + '</b></td><td class="num mut">' + esc(eur(r.n1)) + '</td><td class="num rap-ev ' + r.e.cl + '">' + esc((r.ecart > 0 ? "+" : "") + eur(r.ecart)) +
+      '</td><td class="num rap-ev ' + r.e.cl + '">' + esc(r.e.txt) + '</td><td class="rap-ev ' + r.e.cl + '">' + (r.ecart > 0 ? "défavorable" : "favorable") + "</td></tr>"; }).join("") + "</tbody></table>";
+}
+function rapPersonnelHtml(A) {
+  var h = rapTableIndic(A, ["PERS", "PERS_CA", "PERS_NV"]);
+  if (enLigne() && !estAdmin()) return h + '<p class="legende">Effectifs, ETP et absentéisme (DSN) : réservés aux administrateurs pour l’instant.</p>';
+  try {
+    if (!dsnMoisAvec(A.ds, A.ms).length) return h + '<p class="legende">Aucune DSN importée pour la période : effectifs et absentéisme non disponibles.</p>';
+    return h + '<div class="ruban rap-social">' + [dsnCarte(null, "effectif", A.ds, A.ms), dsnCarte(null, "etp", A.ds, A.ms), dsnCarte(null, "entrees", A.ds, A.ms), dsnCarte(null, "sorties", A.ds, A.ms),
+      dsnCarteRatio("absenteisme", A.ds, A.ms), dsnCarteRatio("turnover", A.ds, A.ms), dsnCarte(null, "hs_heures", A.ds, A.ms), dsnCarteRatio("cout_etp", A.ds, A.ms)].join("") + "</div>";
+  } catch (e) { return h; }
+}
+function rapTresoHtml(A, T) {
+  if (!T) return '<p class="mut">Non disponible : comptes de disponibilités (51, 53) absents des écritures.</p>';
+  var l = [["Solde de trésorerie au " + dateFinMois(T.ar), T.solde, T.soldeN1, 1], ["Encaissements de la période", T.enc, null, 0], ["Décaissements de la période", T.dec, null, 0],
+    ["Créances clients ouvertes", T.total, T.creancesN1 ? somme(T.creancesN1) : null, -1], ["Dettes fournisseurs ouvertes", T.dettes ? somme(T.dettes) : null, null, 0]];
+  var h = '<table class="rap-tab"><thead><tr><th></th><th class="num">Montant</th><th class="num">N-1</th><th class="num">Évol.</th></tr></thead><tbody>' + l.map(function (x) {
+    var e = rapEcart(x[1] === null ? null : x[1] / 100, x[2] === null ? null : x[2] / 100, "€", x[3]);
+    return "<tr><td>" + esc(x[0]) + '</td><td class="num"><b>' + (x[1] === null ? "n.c." : esc(eurC(x[1]))) + '</b></td><td class="num mut">' + (x[2] === null ? "" : esc(eurC(x[2]))) + '</td><td class="num rap-ev ' + e.cl + '">' + esc(e.txt) + "</td></tr>"; }).join("") + "</tbody></table>";
+  if (T.creances) {
+    var ca = A.P ? rapE(A.P, "CA") : null, jours = ca && T.total !== null ? Math.round(T.total / 100 / ca * 30 * A.ms.length) : null;
+    h += '<h4>Créances clients par ancienneté (échéance à 30 jours)</h4><table class="rap-tab"><thead><tr>' + TR.tranches.map(function (t) { return '<th class="num">' + esc(t.libelle) + "</th>"; }).join("") + "</tr></thead><tbody><tr>" +
+      T.creances.map(function (v, i) { return '<td class="num' + (i >= 3 && i <= 4 && v ? " rap-ev ko" : "") + '">' + esc(eurC(v)) + "</td>"; }).join("") + "</tr></tbody></table>" +
+      (jours !== null && A.ms.length === 1 ? '<p class="legende">Créances ouvertes ≈ ' + jours + " jours de chiffre d’affaires du mois.</p>" : "");
+  }
+  return h;
+}
 function rapGraphesHtml(A) {
-  var fin = A.ms[A.ms.length - 1], i = idxMois(fin), ms = MOIS.slice(Math.max(0, i - 11), i + 1), n1 = ms.map(socleMoinsDouze);
-  var ds = A.dP.length ? A.dP : A.ds, T = tableauJS(D.lignes_ebitda, ds, ms, A.aj, VUES_FIN.ebitda.ratio).mois, okN1 = n1.filter(function (m) { return MOIS.indexOf(m) >= 0; });
-  var TN = okN1.length ? tableauJS(D.lignes_ebitda, ds, okN1, A.aj, VUES_FIN.ebitda.ratio).mois : {};
-  var serie = function (src, liste, code) { return liste.map(function (m) { var v = src[m] ? src[m][code] : null; return v === null || v === undefined || v === NC || !ds.some(function (d) { return COUV[d] && COUV[d][m]; }) ? null : v / 100; }); };
-  var cats = ms.map(moisCourt);
-  return '<div class="graphes rap-graphes">' + barres("Chiffre d’affaires mensuel", cats, [{ nom: "Année", couleur: BLEU, valeurs: serie(T, ms, "CA") }, { nom: "N-1", couleur: "#9AA4AD", valeurs: serie(TN, n1, "CA") }]) +
-    barres("EBITDA mensuel", cats, [{ nom: "Année", couleur: BLEU, valeurs: serie(T, ms, "EBITDA") }, { nom: "N-1", couleur: "#9AA4AD", valeurs: serie(TN, n1, "EBITDA") }]) + "</div>";
+  var ms = rapDouzeMois(A), n1 = ms.map(socleMoinsDouze), ds = A.dP.length ? A.dP : A.ds, C = rapCtxMois(ds, ms, A.aj);
+  var okN1 = n1.filter(function (m) { return MOIS.indexOf(m) >= 0; }), CN = rapCtxMois(ds, okN1, A.aj), cats = ms.map(moisCourt);
+  var s = function (src, liste, code, f) { var ind = rapInd(code); return liste.map(function (m) { var v = src[m] ? rapVal(ind, src[m]) : null; return v === null ? null : f ? f(v) : v; }); };
+  var pc = function (v) { return Math.round(v * 1000) / 10; };
+  return '<div class="graphes rap-graphes">' + barres("Chiffre d’affaires", cats, [{ nom: "Année", couleur: BLEU, valeurs: s(C, ms, "CA") }, { nom: "N-1", couleur: "#9AA4AD", valeurs: s(CN, n1, "CA") }]) +
+    barres("EBITDA", cats, [{ nom: "Année", couleur: BLEU, valeurs: s(C, ms, "EBITDA") }, { nom: "N-1", couleur: "#9AA4AD", valeurs: s(CN, n1, "EBITDA") }]) +
+    barres("Taux d’occupation (%)", cats, [{ nom: "Année", couleur: BLEU, valeurs: s(C, ms, "TO", pc) }, { nom: "N-1", couleur: "#9AA4AD", valeurs: s(CN, n1, "TO", pc) }], { unite: "nb" }) + "</div>";
+}
+/* Ce qui va bien / à surveiller : les évolutions les plus marquées par rapport à N-1, dans le sens de chaque indicateur. */
+function rapMessages(A) {
+  var l = RAP_IND.filter(function (i) { return i[4]; }).map(function (ind) { return [ind, rapLigne(A, ind)]; })
+    .filter(function (x) { return x[1].e.x !== null && Math.abs(x[1].e.x) >= (x[0][3] === "%" ? 0.5 : 2); });
+  var txt = function (x) { return x[0][2] + " : " + rapFmt(x[1].v, x[0][3]) + " (" + x[1].e.txt + " vs N-1)"; };
+  var tri = function (a, b) { return Math.abs(b[1].e.x) - Math.abs(a[1].e.x); };
+  return { bien: l.filter(function (x) { return x[1].e.cl === "ok"; }).sort(tri).slice(0, 4).map(txt), surveiller: l.filter(function (x) { return x[1].e.cl === "ko"; }).sort(tri).slice(0, 4).map(txt) };
+}
+function rapCartesHtml(A) {
+  var C = rapCtxMois(A.dP.length ? A.dP : A.ds, rapDouzeMois(A), A.aj), ms = rapDouzeMois(A);
+  return '<div class="rap-cartes">' + RAP_CARTES.map(function (c) {
+    var ind = rapInd(c), l = rapLigne(A, ind), serie = ms.map(function (m) { return C[m] ? rapVal(ind, C[m]) : null; });
+    return '<div class="rap-carte" title="' + esc(ind[6]) + '"><div class="n">' + esc(ind[2]) + '</div><div class="v">' + esc(rapFmt(l.v, ind[3])) + "</div>" + rapSpark(serie) +
+      '<div class="c"><span class="rap-ev ' + l.e.cl + '">' + esc(l.e.txt ? l.e.txt + " vs N-1" : "N-1 n.d.") + "</span>" + (l.em.txt ? ' · <span class="rap-ev ' + l.em.cl + '">' + esc(l.em.txt) + " vs M-1</span>" : "") + "</div></div>";
+  }).join("") + "</div>";
 }
 function rapResidencesHtml(A) {
-  var cols = ["CA", "TO", "PM", "EBITDA", "EBITDA_CA", "PERS_CA"], lignes = A.ds.map(function (d) {
-    var a = { per: { dossiers: [d] }, ms: A.ms, n1: A.n1, aj: A.aj }, cv = rapCouvre(d, A.ms), cn = A.n1 && rapCouvre(d, A.n1);
-    var P = cv ? rapCtx([d], A.ms, A.aj) : null, N = cv && cn ? rapCtx([d], A.n1, A.aj) : null;
-    return { d: d, cv: cv, vals: cols.map(function (c) { var ind = rapInd(c), v = rapVal(ind, P), n = rapVal(ind, N); return { v: v, e: rapEcart(v, n, ind[3], ind[4]) }; }) };
-  }).sort(function (a, b) { return (b.vals[0].v || -1e18) - (a.vals[0].v || -1e18); });
-  var court = { CA: "CA", TO: "TO", PM: "Prix moyen", EBITDA: "EBITDA", EBITDA_CA: "Marge EBITDA", PERS_CA: "Personnel / CA" };
-  return '<table class="rap-tab rap-res"><thead><tr><th>Résidence</th>' + cols.map(function (c) { return '<th class="num">' + esc(court[c]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-    lignes.map(function (l) { return "<tr><td>" + esc(nomResidence(l.d)) + (l.cv ? "" : ' <span class="rap-ev ko">comptabilité incomplète</span>') + "</td>" + l.vals.map(function (x, j) {
-      var ind = rapInd(cols[j]); return '<td class="num">' + esc(rapFmt(x.v, ind[3])) + (x.e.txt ? '<div class="rap-ev ' + x.e.cl + '">' + esc(x.e.txt) + "</div>" : "") + "</td>"; }).join("") + "</tr>"; }).join("") +
-    '<tr class="tot"><td>Total ' + esc(A.per.libelle) + " (ratios de sommes)</td>" + cols.map(function (c) { var ind = rapInd(c), l = rapLigne(A, ind); return '<td class="num">' + esc(rapFmt(l.v, ind[3])) + (l.e.txt ? '<div class="rap-ev ' + l.e.cl + '">' + esc(l.e.txt) + "</div>" : "") + "</td>"; }).join("") + "</tr></tbody></table>";
+  var lignes = A.ds.map(function (d) {
+    var a = rapAnalyse({ id: d, libelle: nomResidence(d), dossiers: [d], type: "residence" }, A.ms, A.aj), T = rapTreso(a), F = rapFeux(a, T, []);
+    var g = function (c) { return rapLigne(a, rapInd(c)); };
+    return { d: d, ok: a.dP.length === 1, F: F, ca: g("CA"), to: g("TO"), eb: g("EBITDA"), mg: g("EBITDA_CA"), pe: g("PERS_CA") };
+  }).sort(function (a, b) { return (b.ca.v === null ? -1e18 : b.ca.v) - (a.ca.v === null ? -1e18 : a.ca.v); });
+  var cell = function (l, u) { return '<td class="num">' + esc(rapFmt(l.v, u)) + (l.e.txt ? '<div class="rap-ev ' + l.e.cl + '">' + esc(l.e.txt) + "</div>" : "") + "</td>"; };
+  return '<table class="rap-tab rap-res"><thead><tr><th>Résidence</th><th>Feux</th><th class="num">CA</th><th class="num">TO</th><th class="num">EBITDA</th><th class="num">Marge</th><th class="num">Personnel / CA</th></tr></thead><tbody>' +
+    lignes.map(function (l) { return "<tr><td>" + esc(nomResidence(l.d)) + (l.ok ? "" : ' <span class="rap-ev ko">comptabilité incomplète</span>') + '</td><td class="rap-mini-feux">' + l.F.slice(0, 5).map(function (f) { return '<span class="pt ' + f.feu + '" title="' + esc(f.dom + " : " + f.txt) + '"></span>'; }).join("") + "</td>" +
+      cell(l.ca, "€") + cell(l.to, "%") + cell(l.eb, "€") + cell(l.mg, "%") + cell(l.pe, "%") + "</tr>"; }).join("") +
+    '<tr class="tot"><td>Total ' + esc(A.per.libelle) + "</td><td></td>" + cell(rapLigne(A, rapInd("CA")), "€") + cell(rapLigne(A, rapInd("TO")), "%") + cell(rapLigne(A, rapInd("EBITDA")), "€") + cell(rapLigne(A, rapInd("EBITDA_CA")), "%") + cell(rapLigne(A, rapInd("PERS_CA")), "%") + "</tr></tbody></table>" +
+    '<p class="legende">Feux, dans l’ordre : activité, chiffre d’affaires, rentabilité, masse salariale, trésorerie (survol : détail).</p>';
 }
-function rapTresoHtml(A) {
-  try {
-    var ds = A.ds, Ar = A.ms[A.ms.length - 1] > D.meta.dernier_mois_importe ? D.meta.dernier_mois_importe : A.ms[A.ms.length - 1], AN1 = socleMoinsDouze(Ar);
-    if (!ds.every(function (d) { return TR.dossiers[d] && TR.dossiers[d].position && TR.dossiers[d].position[Ar]; })) return "";
-    var pos = function (m) { return ds.every(function (d) { return TR.dossiers[d].position[m]; }) ? ds.reduce(function (s, d) { return s + TR.dossiers[d].position[m][0]; }, 0) : null; };
-    var ouv = function (k, m) { return ds.every(function (d) { return TR.dossiers[d][k] && TR.dossiers[d][k][m]; }) ? ds.reduce(function (s, d) { return s + somme(TR.dossiers[d][k][m].ouvert["30"]); }, 0) : null; };
-    var l = [["Solde de trésorerie", pos(Ar), pos(AN1), 1], ["Créances clients ouvertes", ouv("creances", Ar), ouv("creances", AN1), -1], ["Dettes fournisseurs ouvertes", ouv("dettes", Ar), ouv("dettes", AN1), 0]];
-    return '<h3>Trésorerie au ' + esc(dateFinMois(Ar)) + '</h3><table class="rap-tab"><thead><tr><th></th><th class="num">' + esc(moisCourt(Ar)) + '</th><th class="num">N-1</th><th class="num">Évol.</th></tr></thead><tbody>' +
-      l.map(function (x) { var e = rapEcart(x[1] === null ? null : x[1] / 100, x[2] === null ? null : x[2] / 100, "€", x[3]); return "<tr><td>" + esc(x[0]) + '</td><td class="num"><b>' + (x[1] === null ? "n.c." : esc(eurC(x[1]))) + '</b></td><td class="num mut">' + (x[2] === null ? "n.d." : esc(eurC(x[2]))) + '</td><td class="num rap-ev ' + e.cl + '">' + esc(e.txt) + "</td></tr>"; }).join("") + "</tbody></table>";
-  } catch (e) { return ""; }
-}
-function rapSocialHtml(A) {
-  if (enLigne() && !estAdmin()) return "";
-  try {
-    if (!dsnMoisAvec(A.ds, A.ms).length) return "";
-    return "<h3>Social (DSN)</h3>" + '<div class="ruban rap-social">' + [dsnCarte(null, "etp", A.ds, A.ms), dsnCarte(null, "brut", A.ds, A.ms), dsnCarteRatio("absenteisme", A.ds, A.ms), dsnCarteRatio("turnover", A.ds, A.ms), dsnCarteRatio("ms_ca", A.ds, A.ms), dsnCarteRatio("cout_etp", A.ds, A.ms)].join("") + "</div>";
-  } catch (e) { return ""; }
-}
-function rapSuiviHtml(A) {
-  try {
-    if (!catDispo()) return "";
-    var inds = CAT.filter(function (x) { return x.type === "indicateur" && x.actif && A.ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(x, m0); }); });
-    if (!inds.length) return "";
-    return '<h3>Indicateurs suivis (KPI importés)</h3><table class="rap-tab"><thead><tr><th>Indicateur</th><th class="num">Période</th><th class="num">N-1</th><th class="num">Évol.</th></tr></thead><tbody>' + inds.map(function (ind) {
-      var a = valeurIndicateur(ind, A.ds, A.ms), b = A.n1 ? valeurIndicateur(ind, A.ds, A.n1) : { nc: true }, va = a.nc ? null : a.v, vb = b.nc ? null : b.v;
-      var e = rapEcart(va, vb, ind.unite === "pourcent" ? "%" : "€", ind.sens === "bas" ? -1 : 1);
-      return "<tr><td>" + esc(ind.libelle) + (a.retenus < a.attendus && !a.nc ? " *" : "") + '</td><td class="num"><b>' + (va === null ? "n.c." : esc(formatUnite(va, ind.unite))) + '</b></td><td class="num mut">' + (vb === null ? "n.d." : esc(formatUnite(vb, ind.unite))) + '</td><td class="num rap-ev ' + e.cl + '">' + esc(e.txt) + "</td></tr>";
-    }).join("") + "</tbody></table>";
-  } catch (e) { return ""; }
-}
-function rapAttentionHtml(A) {
+function rapAttentionHtml(A, attente) {
   var t = [];
   A.ds.filter(function (d) { return A.dP.indexOf(d) < 0; }).forEach(function (d) { var man = A.ms.filter(function (m) { return !(COUV[d] && COUV[d][m]); }); t.push(nomResidence(d) + " : comptabilité absente pour " + libMois(man) + ", résidence hors des montants."); });
   if (A.n1 && A.dC.length < A.dP.length) t.push("Comparaison N-1 sur " + A.dC.length + " résidence(s) sur " + A.dP.length + " (comptabilité N-1 incomplète pour les autres).");
-  if (!A.n1) t.push("N-1 non disponible : la frise des données ne remonte pas jusqu’aux mêmes mois de l’année précédente.");
+  if (!A.n1) t.push("N-1 non disponible : les données ne remontent pas aux mêmes mois de l’année précédente.");
   ["TO", "PM", "REVPAR"].forEach(function (c) { var ind = rapInd(c); if (A.P && rapVal(ind, A.P) === null && A.dP.length) t.push(ind[2] + " non calculable : données d’exploitation absentes ou incomplètes sur la période."); });
   try {
-    anCacheValide();
-    var X = anCalculer(A.dP, A.ms, anReference(), anSeuils(), A.aj), cs = (X.constats || []).filter(function (c) { var s = anSuiviDe(c.cle); return !s || s.statut === "a_analyser" || s.statut === "a_corriger"; })
-      .sort(function (a, b) { return Math.abs(b.impact || 0) - Math.abs(a.impact || 0); });
-    if (cs.length) t.push(cs.length + " écart" + (cs.length > 1 ? "s" : "") + " à expliquer dans l’analyse des écarts, dont : " + cs.slice(0, 3).map(function (c) { return nomResidence(c.dossier) + ", " + AN_CODES[c.code][1].toLowerCase() + " (" + anObjet(c) + (c.impact ? ", " + eurC(c.impact) : "") + ")"; }).join(" ; ") + ".");
+    if (catDispo()) CAT.filter(function (x) { return x.type === "indicateur" && x.actif && x.seuil !== null && x.seuil !== undefined && x.seuil !== "" && A.ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(x, m0); }); }).forEach(function (ind) {
+      var r = valeurIndicateur(ind, A.ds, A.ms); if (r.nc) return;
+      if (ind.sens === "bas" ? r.v > +ind.seuil : r.v < +ind.seuil) t.push(ind.libelle + " : " + formatUnite(r.v, ind.unite) + ", objectif " + (ind.sens === "bas" ? "≤ " : "≥ ") + formatUnite(+ind.seuil, ind.unite) + " non atteint.");
+    });
   } catch (e) {}
-  return t.length ? "<ul>" + t.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucun point d’attention : données complètes, pas d’écart en attente d’explication.</p>';
+  var h = t.length ? "<ul>" + t.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
+  if (attente.length) h += "<h4>Écarts comptables à expliquer (" + attente.length + ")</h4><table class=\"rap-tab\"><thead><tr><th>Résidence</th><th>Écart</th><th>Objet</th><th class=\"num\">Effet</th><th>Statut</th></tr></thead><tbody>" +
+    attente.slice(0, 6).map(function (x) { var c = x.c; return "<tr><td>" + esc(nomResidence(c.dossier)) + "</td><td>" + esc(AN_CODES[c.code][1]) + "</td><td>" + esc(anObjet(c)) + '</td><td class="num">' + (c.impact ? esc(eurC(c.impact)) : "") + "</td><td>" + (x.st === "a_corriger" ? "À corriger" : "À analyser") + "</td></tr>"; }).join("") +
+    "</tbody></table>" + (attente.length > 6 ? '<p class="legende">Liste complète : Analyse des écarts, Écarts à expliquer.</p>' : "");
+  return h || '<p class="mut">Aucun point d’attention : données complètes, objectifs atteints, pas d’écart en attente d’explication.</p>';
+}
+function rapGlossaireHtml() {
+  return '<div class="rap-glossaire">' + RAP_IND.map(function (i) { return "<div><b>" + esc(i[2]) + "</b> : " + esc(i[6]) + "</div>"; }).join("") +
+    "<div><b>Feux</b> : vert si l’indicateur est stable ou meilleur que N-1 ; orange au-delà de " + RAP_SEUILS.pts[0] + " pt ou " + RAP_SEUILS.pct[0] + " % de recul ; rouge au-delà de " + RAP_SEUILS.pts[1] + " pt ou " + RAP_SEUILS.pct[1] + " %, ou EBITDA négatif. Trésorerie : part des créances de plus de 60 jours.</div></div>";
 }
 function rapPageHtml(per, ms, aj, principal) {
-  var A = rapAnalyse(per, ms, aj), u = D.enLigne ? D.enLigne.email || "" : (etat.utilisateur && etat.utilisateur.mail) || "";
-  var groupe = per.dossiers.length > 1, act = per.dossiers.length === 1 && residence(per.dossiers[0]) ? residence(per.dossiers[0]).activite : per.dossiers.length + " résidences";
-  var h = '<section class="rap-page"><header class="rap-tete"><div><img src="' + LOGO + '" alt="Zenitude"><div class="rap-titre">Rapport d’activité</div><div class="rap-sous">' + esc(per.libelle) + " · " + esc(act) + '</div></div><div class="rap-cartouche">' +
-    "<b>" + esc(RAP_MODES.find(function (x) { return x[0] === RAP.mode; })[1]) + " : " + esc(rapLibMois(ms)) + "</b><br>Comparé à : " + esc(A.n1 ? rapLibMois(A.n1) : "N-1 non disponible") +
+  var A = rapAnalyse(per, ms, aj), u = D.enLigne ? D.enLigne.email || "" : (etat.utilisateur && etat.utilisateur.mail) || "", T = rapTreso(A), attente = rapEcartsAttente(A), F = rapFeux(A, T, attente), M = rapMessages(A);
+  var groupe = per.dossiers.length > 1, act = !groupe && residence(per.dossiers[0]) ? residence(per.dossiers[0]).activite : per.dossiers.length + " résidences", n = 0, titre = function (t) { n++; return "<h3>" + n + ". " + esc(t) + "</h3>"; };
+  var h = '<section class="rap-page"><header class="rap-tete"><div><img src="' + LOGO + '" alt="Zenitude"><div class="rap-titre">Rapport mensuel de pilotage</div><div class="rap-sous">' + esc(per.libelle) + " · " + esc(act) + '</div></div><div class="rap-cartouche">' +
+    "<b>" + esc(RAP_MODES.find(function (x) { return x[0] === RAP.mode; })[1]) + " : " + esc(rapLibMois(ms)) + "</b><br>Comparé à : " + esc(A.n1 ? rapLibMois(A.n1) : "N-1 non disponible") + (A.m1 ? " et " + esc(moisLong(A.m1[0])) : "") +
     "<br>Comptabilité arrêtée à fin " + esc(moisLong(D.meta.dernier_mois_importe)) + " · vue " + (aj ? "ajustée" : "réelle") + "<br>Édité le " + esc(new Date().toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })) + (u ? " par " + esc(u) : "") + "</div></header>";
-  var ess = rapEssentiel(A);
-  h += '<div class="rap-bloc rap-essentiel"><h3>L’essentiel</h3>' + (ess.length ? "<ul>" + ess.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucune donnée sur la période.</p>') + "</div>";
-  h += rapCartesHtml(A);
-  h += '<div class="rap-bloc"><h3>Tableau de pilotage</h3>' + rapTableHtml(A, principal) + "</div>";
-  if (principal) h += '<div class="rap-bloc"><h3>Évolution sur 12 mois</h3>' + rapGraphesHtml(A) + "</div>";
-  if (groupe) h += '<div class="rap-bloc"><h3>Par résidence</h3>' + rapResidencesHtml(A) + "</div>";
-  var plus = [rapSuiviHtml(A), rapTresoHtml(A), rapSocialHtml(A)].filter(Boolean);
-  if (plus.length) h += '<div class="rap-bloc">' + plus.join("") + "</div>";
-  h += '<div class="rap-bloc"><h3>Points d’attention</h3>' + rapAttentionHtml(A) + "</div>";
-  h += '<footer class="rap-pied">Chiffres du logiciel de pilotage Zenitude (comptabilité Pennylane, données d’exploitation importées' + (rapSocialHtml(A) ? ", DSN" : "") + "). Ratios calculés sur les sommes du périmètre, jamais en moyenne de ratios. n.c. : non calculable (donnée absente, jamais comptée comme zéro) ; n.d. : N-1 non disponible.</footer></section>";
+  h += '<div class="rap-bloc">' + titre("Tableau de bord") + rapFeuxHtml(F) + rapCartesHtml(A) +
+    '<div class="rap-deux"><div class="rap-msg ok"><b>Ce qui progresse</b>' + (M.bien.length ? "<ul>" + M.bien.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucune progression marquée par rapport à N-1.</p>') + "</div>" +
+    '<div class="rap-msg ko"><b>À surveiller</b>' + (M.surveiller.length ? "<ul>" + M.surveiller.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucun recul marqué par rapport à N-1.</p>') + "</div></div></div>";
+  if (groupe) h += '<div class="rap-bloc">' + titre("Résidences du périmètre") + rapResidencesHtml(A) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Activité") + rapTableIndic(A, ["TO", "PM", "REVPAR", "TREVPAR", "LNV", "LND", "DMS", "PDJ"], rapSuiviLignes(A)) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Chiffre d’affaires par nature") + rapTableCR(A, rapLignesCA().filter(function (l) { return l.niveau >= 2 || l.code === "CA"; }), "CA") + "</div>";
+  h += '<div class="rap-bloc">' + titre("Compte de résultat de gestion") + rapTableCR(A, rapLignesCR(), "CA") + "</div>";
+  h += '<div class="rap-bloc">' + titre("Charges et rentabilité : ce qui évolue") + rapChargesMouvements(A) + rapTableIndic(A, ["ENER_CA", "ENER_NV", "COMM", "CF_CA", "LOY_CA", "EBITDA_ND"]) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Personnel") + rapPersonnelHtml(A) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Trésorerie et encaissements") + rapTresoHtml(A, T) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Évolution sur 12 mois") + rapGraphesHtml(A) + "</div>";
+  h += '<div class="rap-bloc">' + titre("Points d’attention") + rapAttentionHtml(A, attente) + "</div>";
+  if (principal) h += '<div class="rap-bloc">' + titre("Définitions") + rapGlossaireHtml() + "</div>";
+  h += '<footer class="rap-pied">Chiffres du logiciel de pilotage Zenitude : comptabilité Pennylane, données d’exploitation importées' + (enLigne() && !estAdmin() ? "" : ", DSN") + ". Ratios calculés sur les sommes du périmètre, jamais en moyenne de ratios. n.c. : non calculable (donnée absente, jamais comptée comme zéro) ; n.d. : période de comparaison non disponible. Comparaison au budget : avec le module Budgets.</footer></section>";
   return h;
 }
 function rapNomFichier(per, ms) {
   var net = function (s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); };
-  return "Rapport_activite_" + net(per.libelle).slice(0, 40) + "_" + ms[0] + (ms.length > 1 ? "_" + ms[ms.length - 1] : "");
+  return "Rapport_mensuel_" + net(per.libelle).slice(0, 40) + "_" + ms[0] + (ms.length > 1 ? "_" + ms[ms.length - 1] : "");
 }
 /* PDF : la page imprime seulement le rapport (« Enregistrer au format PDF ») ; le titre du document devient le nom du fichier. */
 function rapImprimer(titre) {
@@ -4034,10 +4139,10 @@ function rapImprimer(titre) {
 }
 PAGES.rapport_activite = function (p) {
   var ms = rapPeriode(p), aj = ajuste(), groupe = p.dossiers.length > 1;
-  var h = enTete("Rapport d’activité", p, "Même présentation pour une résidence ou un groupe : à consulter ici ou à transmettre en PDF") + bandeauAjuste() +
+  var h = enTete("Rapport mensuel", p, "Le document de pilotage du directeur : à consulter ici ou à transmettre en PDF") + bandeauAjuste() +
     '<div class="bloc rap-outils"><div class="aj-nvcompte"><div class="champ-aj"><span>Arrêté</span><div class="segment" role="tablist">' + RAP_MODES.map(function (x) { return '<button data-rap-mode="' + x[0] + '" class="' + (RAP.mode === x[0] ? "actif" : "") + '" aria-selected="' + (RAP.mode === x[0]) + '">' + esc(x[1]) + "</button>"; }).join("") + "</div></div>" +
-    (groupe ? '<label class="pr-coche"><input type="checkbox" id="rap-pages"' + (RAP.pages ? " checked" : "") + "> Ajouter une page par résidence</label>" : "") +
-    '<button class="btn btn-principal" id="rap-pdf">Télécharger en PDF</button></div><p class="legende">Fin de période : dernier mois de la réglette, au plus le dernier mois importé (' + esc(moisLong(ms[ms.length - 1])) + "). Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ». Chaque personne ne voit que les résidences de son parc : un directeur de site connecté voit le rapport de sa résidence, un directeur régional celui de son parc.</p></div>";
+    (groupe ? '<label class="pr-coche"><input type="checkbox" id="rap-pages"' + (RAP.pages ? " checked" : "") + "> Ajouter le rapport complet de chaque résidence</label>" : "") +
+    '<button class="btn btn-principal" id="rap-pdf">Télécharger en PDF</button></div><p class="legende">Fin de période : dernier mois de la réglette, au plus le dernier mois importé (' + esc(moisLong(ms[ms.length - 1])) + "). Dans la fenêtre d’impression, choisissez « Enregistrer au format PDF ». Un directeur de site connecté voit le rapport de sa résidence, un directeur régional celui de son parc.</p></div>";
   var doc = rapPageHtml(p, ms, aj, true);
   if (groupe && RAP.pages) p.dossiers.slice().sort(function (a, b) { return socleTri(nomResidence(a), nomResidence(b)); }).forEach(function (d) { doc += rapPageHtml({ id: d, libelle: nomResidence(d), dossiers: [d], type: "residence" }, ms, aj, false); });
   el("contenu").innerHTML = h + '<div id="rap-doc" class="rap-doc">' + doc + "</div>";
@@ -8278,7 +8383,7 @@ function anTelechargerPaquet(p, A, liste, btn) {
     return zipper(P.fichiers, "application/zip").then(function (zip) {
       var net = function (s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); };
       telechargerXl(zip, "Ecarts_Claude_" + net(ref) + "_" + net(p.libelle).slice(0, 40) + "_" + A.mois[0] + "_" + A.mois[A.mois.length - 1] + ".zip");
-      btn.disabled = false; cible.textContent = "Paquet " + ref + " téléchargé. Joignez-le à Claude" + (m ? " : la mission est dans MISSION.md." : " avec vos consignes.") + " Le document produit se note dans Rapports, Paquet pour Claude.";
+      btn.disabled = false; cible.textContent = "Paquet " + ref + " téléchargé. Joignez-le à Claude" + (m ? " : la mission est dans MISSION.md." : " avec vos consignes.") + " Le document produit se note dans Rapports, Prompts Claude.";
     });
   }).catch(function (e) { btn.disabled = false; cible.textContent = messageErreur(e); });
 }

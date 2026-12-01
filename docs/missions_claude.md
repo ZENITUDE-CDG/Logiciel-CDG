@@ -1,8 +1,8 @@
 # Écrire une mission Claude (lot 25, décision 0019)
 
-> Lot 32 (décision 0024) : préférer l'**Éditeur de prompt** (Rapports) : un champ par question, ordre fixe, contrôles
-> et aperçu ; le modèle s'enregistre dans la bibliothèque commune. Le texte libre ci-dessous reste possible et se
-> convertit avec « Passer à l'éditeur structuré ».
+> Lots 32 et 34 (décisions 0024 et 0026) : les prompts se créent dans **Rapports, Prompts Claude** (éditeur
+> structuré : un champ par question, ordre fixe, contrôles, aperçu) et s'enregistrent dans la bibliothèque commune.
+> Les missions en texte libre existantes s'utilisent telles quelles et se convertissent en les ouvrant.
 
 Une mission décrit un document standard. Elle ne contient **aucun chiffre réel** : ils viennent du paquet. Elle
 sert telle quelle pour une résidence ou pour tout un groupe.

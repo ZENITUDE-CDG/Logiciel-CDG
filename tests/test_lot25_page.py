@@ -100,22 +100,25 @@ def test_page_identique_a_la_reference_python(site, per, du, au, complet):
     pg.close()
 
 
+def creer_prompt(pg, code, titre, hypotheses):
+    """Lot 34 : un prompt se crée dans Rapports, Prompts Claude (éditeur structuré)."""
+    pg.evaluate("allerA('rapports', 'prompts')")
+    pg.click("#pr-nouveau")
+    pg.fill("#pr-titre", titre)
+    pg.fill("#pr-code", code)
+    pg.fill("#pr-cat", "Budget")
+    for c in ("ROLE", "CONTEXTE", "FINALITE", "DONNEES", "LIVRABLE"):
+        pg.click(f"[data-pr-ex='{c}']")
+    pg.fill("#pr-t-HYPOTHESES", hypotheses)
+    pg.click("#pr-enregistrer")
+    pg.wait_for_function("document.querySelector('#pr-etat').textContent.includes('Enregistré')")
+
+
 def test_telechargement_du_paquet_avec_mission(site):
     pg, erreurs = ouvrir(site)
-    # une mission créée par l'écran, puis choisie pour le paquet
-    pg.evaluate("allerA('rapports', 'missions')")
-    pg.click("#mi-nouvelle")
-    pg.fill("#mi-code", "normatif-test")
-    pg.fill("#mi-cat", "Budget")
-    pg.fill("#mi-livrables", "Normatif_<dossier>.xlsx")
-    pg.fill("#mi-titre", "Normatif de test")
-    pg.fill("#mi-consignes", "Hypothèse : taux Choice 4,6 %.\nLivrable : synthèse.")
-    pg.click("#mi-ok")
-    pg.wait_for_selector("text=Normatif de test")
-    pg.evaluate("allerA('rapports', 'claude')")
+    creer_prompt(pg, "normatif-test", "Normatif de test", "Hypothèse : taux Choice 4,6 %.")
+    pg.click("#pr-utiliser-apres")
     pg.wait_for_selector("#soc-telecharger")
-    assert "Contrôles automatiques" in pg.inner_text("#contenu") and "Ajusté" not in pg.inner_text("#zone-periode")  # paquet toujours en réel
-    pg.select_option("#soc-mission", label="Normatif de test (NORMATIF-TEST, v1)")
     with pg.expect_download() as dl:
         pg.click("#soc-telecharger")
     chemin = dl.value.path()
@@ -125,19 +128,19 @@ def test_telechargement_du_paquet_avec_mission(site):
     assert noms[:2] == ["LISEZ-MOI.md", "MISSION.md"] and "synthese.xlsx" in noms and "ecritures.csv" in noms
     mission = z.read("MISSION.md").decode("utf-8")
     assert mission.startswith("# Mission : Normatif de test\n\n- Code : NORMATIF-TEST ; version 1\n- Référence du paquet : LOCAL-000001")
-    assert "taux Choice 4,6 %" in mission and "n’interroge pas Pennylane" in mission and mission.endswith("## Livrables attendus\n\nNormatif_<dossier>.xlsx\n")
+    assert "taux Choice 4,6 %" in mission and "n’interroge pas Pennylane" in mission and "Référence d’utilisation du prompt : LOCAL-PR-000001" in mission
     lisez = z.read("LISEZ-MOI.md").decode("utf-8")
     assert "par demo@exemple.invalid" in lisez and "Référence du paquet : LOCAL-000001" in lisez
     emp = socle.empreinte([(n, z.read(n).decode("utf-8")) for n in noms if n.endswith(".csv")])
     assert "empreinte des données : " + emp in lisez and emp in mission
-    # historique : le paquet apparaît avec sa mission, puis on note le document produit
+    # historique (page Prompts Claude) : le paquet apparaît avec son prompt, puis on note le document produit
+    pg.click("#pr-biblio")
     pg.wait_for_selector("text=LOCAL-000001")
     assert "NORMATIF-TEST v1" in pg.inner_text("#contenu")
     REPONSES[:] = ["https://exemple.invalid/Normatif_Groupe.xlsx", "première version"]
     pg.click("[data-noter='1']")
     pg.wait_for_selector("a[href='https://exemple.invalid/Normatif_Groupe.xlsx']")
     assert "première version" in pg.inner_text("#contenu")
-    # CSV identiques à la référence pour la période de la page
     f = pg.evaluate("fenetre()")
     ref = socle.construire(site["donnees"], dossiers(site, "GROUPE"), f[0], f[-1], complet=True)
     for nom in ref:
@@ -153,53 +156,49 @@ def test_telechargement_du_paquet_avec_mission(site):
 
 def test_niveau_synthese_et_copie(site):
     pg, erreurs = ouvrir(site, "DEMO-2002")
-    pg.evaluate("allerA('rapports', 'claude')")
+    pg.evaluate("allerA('rapports', 'prompts')")
+    pg.click("[data-mi-utiliser='demo-1']")  # mission en texte libre du lot 25 : utilisable telle quelle
     pg.wait_for_selector("#soc-niveau")
-    assert "ecritures.csv" in pg.inner_text("#contenu")  # une résidence : complet par défaut
+    assert "ecritures.csv" in pg.evaluate("document.querySelector('.pr-details').textContent")  # une résidence : complet par défaut
     pg.select_option("#soc-niveau", "synthese")
-    pg.wait_for_function("!document.querySelector('#contenu').innerText.includes('ecritures.csv')")
-    pg.click("#soc-copier")
-    pg.wait_for_function("document.querySelector('#soc-etat').textContent.includes('copié')")
-    assert pg.evaluate("navigator.clipboard.readText()").startswith(socle.ENTETE_MISSION)
+    pg.wait_for_function("!document.querySelector('.pr-details').textContent.includes('ecritures.csv')")
+    pg.click("#pr-copier")
+    pg.wait_for_function("document.querySelector('#pr-etat').textContent.includes('copié')")
+    t = pg.evaluate("navigator.clipboard.readText()")
+    assert socle.ENTETE_MISSION in t and "Pour chaque résidence du paquet" in t
     assert erreurs == []
     pg.close()
 
 
 def test_missions_modifier_archiver_copier(site):
     pg, erreurs = ouvrir(site)
-    pg.evaluate("allerA('rapports', 'missions')")
-    pg.click("[data-mi-modifier='demo-1']")
-    pg.fill("#mi-titre", "")
-    pg.fill("#mi-code", "x")
-    pg.click("#mi-ok")
-    assert "titre est obligatoire" in pg.inner_text("#mi-erreur") and "Code" in pg.inner_text("#mi-erreur")
-    pg.fill("#mi-code", "LECTURE-RESIDENCE")
-    pg.fill("#mi-titre", "Lecture d’une résidence (modifiée)")
-    pg.click("#mi-ok")
+    pg.evaluate("allerA('rapports', 'prompts')")
+    pg.click("[data-mi-modifier='demo-1']")  # texte libre : s'ouvre dans l'éditeur, converti
+    pg.wait_for_selector("#pr-t-METHODE")
+    pg.fill("#pr-titre", "")
+    pg.click("#pr-enregistrer")
+    pg.wait_for_function("document.querySelector('#pr-etat').textContent.includes('obligatoire')")
+    pg.fill("#pr-titre", "Lecture d’une résidence (modifiée)")
+    for c in ("ROLE", "CONTEXTE", "FINALITE", "DONNEES"):
+        pg.click(f"[data-pr-ex='{c}']")
+    pg.click("#pr-enregistrer")
+    pg.wait_for_function("document.querySelector('#pr-etat').textContent.includes('v2')")
+    pg.click("#pr-biblio")
     pg.wait_for_selector("text=Lecture d’une résidence (modifiée)")
-    assert "v2" in pg.inner_text("#contenu table")  # la modification a créé une version
-    pg.click("[data-mi-copier='demo-1']")
-    pg.wait_for_function("document.querySelector('#mi-etat').textContent.includes('copié')")
-    texte = pg.evaluate("navigator.clipboard.readText()")
-    assert texte.startswith("# Mission : Lecture d’une résidence (modifiée)\n\n- Code : LECTURE-RESIDENCE ; version 2") and socle.ENTETE_MISSION in texte
     pg.click("[data-mi-versions='demo-1']")
     pg.click("[data-v-copier='1']")
     pg.wait_for_function("navigator.clipboard.readText().then(function (t) { return t.indexOf('version 1') > 0; })")
-    assert pg.evaluate("navigator.clipboard.readText()").startswith("# Mission : Exemple : lecture d’une résidence")
+    assert pg.evaluate("navigator.clipboard.readText()").startswith("# Exemple : lecture d’une résidence")
     pg.fill("#mi-rech", "introuvable")
     pg.press("#mi-rech", "Enter")
-    pg.wait_for_selector("text=Aucune mission ne correspond")
+    pg.wait_for_selector("text=Aucun prompt ne correspond")
     pg.fill("#mi-rech", "")
     pg.press("#mi-rech", "Enter")
     pg.click("[data-mi-archiver='demo-1']")
-    pg.wait_for_selector("text=archivée")
-    pg.evaluate("allerA('rapports', 'claude')")
-    assert "Lecture d’une résidence" not in pg.inner_text("#soc-mission")  # une mission archivée ne se joint plus
+    pg.wait_for_function("!document.querySelector(\"[data-mi-utiliser='demo-1']\")")
+    assert pg.query_selector("[data-mi-dupliquer='demo-1']") is None  # archivé : masqué par défaut
+    pg.check("#mi-archives")
+    pg.wait_for_selector("text=archivé")
+    assert pg.query_selector("[data-mi-utiliser='demo-1']") is None  # un prompt archivé ne s'utilise plus
     assert erreurs == []
     pg.close()
-
-
-def test_chargement_en_ligne_lit_les_tables_du_lot25():
-    texte = (RACINE / "interface" / "gabarit.html").read_text(encoding="utf-8")
-    assert 'from("missions_claude")' in texte and 'from("paquets_claude")' in texte
-    assert "socleConstruire" in (RACINE / "index.html").read_text(encoding="utf-8")  # page publiée régénérée

@@ -35,7 +35,8 @@ def test_montants_egaux_au_tableau_ebitda(site):
     carte = pg.inner_text(".rap-carte >> nth=0")
     assert "Chiffre d’affaires total" in carte and pg.evaluate("eur(%r)" % r["ca"]) in carte
     texte = pg.inner_text("#rap-doc")
-    for t in ("L’ESSENTIEL", "TABLEAU DE PILOTAGE", "ÉVOLUTION SUR 12 MOIS", "PAR RÉSIDENCE", "POINTS D’ATTENTION", "Effort de loyer", "EBITDA par nuitée disponible"):
+    for t in ("TABLEAU DE BORD", "RÉSIDENCES DU PÉRIMÈTRE", "ACTIVITÉ", "CHIFFRE D’AFFAIRES PAR NATURE", "COMPTE DE RÉSULTAT DE GESTION", "CHARGES ET RENTABILITÉ", "PERSONNEL",
+              "TRÉSORERIE ET ENCAISSEMENTS", "ÉVOLUTION SUR 12 MOIS", "POINTS D’ATTENTION", "DÉFINITIONS", "Ce qui progresse", "À surveiller", "Effort de loyer", "EBITDA par nuitée disponible"):
         assert t in texte.upper() or t in texte, t
     # Cumul de l'exercice et réglette
     pg.click("[data-rap-mode='cumul']")
@@ -56,7 +57,7 @@ def test_comptabilite_incomplete_ecartee(site):
     assert r["retenues"] == r["total"] - 1 and r["ca"] == r["attendu"]
     aller(pg)
     t = pg.inner_text("#rap-doc")
-    assert "Le Belvédère : comptabilité absente" in t and "comptabilité incomplète" in t and "1 résidence sans comptabilité complète" in t
+    assert "Le Belvédère : comptabilité absente" in t and "comptabilité incomplète" in t and "1 résidence(s) sans comptabilité complète" in t
     assert erreurs == []
     pg.close()
 
@@ -72,13 +73,13 @@ def test_pages_par_residence_et_pdf(site):
     pg.click("#rap-pdf")
     imp = pg.evaluate("window._imp")
     dm = site["donnees"]["meta"]["dernier_mois_importe"]
-    assert imp == [n + 1, "Rapport_activite_Groupe-Zenitude_" + dm, True]
+    assert imp == [n + 1, "Rapport_mensuel_Groupe-Zenitude_" + dm, True]
     pg.wait_for_function("!document.getElementById('rap-impression') && !document.body.classList.contains('impression-rapport')")
     # Une résidence : pas de tableau par résidence, même présentation
     pg.evaluate("choisir('DEMO-2001')")
     pg.wait_for_selector(".rap-page")
     t = pg.inner_text("#rap-doc").upper()
-    assert "PAR RÉSIDENCE" not in t and "TABLEAU DE PILOTAGE" in t and pg.query_selector("#rap-pages") is None
+    assert "RÉSIDENCES DU PÉRIMÈTRE" not in t and "TABLEAU DE BORD" in t and pg.query_selector("#rap-pages") is None
     pg.emulate_media(media="print")
     pg.evaluate("document.body.appendChild(Object.assign(document.createElement('div'), { id: 'rap-impression', innerHTML: el('rap-doc').innerHTML })); document.body.classList.add('impression-rapport')")
     assert pg.evaluate("(function () { var x = document.getElementById('app'); while (x.parentElement !== document.body) x = x.parentElement; return [getComputedStyle(x).display, getComputedStyle(document.getElementById('rap-impression')).display]; })()") == ["none", "block"]  # seul le rapport s'imprime
@@ -90,8 +91,24 @@ def test_social_reserve_aux_administrateurs(site):
     pg, erreurs = ouvrir(site)
     aller(pg)
     r = pg.evaluate("""() => { var p = perimetre('GROUPE'), A = rapAnalyse(p, rapPeriode(p), false); dsnMoisAvec = function () { return ['x']; };
-      dsnCarte = function () { return '<i>carte</i>'; }; dsnCarteRatio = dsnCarte; var a = rapSocialHtml(A);
-      D.enLigne = { email: 'ds@exemple.invalid', role: 'lecture' }; var b = rapSocialHtml(A); D.enLigne = null; return [a.indexOf('Social') >= 0, b]; }""")
-    assert r == [True, ""]
+      dsnCarte = function () { return '<i>carte</i>'; }; dsnCarteRatio = dsnCarte; var a = rapPersonnelHtml(A);
+      D.enLigne = { email: 'ds@exemple.invalid', role: 'lecture' }; var b = rapPersonnelHtml(A); D.enLigne = null; return [a.indexOf('<i>carte</i>') >= 0, b.indexOf('<i>carte</i>') >= 0, b.indexOf('réservés aux administrateurs') >= 0]; }""")
+    assert r == [True, False, True]
+    assert erreurs == []
+    pg.close()
+
+
+def test_mois_precedent_feux_et_compte_de_resultat(site):
+    pg, erreurs = ouvrir(site, "DEMO-2001")
+    aller(pg)
+    dm = site["donnees"]["meta"]["dernier_mois_importe"]
+    r = pg.evaluate("""(dm) => { var p = perimetre('DEMO-2001'), A = rapAnalyse(p, [dm], ajuste()), m1 = MOIS[idxMois(dm) - 1];
+      var T = function (ms) { return tableauJS(D.lignes_ebitda, p.dossiers, ms, ajuste(), VUES_FIN.ebitda.ratio).total; };
+      var l = rapLigne(A, rapInd('CA')), cr = rapLigneCR(A, 'EBITDA', 1), F = rapFeux(A, rapTreso(A), []);
+      return { m1: l.m1, attM1: T([m1]).CA / 100, n1: l.n1, attN1: T([socleMoinsDouze(dm)]).CA / 100, eb: cr.v, attEb: T([dm]).EBITDA / 100,
+               ecart: cr.ecart, attEcart: (T([dm]).EBITDA - T([socleMoinsDouze(dm)]).EBITDA) / 100, feux: F.map(function (f) { return [f.dom, ['vert', 'orange', 'rouge', 'gris'].indexOf(f.feu) >= 0]; }) }; }""", dm)
+    assert r["m1"] == r["attM1"] and r["n1"] == r["attN1"] and r["eb"] == r["attEb"] and abs(r["ecart"] - r["attEcart"]) < 1e-6
+    assert r["feux"] == [[d, True] for d in ("Activité", "Chiffre d’affaires", "Rentabilité", "Masse salariale", "Trésorerie", "Fiabilité des données")]
+    assert pg.evaluate("document.querySelectorAll('.rap-feu').length") == 6 and pg.evaluate("document.querySelectorAll('.rap-spark').length") >= 6
     assert erreurs == []
     pg.close()

@@ -28,7 +28,7 @@ def tables32():
 def test_bibliotheque_en_ligne(site):
     pg, erreurs = demarrer(site, role="collaborateur", tables_en_plus=tables32())
     assert pg.evaluate("D.lot32") is True
-    pg.evaluate("choisir('GROUPE'); allerA('rapports', 'missions')")
+    pg.evaluate("choisir('GROUPE'); allerA('rapports', 'prompts')")
     pg.wait_for_selector("text=Prompt d’un collègue")
     assert pg.query_selector("[data-mi-modifier='7']") is None and pg.query_selector("[data-mi-utiliser='7']")  # pas l'auteur : utilise, ne modifie pas
     pg.click("[data-mi-utiliser='7']")
@@ -39,6 +39,7 @@ def test_bibliotheque_en_ligne(site):
     assert u["mission_id"] == 7 and u["mission_code"] == "AUTRE-AUTEUR" and u["mission_version"] == 3 and u["valeurs"] == {"CONTEXTE": "Comité de direction (fictif)."}
     assert u["paquet"] is None and u["du"] <= u["au"] and len(u["dossiers"]) > 1
     # Création par un collaborateur : format et structure envoyés, prompt assemblé dans les consignes
+    pg.click("#pr-biblio")
     pg.click("#pr-nouveau")
     pg.fill("#pr-titre", "Mon prompt (fictif)")
     pg.fill("#pr-code", "MON-PROMPT")
@@ -54,7 +55,8 @@ def test_bibliotheque_en_ligne(site):
 
 def test_migration_absente_et_rapport_directeur(site):
     pg, erreurs = demarrer(site, tables_en_plus=tables32())
-    pg.evaluate("D.lot32 = false; choisir('GROUPE'); allerA('rapports', 'prompt')")
+    pg.evaluate("D.lot32 = false; choisir('GROUPE'); allerA('rapports', 'prompts')")
+    pg.click("#pr-nouveau")
     for code in ("ROLE", "CONTEXTE", "FINALITE", "DONNEES", "LIVRABLE"):
         pg.click(f"[data-pr-ex='{code}']")
     pg.fill("#pr-titre", "Test")
@@ -66,6 +68,7 @@ def test_migration_absente_et_rapport_directeur(site):
     pg, erreurs = demarrer(site, role="lecture", tables_en_plus=tables32())
     pg.evaluate("choisir('GROUPE'); allerA('rapports', 'rapport_activite')")
     pg.wait_for_selector(".rap-page")
-    assert "SOCIAL" not in pg.inner_text("#rap-doc").upper() and "TABLEAU DE PILOTAGE" in pg.inner_text("#rap-doc").upper()
+    t = pg.inner_text("#rap-doc")
+    assert "TABLEAU DE BORD" in t.upper() and "réservés aux administrateurs" in t  # directeur en lecture seule : pas de DSN
     assert erreurs == []
     pg.close()

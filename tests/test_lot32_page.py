@@ -85,7 +85,8 @@ def test_page_identique_a_la_reference_python(site):
 
 def test_creer_enregistrer_modifier(site):
     pg, erreurs = ouvrir(site)
-    pg.evaluate("allerA('rapports', 'prompt')")
+    pg.evaluate("allerA('rapports', 'prompts')")
+    pg.click("#pr-nouveau")
     pg.wait_for_selector("#pr-apercu")
     assert "« Contexte » est obligatoire." in pg.inner_text("#pr-qualite")
     pg.click("#pr-enregistrer")
@@ -112,17 +113,17 @@ def test_creer_enregistrer_modifier(site):
     pg.fill("#pr-t-HYPOTHESES", "Aucune.")
     pg.click("#pr-enregistrer")
     pg.wait_for_function("document.querySelector('#pr-etat').textContent.includes('v2')")
-    pg.evaluate("allerA('rapports', 'missions')")
+    pg.click("#pr-biblio")
     pg.wait_for_selector("text=Analyse mensuelle (fictif)")
     pg.click(f"[data-mi-versions='{m['id']}']")
-    assert "Structuré" in pg.inner_text("#contenu") and "v1" in pg.inner_text("#contenu")
+    assert "v2 (en cours)" in pg.inner_text("#contenu") and "v1" in pg.inner_text("#contenu")
     assert erreurs == []
     pg.close()
 
 
 def test_utiliser_copier_historique_et_paquet(site):
     pg, erreurs = ouvrir(site)
-    pg.evaluate("allerA('rapports', 'missions')")
+    pg.evaluate("allerA('rapports', 'prompts')")
     pg.click("[data-mi-utiliser='demo-2']")
     pg.wait_for_selector("#pr-t-CONTEXTE")
     assert pg.query_selector("#pr-t-ROLE") is None  # champs du modèle figés
@@ -134,14 +135,12 @@ def test_utiliser_copier_historique_et_paquet(site):
     t = pg.evaluate("navigator.clipboard.readText()")
     assert t.startswith("# Exemple : écarts d’EBITDA\n\n- Prompt : ECARTS-EBITDA, version 1 ; référence d’utilisation : LOCAL-PR-000001\n\n")
     assert "### Contexte\nComité de direction de décembre (fictif)." in t and "{{" not in t and "[À compléter" not in t
-    pg.evaluate("allerA('rapports', 'missions')")
+    pg.click("#pr-biblio")
     pg.wait_for_selector("text=LOCAL-PR-000001")
     pg.click("[data-pr-reprendre='LOCAL-PR-000001']")
     pg.wait_for_selector("#pr-t-CONTEXTE")
     assert pg.input_value("#pr-t-CONTEXTE") == "Comité de direction de décembre (fictif)."
-    pg.click("#pr-paquet")
-    pg.wait_for_selector("#soc-telecharger")
-    assert "Mission complétée dans l’éditeur" in pg.inner_text("#contenu")
+    pg.wait_for_selector("#soc-telecharger")  # lot 34 : le paquet se télécharge depuis l'utilisation du prompt
     with pg.expect_download() as dl:
         pg.click("#soc-telecharger")
     z = zipfile.ZipFile(dl.value.path())
@@ -156,16 +155,15 @@ def test_utiliser_copier_historique_et_paquet(site):
 
 def test_conversion_duplication_et_droits(site):
     pg, erreurs = ouvrir(site)
-    pg.evaluate("allerA('rapports', 'missions')")
-    pg.click("[data-mi-modifier='demo-1']")
-    pg.click("#mi-convertir")
+    pg.evaluate("allerA('rapports', 'prompts')")
+    pg.click("[data-mi-modifier='demo-1']")  # texte libre : converti à l'ouverture
     pg.wait_for_selector("#pr-t-METHODE")
     assert pg.input_value("#pr-t-METHODE").startswith("Pour chaque résidence du paquet")
     pg.click("[data-pr-ex='ROLE']"); pg.click("[data-pr-ex='CONTEXTE']"); pg.click("[data-pr-ex='FINALITE']"); pg.click("[data-pr-ex='DONNEES']")
     pg.click("#pr-enregistrer")
     pg.wait_for_function("document.querySelector('#pr-etat').textContent.includes('v2')")
     assert pg.evaluate("missionsListe().find(function (x) { return x.id === 'demo-1'; }).format") == "structure"
-    pg.evaluate("allerA('rapports', 'missions')")
+    pg.click("#pr-biblio")
     pg.click("[data-mi-dupliquer='demo-2']")
     pg.wait_for_selector("#pr-code")
     assert pg.input_value("#pr-code") == "ECARTS-EBITDA-COPIE" and pg.input_value("#pr-titre").startswith("Copie de")

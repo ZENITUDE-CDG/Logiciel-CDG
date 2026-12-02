@@ -42,7 +42,6 @@ jobs:
       - name: Lire Pennylane, calculer et publier
         env:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-          ZENITUDE_DERNIER_MOIS: ${{ vars.ZENITUDE_DERNIER_MOIS }}
           PENNYLANE_TOKEN_PILOTE: ${{ secrets.PENNYLANE_TOKEN_PILOTE }}
           PENNYLANE_MODE: ${{ inputs.mode != 'reglage-de-la-page' && inputs.mode || '' }}
           DEMANDE: ${{ inputs.demande }}

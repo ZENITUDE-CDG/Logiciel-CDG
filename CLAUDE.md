@@ -45,7 +45,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (586 tests au lot 40 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (600 tests au lot 41 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -419,3 +419,12 @@ Décision : `docs/decisions/0032-import-excel-des-loyers-et-tresorerie.md`. Règ
 - Trésorerie : `loDecaissementsPrevus` dans `fluxPrevus` (type `loyer`, compte principal, mois après le dernier mois importé), case `tp-loyers` (`etat.tpLoyers`).
 - Base : migration 023 (`loyers_importer(jsonb)`, SECURITY INVOKER, une transaction, règles de la migration 022 ; loyer officiel réservé aux personnes habilitées).
 - Tests : `tests/test_lot40_page.py` (3), `tests/test_lot39_page_en_ligne.py` (+1), `tests/lot40/test_lot40_droits.py` (2, base).
+
+## Lot 41 - STATUT : réalisé (module Budget, lots B1 à B5 du cahier des charges)
+Décision : `docs/decisions/0033-module-budget.md`. Règles : `docs/budget.md`. Mise en route : `docs/lot41_mise_en_route.md`.
+- Référence : `zenitude/budget/calcul.py` (`mul_div`, `repartir`, `base_n1`, `hypothese`, `taux_mensuels`, `reconduction`, `ca_driver`, `vendues`, `cv_driver`, `masse_salariale`, contrôles).
+- Page : section `budgets` : `bu_pilotage`, `bu_saisie` (grille compte × mois par bloc, activité, masse salariale, collage Excel, répartition, modèle Excel par bloc), `bu_hypotheses`, `bu_cr`, `bu_controles` (C1 à C7), `bu_arbitrages`, `bu_parametres`. État `BU`, local `zen-budget`. Pré-remplissage `buPreremplir`, recalcul `buCalculerLignes`/`buRecalculer`, workflow `buEtape` (local : `buEtapeLocal`, mêmes règles que la base). Détail : `EXPLIQUER.bu`, `EXPLIQUER.bucr`.
+- B5 : `PAGES.an_budget` (Analyse des écarts), colonnes Budget et Écart de `tableauFinancier` (`buColonnesFin`, seulement si une version validée couvre la période), `buRapportHtml` dans le rapport mensuel, `buFichierPaquet` dans le paquet pour Claude.
+- Base : migration 024 (tables `budget_*`, `budget_ouvrir`, `budget_etape`, `budget_saisit`, `budget_ligne_du_compte`, interdits du cahier des charges, journal écrit par la base). Lecture au démarrage : `lireBudget`, `appliquerBudget`.
+- Tests : `tests/test_lot41_budget.py` (5), `tests/test_lot41_page.py` (3), `tests/test_lot41_page_en_ligne.py` (2), `tests/lot41/test_lot41_droits.py` (4, base).
+- Limites : B6 (atterrissage, forecast, N+2 à N+5) à définir ; pièce jointe = lien ; budget du paquet hors empreinte.

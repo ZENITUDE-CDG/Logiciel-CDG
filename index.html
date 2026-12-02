@@ -672,6 +672,23 @@ details.pr-section summary, .pr-details summary { cursor:pointer; font-weight:60
 .pr-liste { margin:8px 0 0; padding-left:18px; font-size:12.5px; } .pr-liste li { margin:3px 0; } .pr-liste.ko li { color:var(--erreur); } .pr-liste.att li { color:var(--mut); }
 .pr-ok { font-size:12.5px; margin:8px 0 0; }
 .socle-txt { width: 100%; min-height: 260px; box-sizing: border-box; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--bord-fort); border-radius: 8px; background: var(--surface); color: inherit; resize: vertical; }
+/* Lot 41 : module Budget (grille de saisie) */
+.bu-grille { font-size:12px; }
+.bu-grille th, .bu-grille td { padding:5px 6px; white-space:nowrap; }
+.bu-grille .bu-fixe { position:sticky; left:0; background:var(--surface); z-index:1; min-width:210px; white-space:normal; }
+.bu-grille thead .bu-fixe { background:var(--entete); }
+.bu-cel input { width:86px; text-align:right; padding:4px 6px; border:1px solid var(--bord-fort); border-radius:6px; background:var(--surface); color:var(--txt); font:inherit; }
+.bu-cel input:focus { outline:2px solid var(--bleu-clair); outline-offset:0; }
+.bu-cel.bu-gris { background:var(--entete); color:var(--mut); }
+.bu-cel.bu-rouge input, .bu-cel.bu-rouge { background:var(--erreur-fond); }
+.bu-cel input.bu-invalide { border-color:var(--erreur); color:var(--erreur); }
+.bu-rouge-txt { color:var(--erreur); font-weight:600; }
+tr.bu-modif td:first-child { box-shadow:3px 0 0 var(--orange) inset; }
+.bu-outils { white-space:nowrap; }
+.bu-outils .btn-petit { padding:2px 6px; margin-left:2px; }
+tr.bu-total td { border-top:2px solid var(--bord-fort); background:var(--entete); }
+table.fin.bu-cr { min-width:900px; }
+.bu-etat .aj-nvcompte > div { font-size:12.5px; }
 </style>
 </head>
 <body>
@@ -1603,12 +1620,14 @@ function tableauFinancier(p, vue) {
   var V = VUES_FIN[vue], mois = fenetre(), dm = D.meta.dernier_mois_importe, aj = ajuste();
   var E = tableauJS(V.lignes(), p.dossiers, mois, aj, V.ratio), R = aj ? tableauJS(V.lignes(), p.dossiers, mois, false, V.ratio) : null;
   var reel = mois.filter(function (m) { return m <= dm; });
+  var BUC = vue === "ebitda" && typeof buColonnesFin === "function" ? buColonnesFin(p, mois, reel) : null; /* lot 41 : budget validé */
   var motifNC = E.nc.length ? E.nc[0].motif : "ajustement non calculable";
   var t = '<div class="defile"><table class="fin" style="min-width:' + (300 + mois.length * 92 + 230) + 'px"><thead><tr><th class="ind" rowspan="2"></th>' +
     mois.map(function (m) { return '<th class="' + (estProj(m) ? "proj" : "") + '">' + moisCourt(m) + "</th>"; }).join("") +
-    '<th class="tot tot1">Réalisé</th><th class="tot">Total période</th></tr><tr>' +
+    '<th class="tot tot1">Réalisé</th><th class="tot">Total période</th>' + (BUC ? '<th class="tot tot1">Budget</th><th class="tot">Écart au budget</th>' : "") + "</tr><tr>" +
     mois.map(function (m) { return '<th class="' + (estProj(m) ? "proj" : "") + '">' + (estProj(m) ? "Projection" : "Réalisé") + "</th>"; }).join("") +
-    '<th class="tot tot1">' + (reel.length ? moisCourt(reel[0]) + " – " + moisCourt(reel[reel.length - 1]) : "aucun mois") + '</th><th class="tot">' + moisCourt(mois[0]) + (mois.length > 1 ? " – " + moisCourt(mois[mois.length - 1]) : "") + "</th></tr></thead><tbody>";
+    '<th class="tot tot1">' + (reel.length ? moisCourt(reel[0]) + " – " + moisCourt(reel[reel.length - 1]) : "aucun mois") + '</th><th class="tot">' + moisCourt(mois[0]) + (mois.length > 1 ? " – " + moisCourt(mois[mois.length - 1]) : "") + "</th>" +
+    (BUC ? '<th class="tot tot1">mois budgétés</th><th class="tot">réalisé − budget, mêmes mois</th>' : "") + "</tr></thead><tbody>";
   function cell(v, cl, sp) {
     var x = sp ? xa(sp) : "";
     if (v === NC) return '<td class="' + cl + ' nc-cell" title="' + esc(motifNC) + '"' + x + ">n.c.</td>";
@@ -1616,14 +1635,15 @@ function tableauFinancier(p, vue) {
     return '<td class="' + cl + (neg ? " neg" : "") + '"' + (v === null || v === undefined ? "" : x) + ">" + (v === null || v === undefined ? '<span class="vide-val">–</span>' : eur(v / 100)) + "</td>";
   }
   var spec = function (c, ms) { return { t: "lig", v: vue, c: c, d: p.dossiers, m: ms, a: aj }; };
-  var masquees = 0, nCol = mois.length + 3;
+  var masquees = 0, nCol = mois.length + 3 + (BUC ? 2 : 0);
   function pc(v) { return v === NC ? "n.c." : v === null || v === undefined ? "" : v.toFixed(1).replace(".", ",") + " %"; }
   /* Lot 15 : ligne de ratio (en % du CA) sous une ligne du tableau */
   function ligneRatio(lib, num, den, code) {
     var sp = function (ms) { return ms.length ? xa({ t: "taux", v: vue, d: p.dossiers, m: ms, a: aj, num: num, den: den, lib: lib }) : ""; };
     var r = function (o) { return ratioPct(o, num, den); };
     return '<tr class="ratio"><td class="ind">' + esc(lib) + "</td>" + mois.map(function (m) { return '<td class="' + (estProj(m) ? "proj" : "") + '"' + sp([m]) + ">" + pc(r(E.mois[m])) + "</td>"; }).join("") +
-      '<td class="tot tot1"' + sp(reel) + ">" + pc(r(E.realise)) + '</td><td class="tot"' + sp(mois) + ">" + pc(r(E.total)) + "</td></tr>";
+      '<td class="tot tot1"' + sp(reel) + ">" + pc(r(E.realise)) + '</td><td class="tot"' + sp(mois) + ">" + pc(r(E.total)) + "</td>" +
+      (BUC ? '<td class="tot tot1">' + pc(r(BUC.total)) + '</td><td class="tot"></td>' : "") + "</tr>";
   }
   /* Lot 15 : données commerciales (KPI de la configuration, mesures importées) au-dessus du tableau EBITDA */
   if (vue === "ebitda") {
@@ -1634,7 +1654,7 @@ function tableauFinancier(p, vue) {
       var c = function (x, ms, cl) { var sp = ms.length ? xa({ t: "kpi", k: k.code, d: p.dossiers, m: ms, a: aj }) : "";
         return !x ? '<td class="' + cl + '"></td>' : x.statut === "calculé" ? '<td class="' + cl + '"' + sp + ">" + esc(x.affichage) + "</td>" : '<td class="' + cl + ' nc-cell" title="' + esc(x.motif) + '"' + sp + ">n.c.</td>"; };
       t += '<tr class="n3 kpi"><td class="ind">' + esc(k.nom) + "</td>" + mois.map(function (m, i) { return c(parMois[i][k.code], [m], estProj(m) ? "proj" : ""); }).join("") +
-        c(kr[k.code], reel, "tot tot1") + c(kt[k.code], mois, "tot") + "</tr>";
+        c(kr[k.code], reel, "tot tot1") + c(kt[k.code], mois, "tot") + (BUC ? '<td class="tot tot1"></td><td class="tot"></td>' : "") + "</tr>";
     });
     t += '<tr class="sect"><td class="ind">Données financières</td><td colspan="' + (nCol - 1) + '"></td></tr>';
   }
@@ -1644,7 +1664,8 @@ function tableauFinancier(p, vue) {
     var modif = R && E.total[l.code] !== R.total[l.code];
     t += '<tr class="n' + l.niveau + (l.sens === "total" ? " st" : "") + '"><td class="ind">' + esc(l.libelle) + (modif ? ' <span class="aj-pastille" title="Cette ligne diffère de la comptabilité réelle sur la période">ajusté</span>' : "") + "</td>" +
       mois.map(function (m) { return cell(E.mois[m][l.code], estProj(m) ? "proj" : "", spec(l.code, [m])); }).join("") +
-      cell(E.realise[l.code], "tot tot1", reel.length ? spec(l.code, reel) : null) + cell(E.total[l.code], "tot", spec(l.code, mois)) + "</tr>";
+      cell(E.realise[l.code], "tot tot1", reel.length ? spec(l.code, reel) : null) + cell(E.total[l.code], "tot", spec(l.code, mois)) +
+      (BUC ? cell(BUC.total[l.code], "tot tot1", null) + cell(BUC.ecart[l.code], "tot", null) : "") + "</tr>";
     if (vue === "ebitda") (D.ratios_ebitda || []).forEach(function (x) { if (x.apres === l.code) t += ligneRatio(x.libelle, x.num, x.den); });
     if (l.code === V.ratio[1]) t += ligneTaux();
   });
@@ -1652,12 +1673,14 @@ function tableauFinancier(p, vue) {
     var tc = V.ratio[0];
     var spt = function (ms) { return ms.length ? xa({ t: "taux", v: vue, d: p.dossiers, m: ms, a: aj }) : ""; };
     return '<tr class="taux"><td class="ind">' + esc(V.libTaux) + "</td>" + mois.map(function (m) { return '<td class="' + (estProj(m) ? "proj" : "") + '"' + spt([m]) + ">" + pc(E.mois[m][tc]) + "</td>"; }).join("") +
-      '<td class="tot tot1"' + spt(reel) + ">" + pc(E.realise[tc]) + '</td><td class="tot"' + spt(mois) + ">" + pc(E.total[tc]) + "</td></tr>";
+      '<td class="tot tot1"' + spt(reel) + ">" + pc(E.realise[tc]) + '</td><td class="tot"' + spt(mois) + ">" + pc(E.total[tc]) + "</td>" +
+      (BUC ? '<td class="tot tot1">' + pc(ratioPct(BUC.total, V.ratio[1], V.ratio[2])) + '</td><td class="tot"></td>' : "") + "</tr>";
   }
   t += "</tbody></table></div>";
   var notes = [];
   if (masquees) notes.push(masquees + " ligne" + (masquees > 1 ? "s" : "") + " sans écriture sur ce périmètre " + (masquees > 1 ? "sont masquées" : "est masquée") + ".");
-  notes.push("Colonnes orangées : projection, données fictives en attendant le module Budgets.");
+  notes.push("Colonnes orangées : projection (mois après le dernier mois importé).");
+  if (BUC) notes.push("Budget : versions validées des sociétés budgétées (" + BUC.n + " mois-société de la période) ; écart = réalisé − budget sur les mois réalisés et budgétés.");
   t += '<p class="legende" style="margin:10px 0 0">' + notes.join(" ") + "</p>";
   if (E.nc.length) t += '<p class="legende" style="color:var(--attente);margin:4px 0 0">' + esc(E.nc[0].motif) + (E.nc.length > 1 ? " (et " + (E.nc.length - 1) + " autre" + (E.nc.length > 2 ? "s" : "") + ")" : "") + "</p>";
   if (E.non_classes.length) t += '<p class="legende" style="color:var(--erreur);margin:4px 0 0">Comptes non classés, exclus du tableau : ' + E.non_classes.map(esc).join(", ") + "</p>";
@@ -3409,6 +3432,7 @@ function socleTelecharger(p, btn, cible) {
       });
     }).then(function (ref) {
       socleFinaliser(P, ref, m, vals);
+      var bf = typeof buFichierPaquet === "function" ? buFichierPaquet(p.dossiers) : null; if (bf) P.fichiers.push(bf); /* lot 41 : budget validé */
       return ecrireXlsx(socleClasseur(P, p.libelle)).then(function (blob) { return blob.arrayBuffer(); });
     }).then(function (xl) {
       return zipper(P.fichiers.concat([{ nom: "synthese.xlsx", octets: new Uint8Array(xl) }]), "application/zip");
@@ -4192,12 +4216,13 @@ function rapPageHtml(per, ms, aj, principal) {
   h += '<div class="rap-bloc">' + titre("Activité") + rapTableIndic(A, ["TO", "PM", "REVPAR", "TREVPAR", "LNV", "LND", "DMS", "PDJ"], rapSuiviLignes(A)) + "</div>";
   h += '<div class="rap-bloc">' + titre("Chiffre d’affaires par nature") + rapTableCR(A, rapLignesCA().filter(function (l) { return l.niveau >= 2 || l.code === "CA"; }), "CA") + "</div>";
   h += '<div class="rap-bloc">' + titre("Compte de résultat de gestion") + rapTableCR(A, rapLignesCR(), "CA") + "</div>";
+  var bu = typeof buRapportHtml === "function" ? buRapportHtml(A) : ""; if (bu) h += '<div class="rap-bloc">' + titre("Écarts au budget") + bu + "</div>"; /* lot 41 */
   h += '<div class="rap-bloc">' + titre("Charges et rentabilité : ce qui évolue") + "<h4>Postes qui évoluent le plus par rapport à N-1</h4>" + rapChargesMouvements(A) + "<h4>Ratios de charges et de rentabilité</h4>" + rapTableIndic(A, ["ENER_CA", "ENER_NV", "COMM", "CF_CA", "LOY_CA", "EBITDA_ND"]) + "</div>";
   h += '<div class="rap-bloc">' + titre("Personnel") + rapPersonnelHtml(A) + "</div>";
   h += '<div class="rap-bloc">' + titre("Trésorerie et encaissements") + rapTresoHtml(A, T) + "</div>";
   h += '<div class="rap-bloc">' + titre("Évolution, " + rapLibGraphes(rapMoisGraphes(A))) + rapGraphesHtml(A) + "</div>";
   if (principal) h += '<div class="rap-bloc">' + titre("Définitions") + rapGlossaireHtml() + "</div>";
-  h += '<footer class="rap-pied">Chiffres du logiciel de pilotage Zenitude : comptabilité Pennylane, données d’exploitation importées' + (enLigne() && !estAdmin() ? "" : ", DSN") + ". Ratios calculés sur les sommes du périmètre, jamais en moyenne de ratios. n.c. : non calculable (donnée absente, jamais comptée comme zéro) ; n.d. : période de comparaison non disponible. Comparaison au budget : avec le module Budgets.</footer></section>";
+  h += '<footer class="rap-pied">Chiffres du logiciel de pilotage Zenitude : comptabilité Pennylane, données d’exploitation importées' + (enLigne() && !estAdmin() ? "" : ", DSN") + ". Ratios calculés sur les sommes du périmètre, jamais en moyenne de ratios. n.c. : non calculable (donnée absente, jamais comptée comme zéro) ; n.d. : période de comparaison non disponible. Comparaison au budget : versions validées du module Budgets (section « Écarts au budget »).</footer></section>";
   return h;
 }
 function rapNomFichier(per, ms) {
@@ -4567,7 +4592,7 @@ var EXPORT_GR = [];
 function noterGraphe(titre, cats, series, genre) {
   EXPORT_GR.push({ titre: titre, genre: genre || "eur", cats: cats.slice(), series: series.map(function (x) { return { nom: x.nom, valeurs: x.valeurs.slice() }; }) });
 }
-function exportable() { return etat.section === "tableaux" || (etat.section === "analyse" && etat.page !== "an_parametres") || etat.section === "tresorerie" || etat.section === "comptabilite" || etat.section === "social" || etat.page === "ecarts"; }
+function exportable() { return etat.section === "tableaux" || (etat.section === "analyse" && etat.page !== "an_parametres") || etat.section === "tresorerie" || etat.section === "comptabilite" || etat.section === "social" || etat.page === "ecarts" || (etat.section === "budgets" && etat.page !== "bu_parametres"); }
 function boutonExport() {
   return exportable() ? '<button class="btn btn-ligne" id="btn-xlsx" title="Télécharger un classeur Excel : tableaux, données des graphiques, détail des calculs et écritures comptables">Exporter en Excel</button>' : "";
 }
@@ -8396,7 +8421,7 @@ PAGES.an_parametres = function (p) {
   h += '<div class="bloc"><div class="bloc-tete"><h2>Références de comparaison</h2></div><table class="tab"><tbody>' +
     '<tr><td><b>Même période N-1</b></td><td>Les mêmes mois, un an plus tôt.</td></tr><tr><td><b>Période précédente</b></td><td>Les mois qui précèdent immédiatement la période, en même nombre (pour un mois : le mois précédent).</td></tr>' +
     '<tr><td><b>Moyenne des 12 mois précédents</b></td><td>Somme des 12 mois avant la période, ramenée à la durée de la période (× nombre de mois ÷ 12). Lisse la saisonnalité et les à-coups.</td></tr>' +
-    '<tr><td><b>Budget</b></td><td class="mut">À venir avec le module Budgets.</td></tr></tbody></table><p class="legende" style="margin:10px 0 0">Une résidence n’entre dans les écarts que si sa comptabilité couvre tous les mois de la période et de la référence. Dans un mois couvert, un poste sans écriture vaut zéro.</p></div>';
+    '<tr><td><b>Budget</b></td><td>Budget validé de la société (page « Écarts au budget »), sur les mêmes mois et les mêmes sociétés.</td></tr></tbody></table><p class="legende" style="margin:10px 0 0">Une résidence n’entre dans les écarts que si sa comptabilité couvre tous les mois de la période et de la référence. Dans un mois couvert, un poste sans écriture vaut zéro.</p></div>';
   h += '<div class="bloc"><div class="bloc-tete"><h2>Règles des écarts repérés</h2></div><div class="defile"><table class="tab"><thead><tr><th>Code</th><th>Bloc</th><th>Écart</th><th>Règle</th></tr></thead><tbody>' +
     Object.keys(AN_CODES).map(function (k) { return "<tr><td><code>" + k + "</code></td><td>" + esc(AN_BLOCS[AN_CODES[k][0]]) + "</td><td><b>" + esc(AN_CODES[k][1]) + "</b></td><td>" + esc(AN_REGLES[k]) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
   el("contenu").innerHTML = h;
@@ -9335,6 +9360,1444 @@ function loDecaissementsPrevus(d, ref, fin) {
   return out;
 }
 
+/* ======================================================================================
+   Lot 41 : module Budget (décision 0033, règles docs/budget.md, cahier des charges du 1er décembre 2026).
+   Budget par société (dossier Pennylane), par compte et par mois ; groupes = consolidations calculées.
+   Tous les services contribuent ; le contrôle de gestion (CDG) ouvre, fixe les hypothèses, corrige, arbitre,
+   propose, clôture et rouvre. La direction valide. Calculs : mêmes règles que zenitude/budget/calcul.py
+   (tests/test_lot41_page.py compare les deux). La base (migration 024) garde les saisies, les montants calculés
+   au moment de l'enregistrement (figés dans la version), le workflow et le journal ; elle seule juge des droits.
+   ====================================================================================== */
+SOUS.budgets = [["bu_pilotage", "Pilotage de campagne"], ["bu_saisie", "Saisie du budget"], ["bu_hypotheses", "Hypothèses"], ["bu_cr", "Compte de résultat budgété"],
+  ["bu_controles", "Contrôles et validation"], ["bu_arbitrages", "Arbitrages"], ["bu_parametres", "Paramètres du budget"]];
+(function () { var m = MENU.find(function (x) { return x[0] === "budgets"; }); if (m) m.length = 3; })();
+["bu_pilotage", "bu_saisie", "bu_hypotheses", "bu_cr", "bu_controles", "bu_arbitrages", "bu_parametres"].forEach(function (x) { PAGES_SANS_VUE.push(x); });
+
+var BU_LOCAL = "zen-budget";
+var BU_ROLES = { rm: "Revenue management", ds: "Directeur de site", dr: "Directeur régional", rh: "RH", copro: "Service copro", cdg: "Contrôle de gestion", direction: "DAF / Direction" };
+var BU_SERVICES = [["rm", "RM"], ["rh", "RH"], ["ds", "DS"], ["dr", "DR"]];
+var BU_STATUTS = { travail: ["Travail", "att"], proposee: ["Proposée", "att"], validee: ["Validée", "ok"], revisee: ["Révisée", "ko"] };
+var BU_ETAPES = [["ouverture", "Ouverture"], ["contributions", "Contributions"], ["revue_dr", "Revue DR"], ["arbitrage", "Arbitrage CDG"], ["validation", "Validation direction"], ["cloture", "Clôture"], ["close", "Close"]];
+var BU_CONTRIB = { a_faire: ["À faire", "ko"], en_cours: ["En cours", "att"], depose: ["Déposée", "ok"], force: ["Forcée", "ok"], renvoye: ["Renvoyée", "ko"] };
+var BU_MODES = { reconduction: "Reconduction N-1 indexée", saisie: "Saisie", driver_ca: "Driver : unités × occupation × prix", driver_cv: "Driver : volume × coût unitaire N-1", volume_prix: "Volume × prix unitaire", module: "Reprise d’un module" };
+var BU_MODES_COURT = { reconduction: "Recond.", saisie: "Saisie", driver_ca: "Driver CA", driver_cv: "Driver CV", volume_prix: "Vol. × prix", module: "Module" };
+var BU_SOURCES = { rh: "Masse salariale (onglet RH)", loyers: "Module loyers (loyer officiel)", fees: "Paramétrage des FEES" };
+var BU_HYP_CODES = [["INFL_CHARGES", "Inflation des charges (défaut)"], ["INDEX_PRODUITS", "Indexation des produits reconduits (défaut)"], ["INFL_ENERGIE", "Inflation énergie et fluides"],
+  ["INFL_MAINT_ENT", "Inflation maintenance et entretien"], ["INFL_ASSU_HONO", "Inflation assurances et honoraires"], ["INFL_CV_HEB", "Inflation charges variables hébergement"],
+  ["REVALO_SAL", "Revalorisation salariale"], ["TAUX_CHARGES_SOC", "Taux de charges sociales (si aucun réel)"], ["INDEX_LOYERS", "Indexation des loyers (en plus du loyer officiel)"],
+  ["FEES_MGT_FEES", "Taux de management fees (remplace le paramétrage)"], ["FEES_DROIT_MARQUE", "Taux de droit de marque (remplace le paramétrage)"]];
+var BU_NIVEAUX = { groupe: "Groupe", region: "Région ou groupe de résidences", societe: "Société" };
+var BU_HSTAT = { travail: ["Travail", "att"], validee: ["Validée", "ok"], proposee: ["Proposée", "att"], refusee: ["Refusée", "ko"] };
+var BU_ARB = { demande: ["Demande", "att"], accepte: ["Acceptée", "ok"], refuse: ["Refusée", "ko"], sans_suite: ["Sans suite", "ko"] };
+var BU_BLOCS_DEFAUT = [
+  { code: "ACTIVITE", libelle: "Activité (unités, occupation, prix moyen)", lignes: [], roles: ["rm"], obligatoire: true, automatique: false, ordre: 10 },
+  { code: "CA", libelle: "Chiffre d’affaires", lignes: ["CT_SEJ", "LG_SEJ", "LG_ETU", "LG_SEN", "CA_PARK", "CA_MEN", "CA_SPA", "CA_INT", "CA_ELEC", "CA_SALLE", "CA_DIV", "CA_REST"], roles: ["rm"], obligatoire: true, automatique: false, ordre: 20 },
+  { code: "CV", libelle: "Charges variables", lignes: ["COMM", "MEN_ST", "BLANCH", "PROD_ENT", "PROD_ACC", "EAU", "ELEC", "GAZ", "ACH_REST"], roles: ["ds"], obligatoire: false, automatique: false, ordre: 30 },
+  { code: "PERSONNEL", libelle: "Masse salariale", lignes: ["MEN_SAL", "MEN_CS", "MEN_CP", "MEN_PRI", "MEN_INT", "SAL_HB", "CS_HB", "CP_HB", "PRI_HB", "INT_HB", "REST_SAL", "REST_CS", "REST_CP", "REST_PRI", "REST_INT"], roles: ["rh"], obligatoire: true, automatique: false, ordre: 40 },
+  { code: "CF", libelle: "Charges d’exploitation fixes", lignes: ["MISSION", "VOYAGE", "PETITES", "FOURN_ADM", "LOC_POUB", "LOC_TV", "LOC_INFO", "LOC_VEH", "LOC_AUT", "ENTRET", "MAINT", "MAINT_INFO", "GARD", "POSTE", "ASSUR", "HONO", "BANQUE", "CH_LOC", "TEOM", "PUB", "TAXES", "DIVERS", "TRANSF"], roles: ["ds"], obligatoire: true, automatique: false, ordre: 50 },
+  { code: "SIEGE", libelle: "Frais de siège (FEES)", lignes: ["DROIT_MARQ", "SERV_INT", "FEES_EXT", "MKT_EXT", "DM_EXT"], roles: [], obligatoire: false, automatique: true, ordre: 60 },
+  { code: "LOYERS", libelle: "Loyers propriétaires", lignes: ["LOY_COPRO", "LOY_PC"], roles: [], obligatoire: false, automatique: true, ordre: 70 },
+  { code: "HORS", libelle: "Éléments hors CR", lignes: ["H_SUBV", "H_FIN", "H_EXC", "H_DOT", "H_IS"], roles: [], obligatoire: false, automatique: false, ordre: 80 }];
+var BU_PARAM_DEFAUT = { seuil_commentaire_pct: "10", seuil_commentaire_eur: 500000, seuil_variation_pct: "15", seuil_coherence_pts: "10", seuil_mediane_pct: "30", tolerance_historique: "5",
+  comptes: { salaires: "6411", charges: "645", fees: { DROIT_MARQUE: "6511", "*": "6113" }, loyers: "6132" }, segments: [{ code: "HEB", libelle: "Hébergement" }] };
+var BU = { camp: [], ver: [], contrib: [], lig: [], act: [], rh: [], hyp: [], arb: [], notif: [], journal: [], roles: [], blocs: [], param: {}, v: 0, brouillon: null };
+
+/* ---------- Chargement et enregistrement ---------- */
+function buNum(x) { return x === null || x === undefined || x === "" ? null : +x; }
+function buNormVer(v) { return Object.assign({}, v, { id: +v.id, campagne_id: +v.campagne_id, numero: +v.numero, nb_mois: +v.nb_mois, revision_de: buNum(v.revision_de), base: v.base || {} }); }
+function buNormLig(l) { return Object.assign({}, l, { id: +l.id, version_id: +l.version_id, montants: (l.montants || []).map(Number), reference: buNum(l.reference), params: l.params || {}, commentaire: l.commentaire || "", piece: l.piece || "" }); }
+function buNormAct(a) { return Object.assign({}, a, { id: +a.id, version_id: +a.version_id, unites: (a.unites || []).map(Number), to_bp: (a.to_bp || []).map(Number), pm: (a.pm || []).map(Number), commentaire: a.commentaire || "" }); }
+function buNormRh(r) { return Object.assign({}, r, { id: +r.id, version_id: +r.version_id, etp_centi: +r.etp_centi, salaire: +r.salaire, taux_charges_bp: buNum(r.taux_charges_bp), reference: buNum(r.reference), mois_debut: r.mois_debut || null, mois_fin: r.mois_fin || null, commentaire: r.commentaire || "" }); }
+function buNormHyp(h) { return Object.assign({}, h, { id: +h.id, campagne_id: +h.campagne_id, valeur: String(h.valeur), cible: h.cible || "" }); }
+function buNormParam(q) {
+  q = Object.assign({}, BU_PARAM_DEFAUT, q || {});
+  var c = Object.assign({}, BU_PARAM_DEFAUT.comptes, q.comptes || {});
+  return { seuil_commentaire_pct: String(q.seuil_commentaire_pct), seuil_commentaire_eur: +q.seuil_commentaire_eur, seuil_variation_pct: String(q.seuil_variation_pct),
+    seuil_coherence_pts: String(q.seuil_coherence_pts), seuil_mediane_pct: String(q.seuil_mediane_pct), tolerance_historique: String(q.tolerance_historique),
+    comptes: { salaires: c.salaires, charges: c.charges, fees: Object.assign({}, c.fees || {}), loyers: c.loyers }, segments: (q.segments || []).slice(), modifie_par: q.modifie_par, modifie_le: q.modifie_le };
+}
+function buCharger() {
+  var x;
+  if (enLigne()) x = { camp: D.budget_campagnes, ver: D.budget_versions, contrib: D.budget_contributions, lig: D.budget_lignes, act: D.budget_activite, rh: D.budget_rh, hyp: D.budget_hypotheses,
+    arb: D.budget_arbitrages, notif: D.budget_notifications, journal: D.budget_journal, roles: D.budget_roles, blocs: D.budget_blocs, param: (D.budget_parametres || [])[0] };
+  else { try { x = JSON.parse(localStorage.getItem(BU_LOCAL)); } catch (e) { x = null; } if (!x || !Array.isArray(x.ver)) x = {}; }
+  BU.camp = (x.camp || []).map(function (c) { return Object.assign({}, c, { id: +c.id, echeances: c.echeances || {} }); });
+  BU.ver = (x.ver || []).map(buNormVer); BU.contrib = (x.contrib || []).map(function (c) { return Object.assign({}, c, { id: +c.id, version_id: +c.version_id }); });
+  BU.lig = (x.lig || []).map(buNormLig); BU.act = (x.act || []).map(buNormAct); BU.rh = (x.rh || []).map(buNormRh); BU.hyp = (x.hyp || []).map(buNormHyp);
+  BU.arb = (x.arb || []).map(function (a) { return Object.assign({}, a, { id: +a.id, campagne_id: +a.campagne_id, impact: buNum(a.impact) }); });
+  BU.notif = (x.notif || []).slice(); BU.journal = (x.journal || []).slice(); BU.roles = (x.roles || []).slice();
+  BU.blocs = (x.blocs && x.blocs.length ? x.blocs : BU_BLOCS_DEFAUT).map(function (b) { return Object.assign({}, b, { lignes: (b.lignes || []).slice(), roles: (b.roles || []).slice() }); })
+    .sort(function (a, b) { return a.ordre - b.ordre || (a.code < b.code ? -1 : 1); });
+  BU.param = buNormParam(x.param);
+  buIndexer();
+}
+function buIndexer() {
+  BU.V = {}; BU.ver.forEach(function (v) { BU.V[v.id] = v; });
+  BU.ligPar = {}; BU.lig.forEach(function (l) { (BU.ligPar[l.version_id] = BU.ligPar[l.version_id] || []).push(l); });
+  Object.keys(BU.ligPar).forEach(function (k) { BU.ligPar[k].sort(function (a, b) { return a.compte < b.compte ? -1 : a.compte > b.compte ? 1 : 0; }); });
+  BU.blocDeLigne = {}; BU.blocs.forEach(function (b) { b.lignes.forEach(function (l) { if (!(l in BU.blocDeLigne)) BU.blocDeLigne[l] = b.code; }); });
+  BU.cache = {}; BU.v++;
+}
+function buSauverLocal() {
+  try { localStorage.setItem(BU_LOCAL, JSON.stringify({ camp: BU.camp, ver: BU.ver, contrib: BU.contrib, lig: BU.lig, act: BU.act, rh: BU.rh, hyp: BU.hyp, arb: BU.arb, notif: BU.notif,
+    journal: BU.journal.slice(0, 2000), roles: BU.roles, blocs: BU.blocs, param: BU.param })); } catch (e) {}
+}
+function buMigration() { return !enLigne() || !!D.lot41; }
+function buBlocMigration() { return blocNC("Migration 024 non appliquée sur la base : collez migrations/024_budget.sql dans Supabase (SQL Editor), puis rechargez la page (docs/lot41_mise_en_route.md)."); }
+function buRecharger() {
+  if (!enLigne()) { buIndexer(); buSauverLocal(); return Promise.resolve(); }
+  return lireBudget(ZCLIENT).then(function (r) { appliquerBudget(D, r); buCharger(); });
+}
+function buAgir(enBase, enLocal) {
+  var p = enLigne() ? Promise.resolve().then(enBase) : Promise.resolve().then(enLocal);
+  return p.then(function (x) { return buRecharger().then(function () { return x; }); }).then(function (x) { majContenu(); return x; });
+}
+function buEchec(e) { alert(messageErreur(e)); return buRecharger().catch(function () {}).then(function () { majContenu(); }); }
+function buMoi() { return D.enLigne ? D.enLigne.email : (etat.utilisateur && etat.utilisateur.mail) || "local"; }
+var BU_ID = 0;
+function buNouvelId(liste) { var m = 0; liste.forEach(function (x) { if (+x.id > m) m = +x.id; }); return Math.max(m + 1, ++BU_ID); }
+function buTrace(x, cree) { var q = buMoi(), le = new Date().toISOString(); if (cree) { x.cree_par = q; x.cree_le = le; } x.modifie_par = q; x.modifie_le = le; return x; }
+function buJournalLocal(objet, x, action, avant, commentaire) {
+  BU.journal.unshift({ id: Date.now() + Math.random(), objet: objet, cle: String(x.id || x.code || x.email || ""), dossier: x.dossier || (x.niveau === "societe" ? x.cible : null) || null,
+    version_id: objet === "budget_versions" ? x.id : x.version_id || null, action: action, avant: avant || null, apres: action === "delete" ? null : JSON.parse(JSON.stringify(x)),
+    commentaire: commentaire !== undefined ? commentaire : x.commentaire || "", par: buMoi(), le: new Date().toISOString() });
+}
+
+/* ---------- Droits (affichage seulement : la base juge) ---------- */
+function buMesRoles() {
+  if (!enLigne()) { var r = BU.roles.filter(function (x) { return x.email === buMoi(); }).map(function (x) { return x.role; }); return r.length ? r : Object.keys(BU_ROLES); }
+  var o = BU.roles.filter(function (x) { return x.email === D.enLigne.email; }).map(function (x) { return x.role; });
+  if (estAdmin() && o.indexOf("cdg") < 0) o.push("cdg");
+  return o;
+}
+function buARole(r) { return buMesRoles().indexOf(r) >= 0; }
+function buCdg() { return buARole("cdg"); }
+function buDirection() { return buARole("direction"); }
+function buContrib(v, s) { return BU.contrib.find(function (c) { return c.version_id === v.id && c.service === s; }) || null; }
+function buBloc(code) { return BU.blocs.find(function (b) { return b.code === code; }) || null; }
+function buPeutSaisir(v, bloc) {
+  if (!v || v.statut !== "travail" || !buMigration()) return false;
+  if (buCdg()) return true;
+  if (v.etape !== "contributions" || !bloc) return false;
+  var b = buBloc(bloc); if (!b || b.automatique) return false;
+  return b.roles.some(function (r) { var c = buContrib(v, r); return buARole(r) && !(c && (c.statut === "depose" || c.statut === "force")); });
+}
+
+/* ---------- Calculs : mêmes règles que zenitude/budget/calcul.py ---------- */
+function buMulDiv(a, b, c) {
+  var A = BigInt(Math.round(a)), B = BigInt(Math.round(b)), Cc = BigInt(Math.round(c));
+  if (Cc === BigInt(0)) throw new Error("division par zéro");
+  var n = A * B; if (Cc < BigInt(0)) { n = -n; Cc = -Cc; }
+  var neg = n < BigInt(0), x = neg ? -n : n, q = x / Cc, r = x % Cc;
+  if (r * BigInt(2) >= Cc) q += BigInt(1);
+  return Number(neg ? -q : q);
+}
+function buIdx(m) { return +m.slice(0, 4) * 12 + (+m.slice(5, 7)) - 1; }
+function buMoisDe(i) { var a = Math.floor(i / 12), mo = i - a * 12 + 1; return String(a).padStart(4, "0") + "-" + (mo < 10 ? "0" : "") + mo; }
+function buMoisSuivants(d, n) { var i = buIdx(d), o = []; for (var k = 0; k < n; k++) o.push(buMoisDe(i + k)); return o; }
+function buDecaler(m, n) { return buMoisDe(buIdx(m) + n); }
+function buTauxBp(v) {
+  var s = String(v).replace(",", ".").trim(), neg = s.charAt(0) === "-"; if (neg || s.charAt(0) === "+") s = s.slice(1);
+  var p = s.split("."), ent = p[0] || "0", dec = (p[1] || "") + "000000";
+  var bp = +ent * 100 + +dec.slice(0, 2) + (+dec.charAt(2) >= 5 ? 1 : 0);
+  return neg ? -bp : bp;
+}
+function buRepartir(total, poids) {
+  var n = poids.length; if (!n) return [];
+  var p = poids.map(function (x) { return Math.max(0, Math.round(+x || 0)); }), w = p.reduce(function (s, x) { return s + x; }, 0);
+  if (!w) { p = p.map(function () { return 1; }); w = n; }
+  var cum = 0, prec = 0; return p.map(function (x) { cum += x; var v = buMulDiv(total, cum, w); var r = v - prec; prec = v; return r; });
+}
+function buBaseN1Brut(compta, couverts, mois) {
+  var source = mois.map(function (m) { var a = buDecaler(m, -12), b = buDecaler(m, -24); return couverts[a] ? a : couverts[b] ? b : null; }), comptes = {};
+  source.forEach(function (s, k) { if (!s) return; var X = compta[s] || {}; Object.keys(X).forEach(function (c) { var cl = c.charAt(0); if (cl !== "6" && cl !== "7") return;
+    (comptes[c] = comptes[c] || mois.map(function () { return 0; }))[k] += X[c]; }); });
+  var tri = {}; Object.keys(comptes).sort().forEach(function (c) { tri[c] = comptes[c]; });
+  return { source: source, comptes: tri };
+}
+function buHypothese(hyps, code, dossier, groupes, mois) {
+  var ret = hyps.filter(function (h) { return h.code === code && (h.statut === undefined || h.statut === "travail" || h.statut === "validee"); });
+  var vig = function (c) { var x = null; c.forEach(function (h) { if (h.mois_effet <= mois && (!x || h.mois_effet > x.mois_effet || (h.mois_effet === x.mois_effet && (+h.id || 0) > (+x.id || 0)))) x = h; }); return x; };
+  var x = vig(ret.filter(function (h) { return h.niveau === "societe" && h.cible === dossier; })); if (x) return x;
+  for (var i = 0; i < groupes.length; i++) { x = vig(ret.filter(function (h) { return h.niveau === "region" && h.cible === groupes[i]; })); if (x) return x; }
+  return vig(ret.filter(function (h) { return h.niveau === "groupe"; }));
+}
+function buTauxMensuels(hyps, codes, dossier, groupes, mois) {
+  return mois.map(function (m) { for (var i = 0; i < codes.length; i++) { var h = buHypothese(hyps, codes[i], dossier, groupes, m); if (h) return buTauxBp(h.valeur); } return 0; });
+}
+function buCodesIndexation(ligne, ancetres, produit) { var pre = produit ? "INDEX_" : "INFL_"; return [ligne].concat(ancetres).filter(Boolean).map(function (x) { return pre + x; }).concat([produit ? "INDEX_PRODUITS" : "INFL_CHARGES"]); }
+function buReconduction(base, taux, saison, poids) {
+  var ix = base.map(function (b, k) { return buMulDiv(b, 10000 + taux[k], 10000); });
+  if (!saison || saison === "n1") return ix;
+  var t = ix.reduce(function (s, x) { return s + x; }, 0);
+  if (saison === "lineaire") return buRepartir(t, base.map(function () { return 1; }));
+  return buRepartir(t, poids && poids.length ? poids : base.map(function () { return 1; }));
+}
+function buCaDriver(u, t, p) { return u.map(function (x, k) { return buMulDiv(x * t[k], p[k], 10000); }); }
+function buVendues(u, t) { return u.map(function (x, k) { return buMulDiv(x, t[k], 10000); }); }
+function buCvDriver(baseTotal, volRef, volumes, taux) { if (!volRef) return null; return volumes.map(function (v, k) { return buMulDiv(buMulDiv(baseTotal, v, volRef), 10000 + taux[k], 10000); }); }
+function buVolumePrix(volumes, pu) { return volumes.map(function (v) { return Math.round(v) * Math.round(pu); }); }
+function buMasseSalariale(lignes, mois, revalo, tauxDefaut) {
+  var out = {};
+  lignes.forEach(function (x) {
+    var tc = x.taux_charges_bp === null || x.taux_charges_bp === undefined ? tauxDefaut : +x.taux_charges_bp, cs = x.compte_salaire || "6411", cc = x.compte_charges || "645";
+    mois.forEach(function (m, k) {
+      if ((x.mois_debut && m < x.mois_debut) || (x.mois_fin && m > x.mois_fin)) return;
+      var sal = buMulDiv(+x.etp_centi * +x.salaire, 10000 + revalo[k], 1000000);
+      (out[cs] = out[cs] || mois.map(function () { return 0; }))[k] += sal;
+      (out[cc] = out[cc] || mois.map(function () { return 0; }))[k] += buMulDiv(sal, tc, 10000);
+    });
+  });
+  return out;
+}
+function buEcartSignificatif(total, ref, seuilEur, seuilPct) { if (ref === null || ref === undefined) return false; return Math.abs(total - ref) > Math.max(+seuilEur, buMulDiv(Math.abs(ref), buTauxBp(seuilPct), 10000)); }
+function buCoherence(cvB, cvR, volB, volR, seuilPts) { if (!cvR || !volR) return null; var ec = cvB / cvR - 1, ev = volB / volR - 1; return { cv: ec, volume: ev, alerte: (ec - ev) * 100 > parseFloat(String(seuilPts).replace(",", ".")) }; }
+function buHorsHistorique(v, hist, tol) { if (!hist.length) return false; var t = parseFloat(String(tol).replace(",", ".")) / 100, lo = Math.min.apply(null, hist), hi = Math.max.apply(null, hist); return v < lo - Math.abs(lo) * t || v > hi + Math.abs(hi) * t; }
+function buMediane(vals) { var v = vals.slice().sort(function (a, b) { return a - b; }), n = v.length; if (!n) return null; return n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; }
+function buLoinMediane(v, autres, seuil) { if (autres.length < 3) return null; var med = buMediane(autres); if (!med) return null; var e = (v - med) / Math.abs(med); return { mediane: med, ecart: e, alerte: Math.abs(e) * 100 > parseFloat(String(seuil).replace(",", ".")) }; }
+function buBlocsManquants(blocs, presents) { return blocs.slice().sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0) || (a.code < b.code ? -1 : 1); }).filter(function (b) { return b.obligatoire && !presents[b.code]; }).map(function (b) { return b.code; }); }
+
+/* ---------- Société, exercice budgété, groupes, classement ---------- */
+function buCampagne(id) { return BU.camp.find(function (c) { return c.id === +id; }) || null; }
+function buCampagneCourante() {
+  var c = buCampagne(etat.buCamp);
+  if (!c) { var o = BU.camp.filter(function (x) { return x.statut === "ouverte"; }); c = o.length ? o[o.length - 1] : BU.camp[BU.camp.length - 1] || null; etat.buCamp = c ? c.id : null; }
+  return c;
+}
+/* Exercice budgété d'une société : l'exercice de la société qui commence dans les 12 mois à partir du début de la
+   campagne (exercices réels lus dans D.imports, jamais supposés janvier-décembre) ; sinon le dernier exercice connu
+   prolongé d'années de 12 mois. */
+function buExercice(d, debut) {
+  var ex = exercicesDe(d).map(function (x) { return { a: x.debut.slice(0, 7), b: x.fin.slice(0, 7) }; }).sort(function (x, y) { return x.a < y.a ? -1 : 1; });
+  var lo = buIdx(debut), hi = lo + 11;
+  var t = ex.find(function (x) { var i = buIdx(x.a); return i >= lo && i <= hi; });
+  if (t) return { debut: t.a, n: Math.min(24, buIdx(t.b) - buIdx(t.a) + 1) };
+  if (!ex.length) return { debut: debut, n: 12 };
+  var i = buIdx(ex[ex.length - 1].a); while (i < lo) i += 12;
+  while (i - 12 >= lo) i -= 12;
+  return { debut: buMoisDe(i), n: 12 };
+}
+function buMoisVersion(v) { return buMoisSuivants(v.mois_debut, v.nb_mois); }
+function buGroupesDe(d) {
+  return D.perimetres.filter(function (p) { return p.type !== "residence" && p.id !== "GROUPE" && p.dossiers.indexOf(d) >= 0; })
+    .sort(function (a, b) { return a.dossiers.length - b.dossiers.length || (a.id < b.id ? -1 : 1); }).map(function (p) { return p.id; });
+}
+function buLigneDe(c) { return ligneDuCompte(c, D.lignes_ebitda); }
+function buBlocDe(c, ligneCr) { var l = ligneCr || buLigneDe(c); return l ? BU.blocDeLigne[l] || null : null; }
+function buEstProduit(c) { return c.charAt(0) === "7"; }
+function buHypsCampagne(camp) { return BU.hyp.filter(function (h) { return h.campagne_id === camp; }); }
+function buTauxCompte(v, c, mois) {
+  var l = buLigneDe(c), anc = l ? anAncetres(l) : [];
+  return buTauxMensuels(buHypsCampagne(v.campagne_id), buCodesIndexation(l, anc, buEstProduit(c)), v.dossier, buGroupesDe(v.dossier), mois);
+}
+function buTauxCode(v, codes, mois) { return buTauxMensuels(buHypsCampagne(v.campagne_id), codes, v.dossier, buGroupesDe(v.dossier), mois); }
+function buLibCompte(c) { var l = libelleCompte(c); return l || ""; }
+
+/* ---------- Base de pré-remplissage : réel retraité (vue ajustée) du même mois un an plus tôt, sinon deux ---------- */
+function buBaseN1(d, mois) {
+  var S = soldes(d, true), compta = {}, couv = COUV[d] || {};
+  Object.keys(S.v).forEach(function (m) { var X = S.v[m] || {}; compta[m] = {}; Object.keys(X).forEach(function (c) { if (X[c] !== NC) compta[m][c] = naturel(c, X[c]); }); });
+  return buBaseN1Brut(compta, couv, mois);
+}
+function buVolumeN1(d, sources) { var t = 0, ok = false; sources.forEach(function (s) { var x = s && EXPL[d] && EXPL[d][s]; if (x && x.LN_VENDUES !== undefined) { t += Math.round(x.LN_VENDUES); ok = true; } }); return ok ? t : null; }
+
+/* ---------- Modules : loyers, FEES, masse salariale ---------- */
+function buLoyersOfficiels(d, mois) { if (typeof loAttendu !== "function" || !loMigration()) return null; var vu = false, o = mois.map(function (m) { var x = loAttendu(d, m); if (x !== null) vu = true; return x || 0; }); return vu ? o : null; }
+function buCaBudget(d, lignes, mois) {
+  var rc = regleCa(d); return mois.map(function (m, k) { var t = 0; lignes.forEach(function (l) { if (buEstProduit(l.compte) && compteRetenu(l.compte, rc)) t += l.montants[k]; }); return t; });
+}
+function buCompteFee(code) { var f = BU.param.comptes.fees || {}; return f[code] || f["*"] || "6113"; }
+function buFees(v, lignes, mois) {
+  if (typeof calculerFees !== "function" || !cpActives().length) return null;
+  var ca = buCaBudget(v.dossier, lignes, mois), out = {}, vu = false;
+  mois.forEach(function (m, k) {
+    var R = calculerFees(v.dossier, m, ca[k]);
+    R.lignes.forEach(function (x) {
+      if (x.base !== "CA") return;
+      var h = buHypothese(buHypsCampagne(v.campagne_id), "FEES_" + x.code, v.dossier, buGroupesDe(v.dossier), m), mt = h ? appliquerTaux(ca[k], String(h.valeur)) : x.montant;
+      if (mt === null) return; vu = true; var c = buCompteFee(x.code);
+      (out[c] = out[c] || mois.map(function () { return 0; }))[k] += mt;
+    });
+  });
+  return vu ? out : null;
+}
+function buTauxChargesDefaut(v, mois) { var t = buTauxCode(v, ["TAUX_CHARGES_SOC"], mois); return t; }
+function buRhComptes(v, rh, mois) {
+  var rev = buTauxCode(v, ["REVALO_SAL"], mois), tc = buTauxChargesDefaut(v, mois)[0] || 4000;
+  return buMasseSalariale(rh, mois, rev, tc);
+}
+/* RH : comptes de la base remplacés par le module (même racine à 3 chiffres que les comptes de salaires et de charges). */
+function buCompteRemplaceParRh(c) { var p = BU.param.comptes; return c.indexOf(String(p.salaires).slice(0, 3)) === 0 || c.indexOf(String(p.charges).slice(0, 3)) === 0; }
+function buRhDepuisDsn(d, mois) {
+  try {
+    if (typeof dsnObs !== "function" || !(D.dsn_mois || []).length) return null;
+    var ms = MOIS.filter(function (m) { return m <= D.meta.dernier_mois_importe; }).slice(-12), ref = dsnDernier([d], ms); if (!ref) return null;
+    var obs = dsnObs([d], [ref]).filter(function (o) { return o.s.present; }), per = dsnObs([d], ms); if (!obs.length) return null;
+    var tc = dsnRatioSimple(function (dd, m) { return dsnCompta(dd, m, DSN_CHARGES_SOCIALES); }, function (dd, m) { return dsnCompta(dd, m, DSN_REGLE_BRUT); }, [d], ms);
+    var G = {}; obs.forEach(function (o) { (G[o.poste] = G[o.poste] || []).push(o); });
+    return Object.keys(G).sort().map(function (poste) {
+      var os = G[poste], etp = 0, fixe = 0, etpC = 0; os.forEach(function (o) { etp += (o.s.etp_milli || 0) / 1000; if (o.s.complet) { fixe += o.s.brut - o.s.hs_montant - o.s.primes; etpC += (o.s.etp_milli || 0) / 1000; } });
+      var vb = 0, ve = 0; per.forEach(function (o) { if (o.poste === poste && o.s.complet && o.s.etp_milli) { vb += o.s.hs_montant + o.s.primes; ve += o.s.etp_milli / 1000; } });
+      var parEtp = (etpC ? fixe / etpC : 0) + (ve ? vb / ve : 0);
+      return { poste: poste, libelle: "Présents fin " + moisLong(ref), type: "present", etp_centi: Math.round(etp * 100), salaire: Math.round(parEtp * 100), mois_debut: null, mois_fin: null,
+        taux_charges_bp: tc === null ? null : Math.round(tc * 10000), compte_salaire: BU.param.comptes.salaires, compte_charges: BU.param.comptes.charges, origine: "dsn",
+        reference: tc === null ? null : Math.round(parEtp * etp * (1 + tc) * 100) };
+    }).filter(function (x) { return x.etp_centi > 0 && x.salaire > 0; });
+  } catch (e) { return null; }
+}
+function buRhDepuisCompta(base) {
+  var sal = 0, ch = 0, n = 0, p = BU.param.comptes;
+  base.source.forEach(function (s, k) { if (!s) return; n++; Object.keys(base.comptes).forEach(function (c) { if (c.indexOf(String(p.salaires).slice(0, 3)) === 0) sal += base.comptes[c][k]; else if (c.indexOf(String(p.charges).slice(0, 3)) === 0) ch += base.comptes[c][k]; }); });
+  if (!n || sal <= 0) return [];
+  var moy = buMulDiv(sal, 1, n);
+  return [{ poste: "Ensemble du personnel", libelle: "Reconduction de la comptabilité N-1 (sans DSN)", type: "present", etp_centi: 100, salaire: moy, mois_debut: null, mois_fin: null,
+    taux_charges_bp: buMulDiv(ch, 10000, sal), compte_salaire: p.salaires, compte_charges: p.charges, origine: "compta", reference: buMulDiv(sal + ch, 1, n) }];
+}
+
+/* ---------- Pré-remplissage à l'ouverture et recalcul ---------- */
+/* Calcule toutes les lignes d'une version à partir de ses paramètres (base N-1 figée dans la ligne, activité, RH,
+   hypothèses, modules). Les lignes en saisie gardent leurs montants. Renvoie { compte: ligne calculée }. */
+function buCalculerLignes(v, lignes, act, rh) {
+  var mois = buMoisVersion(v), out = {}, vols = null;
+  act.forEach(function (a) { var x = buVendues(a.unites, a.to_bp); vols = vols ? vols.map(function (y, k) { return y + x[k]; }) : x; });
+  var parCompte = {}; lignes.forEach(function (l) { parCompte[l.compte] = l; });
+  var calc = function (l) {
+    var p = l.params || {}, m = null;
+    if (l.mode === "reconduction" && p.base) m = buReconduction(p.base, buTauxCompte(v, l.compte, mois), p.saison || "n1", p.poids);
+    else if (l.mode === "driver_ca") { var a = act.find(function (x) { return x.segment === p.segment; }); if (a) m = buCaDriver(a.unites, a.to_bp, a.pm); }
+    else if (l.mode === "driver_cv" && p.base && vols) m = buCvDriver(p.base.reduce(function (s, x) { return s + x; }, 0), +p.volume_ref || 0, vols, buTauxCompte(v, l.compte, mois));
+    else if (l.mode === "volume_prix" && p.volumes) m = buVolumePrix(p.volumes, +p.pu || 0);
+    return m;
+  };
+  lignes.forEach(function (l) { if (l.mode === "module") return; var m = calc(l); out[l.compte] = Object.assign({}, l, { montants: m || l.montants.slice() }); });
+  /* Modules : masse salariale, loyers (avec indexation éventuelle), FEES sur le CA budgété. */
+  var mods = {};
+  var rhc = rh.length ? buRhComptes(v, rh, mois) : {};
+  Object.keys(rhc).forEach(function (c) { mods[c] = { source: "rh", montants: rhc[c] }; });
+  var loy = buLoyersOfficiels(v.dossier, mois);
+  if (loy) { var il = buTauxCode(v, ["INDEX_LOYERS"], mois); mods[BU.param.comptes.loyers] = { source: "loyers", montants: loy.map(function (x, k) { return buMulDiv(x, 10000 + il[k], 10000); }) }; }
+  var avecCa = Object.keys(out).map(function (c) { return out[c]; });
+  var fe = buFees(v, avecCa, mois);
+  if (fe) Object.keys(fe).forEach(function (c) { mods[c] = { source: "fees", montants: fe[c] }; });
+  lignes.forEach(function (l) { if (l.mode === "module" && !mods[l.compte]) out[l.compte] = Object.assign({}, l, { montants: l.montants.map(function () { return 0; }) }); });
+  Object.keys(mods).forEach(function (c) {
+    var ex = parCompte[c];
+    if (ex && ex.mode !== "module") return; /* le CDG a choisi un autre mode pour ce compte */
+    out[c] = Object.assign({ compte: c, reference: ex ? ex.reference : null, commentaire: ex ? ex.commentaire : "", piece: ex ? ex.piece : "" }, ex || {}, { mode: "module", params: { source: mods[c].source }, montants: mods[c].montants });
+  });
+  return out;
+}
+function buPreremplir(v, opts) {
+  opts = opts || {};
+  var d = v.dossier, mois = buMoisVersion(v), base = buBaseN1(d, mois), P = BU.param, lignes = [], act = [], rh = [];
+  var vref = buVolumeN1(d, base.source);
+  /* Activité : segment principal sur le compte d'hébergement le plus important de la base. */
+  var heb = ["CT_SEJ", "LG_SEJ", "LG_ETU", "LG_SEN"], cHeb = null, tHeb = 0;
+  Object.keys(base.comptes).forEach(function (c) { if (!buEstProduit(c) || heb.indexOf(buLigneDe(c)) < 0) return; var t = base.comptes[c].reduce(function (s, x) { return s + x; }, 0); if (t > tHeb) { tHeb = t; cHeb = c; } });
+  var seg = (P.segments[0] || { code: "HEB", libelle: "Hébergement" });
+  var u = base.source.map(function (s) { var x = s && EXPL[d] && EXPL[d][s]; return x && x.LN_DISPONIBLES !== undefined ? Math.round(x.LN_DISPONIBLES) : null; });
+  var nv = base.source.map(function (s) { var x = s && EXPL[d] && EXPL[d][s]; return x && x.LN_VENDUES !== undefined ? Math.round(x.LN_VENDUES) : null; });
+  if (cHeb && u.every(function (x) { return x !== null; }) && nv.every(function (x) { return x !== null; })) {
+    act.push({ segment: seg.code, libelle: seg.libelle, compte: cHeb, unites: u, to_bp: u.map(function (x, k) { return x ? Math.min(10000, buMulDiv(nv[k], 10000, x)) : 0; }),
+      pm: nv.map(function (x, k) { return x ? Math.max(0, buMulDiv(base.comptes[cHeb][k], 1, x)) : 0; }) });
+  }
+  /* Masse salariale : DSN si disponible, sinon comptabilité N-1. */
+  rh = buRhDepuisDsn(d, mois) || buRhDepuisCompta(base);
+  var loyOk = !!buLoyersOfficiels(d, mois), feesOk = typeof cpActives === "function" && cpActives().length > 0;
+  Object.keys(base.comptes).forEach(function (c) {
+    var b = base.comptes[c], ref = b.reduce(function (s, x) { return s + x; }, 0), bl = buBlocDe(c), mode = "reconduction", params = { base: b, source: base.source, saison: opts.saison || "n1" };
+    if (bl === "PERSONNEL" && rh.length && buCompteRemplaceParRh(c)) return;
+    if (bl === "LOYERS" && loyOk) return;
+    if (bl === "SIEGE" && feesOk) return;
+    if (act.length && c === act[0].compte) { mode = "driver_ca"; params = { segment: act[0].segment, base: b, source: base.source }; }
+    else if (bl === "CV" && vref && act.length) { mode = "driver_cv"; params = { base: b, source: base.source, volume_ref: vref }; }
+    lignes.push({ compte: c, ligne_cr: buLigneDe(c), mode: mode, params: params, montants: b.slice(), reference: ref, commentaire: "" });
+  });
+  var calc = buCalculerLignes(v, lignes, act, rh);
+  var refDe = {}; lignes.forEach(function (l) { refDe[l.compte] = l.reference; });
+  /* Référence N-1 des comptes repris par un module : total de la base du compte. */
+  Object.keys(calc).forEach(function (c) { if (refDe[c] === undefined) calc[c].reference = base.comptes[c] ? base.comptes[c].reduce(function (s, x) { return s + x; }, 0) : null; });
+  var out = Object.keys(calc).sort().map(function (c) { var l = calc[c]; return { compte: c, ligne_cr: l.ligne_cr || buLigneDe(c), mode: l.mode, params: l.params, montants: l.montants, reference: l.reference === undefined ? null : l.reference, commentaire: "" }; });
+  return { base: { source: base.source, volume_ref: vref, cree: new Date().toISOString() }, lignes: out, activite: act, rh: rh };
+}
+
+/* ---------- Versions, lignes et agrégats ---------- */
+function buVersionsDe(camp, d) { return BU.ver.filter(function (v) { return v.campagne_id === camp && v.dossier === d; }).sort(function (a, b) { return a.numero - b.numero; }); }
+function buVersionCourante(camp, d) { var l = buVersionsDe(camp, d); return l.find(function (v) { return v.statut === "travail" || v.statut === "proposee"; }) || l.find(function (v) { return v.statut === "validee"; }) || l[l.length - 1] || null; }
+function buVersionValidee(camp, d) { return BU.ver.find(function (v) { return v.campagne_id === camp && v.dossier === d && v.statut === "validee"; }) || null; }
+function buLignes(v) { return v ? BU.ligPar[v.id] || [] : []; }
+function buActivite(v) { return v ? BU.act.filter(function (a) { return a.version_id === v.id; }).sort(function (a, b) { return a.segment < b.segment ? -1 : 1; }) : []; }
+function buRhDe(v) { return v ? BU.rh.filter(function (r) { return r.version_id === v.id; }).sort(function (a, b) { return a.id - b.id; }) : []; }
+function buTotal(m) { return m.reduce(function (s, x) { return s + x; }, 0); }
+function buSolde(c, montant) { return buEstProduit(c) ? montant : -montant; }
+/* Lignes EBITDA d'un ensemble de (version, mois retenus) : montants en sens « crédit − débit » puis calcLignes. */
+function buBrutDe(versions, filtreMois) {
+  var brut = {};
+  versions.forEach(function (v) { var ms = buMoisVersion(v); buLignes(v).forEach(function (l) {
+    var code = l.ligne_cr || buLigneDe(l.compte); if (!code) return;
+    l.montants.forEach(function (x, k) { if (filtreMois && !filtreMois(ms[k], v)) return; brut[code] = (brut[code] || 0) + buSolde(l.compte, x); }); }); });
+  return brut;
+}
+function buLignesCR(versions, filtreMois) { return calcLignes(D.lignes_ebitda, buBrutDe(versions, filtreMois)); }
+/* Budget de référence (versions validées) d'un périmètre sur des mois : null si aucun mois n'est budgété. */
+function buReferences(dossiers) {
+  var out = []; dossiers.forEach(function (d) { var v = null; BU.ver.forEach(function (x) { if (x.dossier === d && x.statut === "validee" && (!v || x.mois_debut > v.mois_debut)) v = x; });
+    BU.ver.forEach(function (x) { if (x.dossier === d && x.statut === "validee" && x !== v) out.push(x); }); if (v) out.push(v); });
+  return out;
+}
+function buBudgetMois(dossiers, mois) {
+  var vs = buReferences(dossiers), set = {}; mois.forEach(function (m) { set[m] = 1; });
+  var vu = {}; vs.forEach(function (v) { buMoisVersion(v).forEach(function (m) { if (set[m]) vu[v.dossier + "|" + m] = 1; }); });
+  if (!Object.keys(vu).length) return null;
+  var parMois = {}; mois.forEach(function (m) { parMois[m] = buLignesCR(vs, function (x, v) { return x === m && vu[v.dossier + "|" + x]; }); });
+  return { versions: vs, couverts: vu, total: buLignesCR(vs, function (x, v) { return !!set[x] && vu[v.dossier + "|" + x]; }), mois: parMois,
+    nbCouverts: function (ms) { var n = 0; dossiers.forEach(function (d) { ms.forEach(function (m) { if (vu[d + "|" + m]) n++; }); }); return n; } };
+}
+function buReelLignes(dossiers, paires) {
+  /* paires : [dossier, mois] ; réel retraité (vue ajustée) */
+  var brut = {}, nc = false;
+  paires.forEach(function (p) { var S = soldes(p[0], true), cs = (S.v[p[1]] || {}); Object.keys(cs).forEach(function (c) { var l = buLigneDe(c); if (l === null) return; if (cs[c] === NC) { nc = true; return; } brut[l] = (brut[l] || 0) + cs[c]; }); });
+  return nc ? null : calcLignes(D.lignes_ebitda, brut);
+}
+
+/* ---------- Contrôles automatiques avant validation (seuils du CDG) ---------- */
+function buDonnees(v) {
+  var k = "D|" + v.id; if (BU.cache[k]) return BU.cache[k];
+  var L = buLignes(v), A = buActivite(v), ms = buMoisVersion(v), vols = null, unites = null, ca = null;
+  A.forEach(function (a) { var x = buVendues(a.unites, a.to_bp); vols = vols ? vols.map(function (y, i) { return y + x[i]; }) : x; unites = unites ? unites.map(function (y, i) { return y + a.unites[i]; }) : a.unites.slice();
+    var c = buCaDriver(a.unites, a.to_bp, a.pm); ca = ca ? ca.map(function (y, i) { return y + c[i]; }) : c; });
+  var R = buLignesCR([v]);
+  return (BU.cache[k] = { v: v, lignes: L, act: A, mois: ms, vols: vols, unites: unites, caHeb: ca, cr: R });
+}
+function buRatioMsCa(X) { var ca = X.cr.CA, ms = (X.cr.PERS_HB || 0) + (X.cr.MEN || 0) + (X.cr.CF_REST || 0); return ca ? ms / ca : null; }
+function buControles(v, autres) {
+  var X = buDonnees(v), P = BU.param, out = [], d = v.dossier, base = v.base || {};
+  var presents = {}; X.lignes.forEach(function (l) { var b = l.bloc || buBlocDe(l.compte, l.ligne_cr); if (b) presents[b] = 1; }); if (X.act.length) presents.ACTIVITE = 1; if (buRhDe(v).length) presents.PERSONNEL = 1;
+  buBlocsManquants(BU.blocs, presents).forEach(function (b) { out.push({ code: "C1", grave: true, objet: (buBloc(b) || {}).libelle || b, texte: "Bloc obligatoire non déposé : la validation est bloquée." }); });
+  X.lignes.forEach(function (l) {
+    var t = buTotal(l.montants);
+    if (buEcartSignificatif(t, l.reference, P.seuil_commentaire_eur, P.seuil_variation_pct) && !String(l.commentaire || "").trim())
+      out.push({ code: "C2", grave: false, compte: l.compte, objet: l.compte + " " + buLibCompte(l.compte), texte: "Variation de " + eurCt(t - l.reference) + " par rapport au réel N-1 (" + eurCt(l.reference) + ") sans commentaire." });
+  });
+  /* C3 : charges variables qui progressent bien plus vite que l'activité */
+  var cvB = 0, cvR = 0; X.lignes.forEach(function (l) { if ((l.bloc || buBlocDe(l.compte, l.ligne_cr)) === "CV") { cvB += buTotal(l.montants); cvR += l.reference || 0; } });
+  if (X.vols && base.volume_ref) { var co = buCoherence(cvB, cvR, buTotal(X.vols), +base.volume_ref, P.seuil_coherence_pts);
+    if (co && co.alerte) out.push({ code: "C3", grave: false, objet: "Charges variables", texte: "Charges variables " + pct1(co.cv) + " contre " + pct1(co.volume) + " pour les unités vendues : incohérence avec l’activité." }); }
+  /* C4 : occupation ou prix moyen hors de l'historique de la résidence */
+  if (X.vols && X.unites && buTotal(X.unites)) {
+    var hTo = [], hPm = [], E = EXPL[d] || {};
+    Object.keys(E).forEach(function (m) { var x = E[m]; if (m > D.meta.dernier_mois_importe || !x.LN_DISPONIBLES || !x.LN_VENDUES) return; hTo.push(x.LN_VENDUES / x.LN_DISPONIBLES);
+      var cpt = X.act[0] && X.act[0].compte, r = cpt && COMPTA[d] && COMPTA[d][m] ? COMPTA[d][m][cpt] : null; if (r) hPm.push(r / 100 / x.LN_VENDUES); });
+    var to = buTotal(X.vols) / buTotal(X.unites), pm = buTotal(X.vols) ? buTotal(X.caHeb) / 100 / buTotal(X.vols) : null;
+    if (buHorsHistorique(to, hTo, P.tolerance_historique)) out.push({ code: "C4", grave: false, objet: "Taux d’occupation", texte: "Occupation budgétée " + pct1(to) + " hors de l’historique (" + pct1(Math.min.apply(null, hTo)) + " à " + pct1(Math.max.apply(null, hTo)) + ")." });
+    if (pm !== null && buHorsHistorique(pm, hPm, P.tolerance_historique)) out.push({ code: "C4", grave: false, objet: "Prix moyen", texte: "Prix moyen budgété " + eur(pm) + " hors de l’historique (" + eur(Math.min.apply(null, hPm)) + " à " + eur(Math.max.apply(null, hPm)) + ")." });
+  }
+  /* C5 : masse salariale / CA loin de la médiane des sociétés comparables (même activité) de la campagne */
+  var r = buRatioMsCa(X), act = residence(d) ? residence(d).activite : null;
+  if (r !== null && autres) {
+    var vals = autres.filter(function (w) { return w.id !== v.id && residence(w.dossier) && residence(w.dossier).activite === act; }).map(function (w) { return buRatioMsCa(buDonnees(w)); }).filter(function (x) { return x !== null; });
+    var md = buLoinMediane(r, vals, P.seuil_mediane_pct);
+    if (md && md.alerte) out.push({ code: "C5", grave: false, objet: "Masse salariale / CA", texte: pct1(r) + " contre une médiane de " + pct1(md.mediane) + " pour les sociétés « " + act + " » de la campagne." });
+  }
+  /* C6 : loyers ou FEES différents des paramètres officiels */
+  var ms = X.mois, loy = buLoyersOfficiels(d, ms);
+  if (loy) { var bl = 0; X.lignes.forEach(function (l) { if ((l.bloc || buBlocDe(l.compte, l.ligne_cr)) === "LOYERS") bl += buTotal(l.montants); });
+    if (bl !== buTotal(loy)) out.push({ code: "C6", grave: false, objet: "Loyers", texte: "Loyers budgétés " + eurCt(bl) + " pour un loyer officiel de " + eurCt(buTotal(loy)) + " (module loyers)." }); }
+  var fe = buFeesOfficiels(v, X.lignes, ms);
+  if (fe !== null) { var bf = 0; X.lignes.forEach(function (l) { if ((l.bloc || buBlocDe(l.compte, l.ligne_cr)) === "SIEGE") bf += buTotal(l.montants); });
+    if (bf !== fe) out.push({ code: "C6", grave: false, objet: "FEES", texte: "FEES budgétés " + eurCt(bf) + " pour " + eurCt(fe) + " selon le paramétrage officiel appliqué au CA budgété." }); }
+  /* Lignes à recalculer (hypothèses, activité ou RH modifiées depuis l'enregistrement) */
+  var nr = buARecalculer(v).length; if (nr) out.push({ code: "C7", grave: false, objet: "Recalcul", texte: nr + " ligne" + (nr > 1 ? "s" : "") + " calculée" + (nr > 1 ? "s" : "") + " ne correspond" + (nr > 1 ? "ent" : "") + " plus aux hypothèses ou aux drivers : recalculer." });
+  return out;
+}
+var BU_CTRL = { C1: "Bloc obligatoire non déposé", C2: "Variation sans commentaire", C3: "Activité et charges variables", C4: "Hors de l’historique", C5: "Loin de la médiane", C6: "Différent des paramètres officiels", C7: "Montants à recalculer" };
+function buFeesOfficiels(v, lignes, ms) {
+  if (typeof calculerFees !== "function" || !cpActives().length) return null;
+  var ca = buCaBudget(v.dossier, lignes, ms), t = 0, vu = false;
+  ms.forEach(function (m, k) { calculerFees(v.dossier, m, ca[k]).lignes.forEach(function (x) { if (x.base === "CA" && x.montant !== null) { t += x.montant; vu = true; } }); });
+  return vu ? t : null;
+}
+function buARecalculer(v) {
+  var k = "R|" + v.id; if (BU.cache[k]) return BU.cache[k];
+  var L = buLignes(v), C = buCalculerLignes(v, L, buActivite(v), buRhDe(v)), out = [];
+  Object.keys(C).forEach(function (c) { var l = L.find(function (x) { return x.compte === c; }), n = C[c];
+    if (!l) { if (buTotal(n.montants) !== 0) out.push({ compte: c, nouveau: n, ancien: null }); return; }
+    if (l.mode === "saisie") return;
+    if (n.montants.join(",") !== l.montants.join(",")) out.push({ compte: c, nouveau: n, ancien: l }); });
+  return (BU.cache[k] = out);
+}
+
+/* ---------- Enregistrement des lignes, de l'activité et de la masse salariale ---------- */
+function buLignePourBase(v, l, existe) {
+  var r = { version_id: v.id, compte: l.compte, mode: l.mode, params: l.params || {}, montants: l.montants.map(function (x) { return Math.round(x); }), commentaire: l.commentaire || "", piece: l.piece || "" };
+  if (!existe) { r.reference = l.reference === undefined ? null : l.reference; if (l.ligne_cr) r.ligne_cr = l.ligne_cr; }
+  return r;
+}
+function buControleLocalLigne(v, l, ancien) {
+  if (v.statut !== "travail") throw new Error("Version " + v.numero + " figée (" + BU_STATUTS[v.statut][0].toLowerCase() + ") : rouvrir le budget pour le modifier.");
+  if (l.montants.length !== v.nb_mois) throw new Error("Une ligne compte " + l.montants.length + " mois pour un exercice de " + v.nb_mois + " mois.");
+  var lc = buLigneDe(l.compte) || l.ligne_cr || null;
+  if (!lc && !buCdg()) throw new Error("Compte " + l.compte + " non classé dans le CR de gestion : seul le contrôle de gestion le crée.");
+  var bl = lc ? BU.blocDeLigne[lc] || null : null;
+  if (!buPeutSaisir(v, bl)) throw new Error("Saisie non autorisée sur ce bloc à cette étape.");
+  var ref = ancien ? ancien.reference : l.reference;
+  if ((l.mode === "saisie" || l.mode === "volume_prix") && ref !== null && ref !== undefined && !String(l.commentaire || "").trim() &&
+      buEcartSignificatif(buTotal(l.montants), ref, BU.param.seuil_commentaire_eur, BU.param.seuil_commentaire_pct))
+    throw new Error("Compte " + l.compte + " : écart de " + eur(Math.abs(buTotal(l.montants) - ref) / 100) + " avec la référence N-1, commentaire obligatoire.");
+  return { ligne_cr: lc, bloc: bl, reference: ref === undefined ? null : ref };
+}
+function buEnregistrerLignes(v, lignes) {
+  if (!lignes.length) return Promise.resolve();
+  return buAgir(function () {
+    var ex = {}; buLignes(v).forEach(function (l) { ex[l.compte] = l; });
+    var nouv = lignes.filter(function (l) { return !ex[l.compte]; }), maj = lignes.filter(function (l) { return ex[l.compte]; });
+    var p = Promise.resolve();
+    if (nouv.length) p = p.then(function () { return lireBase(ZCLIENT.from("budget_lignes").insert(nouv.map(function (l) { return buLignePourBase(v, l, false); }))); });
+    maj.forEach(function (l) { p = p.then(function () { var r = buLignePourBase(v, l, true);
+      return lireBase(ZCLIENT.from("budget_lignes").update({ mode: r.mode, params: r.params, montants: r.montants, commentaire: r.commentaire, piece: r.piece }).eq("id", ex[l.compte].id).select("id"))
+        .then(function (x) { if (!x || !x.length) throw new Error("Ligne " + l.compte + " : modification refusée (droits, étape ou version figée)."); }); }); });
+    return p;
+  }, function () {
+    var ex = {}; buLignes(v).forEach(function (l) { ex[l.compte] = l; });
+    var prets = lignes.map(function (l) { return [l, buControleLocalLigne(v, l, ex[l.compte])]; });
+    prets.forEach(function (x) { var l = x[0], c = x[1], a = ex[l.compte];
+      if (a) { var avant = JSON.parse(JSON.stringify(a)), notif = a.modifie_par && a.modifie_par !== buMoi() && buCdg() && a.montants.join() !== l.montants.join();
+        Object.assign(a, { mode: l.mode, params: l.params || {}, montants: l.montants.slice(), commentaire: l.commentaire || "", piece: l.piece || "", ligne_cr: c.ligne_cr, bloc: c.bloc }); buTrace(a); buJournalLocal("budget_lignes", a, "update", avant);
+        if (notif) BU.notif.unshift({ id: Date.now() + Math.random(), email: avant.modifie_par, dossier: v.dossier, objet: "Ligne corrigée par le contrôle de gestion", texte: "Compte " + l.compte + " : " + (l.commentaire || "sans commentaire"), lu: false, par: buMoi(), le: new Date().toISOString() }); }
+      else { var n = buTrace({ id: buNouvelId(BU.lig), version_id: v.id, dossier: v.dossier, compte: l.compte, ligne_cr: c.ligne_cr, bloc: c.bloc, mode: l.mode, params: l.params || {}, montants: l.montants.slice(), reference: c.reference, commentaire: l.commentaire || "", piece: l.piece || "" }, true);
+        BU.lig.push(n); buJournalLocal("budget_lignes", n, "insert"); } });
+  });
+}
+function buSupprimerLigne(v, l) {
+  return buAgir(function () { return lireBase(ZCLIENT.from("budget_lignes").delete().eq("id", l.id).select("id")).then(function (x) { if (!x || !x.length) throw new Error("Suppression refusée."); }); },
+    function () { buControleLocalLigne(v, Object.assign({}, l, { mode: "module" }), l); BU.lig = BU.lig.filter(function (x) { return x.id !== l.id; }); buJournalLocal("budget_lignes", l, "delete", l); });
+}
+function buEnregistrerActivite(v, a) {
+  var row = { version_id: v.id, segment: a.segment, libelle: a.libelle || "", compte: a.compte, unites: a.unites, to_bp: a.to_bp, pm: a.pm, commentaire: a.commentaire || "" };
+  return buAgir(function () { return a.id ? lireBase(ZCLIENT.from("budget_activite").update(row).eq("id", a.id).select("id")).then(function (x) { if (!x || !x.length) throw new Error("Modification refusée (droits ou étape)."); })
+      : lireBase(ZCLIENT.from("budget_activite").insert(row)); },
+    function () { if (v.statut !== "travail" || !buPeutSaisir(v, "ACTIVITE")) throw new Error("Saisie de l’activité non autorisée à cette étape.");
+      var x = a.id ? BU.act.find(function (y) { return y.id === a.id; }) : null;
+      if (x) { var av = JSON.parse(JSON.stringify(x)); Object.assign(x, row); buTrace(x); buJournalLocal("budget_activite", x, "update", av); }
+      else { x = buTrace(Object.assign({ id: buNouvelId(BU.act), dossier: v.dossier }, row), true); BU.act.push(x); buJournalLocal("budget_activite", x, "insert"); } });
+}
+function buEnregistrerRh(v, r, supprimer) {
+  var row = { version_id: v.id, poste: r.poste, libelle: r.libelle || "", type: r.type || "present", etp_centi: r.etp_centi, salaire: r.salaire, mois_debut: r.mois_debut || null, mois_fin: r.mois_fin || null,
+    taux_charges_bp: r.taux_charges_bp === "" || r.taux_charges_bp === undefined ? null : r.taux_charges_bp, compte_salaire: r.compte_salaire || BU.param.comptes.salaires, compte_charges: r.compte_charges || BU.param.comptes.charges,
+    origine: r.origine || "saisie", commentaire: r.commentaire || "" };
+  return buAgir(function () {
+    if (supprimer) return lireBase(ZCLIENT.from("budget_rh").delete().eq("id", r.id).select("id")).then(function (x) { if (!x || !x.length) throw new Error("Suppression refusée."); });
+    return r.id ? lireBase(ZCLIENT.from("budget_rh").update(row).eq("id", r.id).select("id")).then(function (x) { if (!x || !x.length) throw new Error("Modification refusée (droits ou étape)."); })
+      : lireBase(ZCLIENT.from("budget_rh").insert(row));
+  }, function () {
+    if (v.statut !== "travail" || !buPeutSaisir(v, "PERSONNEL")) throw new Error("Saisie de la masse salariale non autorisée à cette étape.");
+    if (supprimer) { BU.rh = BU.rh.filter(function (x) { return x.id !== r.id; }); buJournalLocal("budget_rh", r, "delete", r); return; }
+    var x = r.id ? BU.rh.find(function (y) { return y.id === r.id; }) : null;
+    if (x) { var av = JSON.parse(JSON.stringify(x)); Object.assign(x, row); buTrace(x); buJournalLocal("budget_rh", x, "update", av); }
+    else { x = buTrace(Object.assign({ id: buNouvelId(BU.rh), dossier: v.dossier, reference: null }, row), true); BU.rh.push(x); buJournalLocal("budget_rh", x, "insert"); }
+  });
+}
+/* Recalcul : réécrit les lignes calculées qui ne correspondent plus (celles que la personne peut saisir). */
+function buRecalculer(v) {
+  var R = buARecalculer(v).filter(function (x) { return buPeutSaisir(v, buBlocDe(x.compte, x.nouveau.ligne_cr)); });
+  return buEnregistrerLignes(v, R.map(function (x) { return x.nouveau; })).then(function () { return R.length; });
+}
+
+/* ---------- Workflow : ouverture et étapes (en ligne : fonctions budget_ouvrir et budget_etape) ---------- */
+function buOuvrir(camp, dossiers, opts) {
+  var c = buCampagne(camp), faits = [], erreurs = [];
+  var suite = Promise.resolve();
+  dossiers.forEach(function (d) {
+    suite = suite.then(function () {
+      if (buVersionsDe(camp, d).length) return;
+      var ex = buExercice(d, c.debut), v = { id: 0, campagne_id: camp, dossier: d, numero: 1, statut: "travail", etape: "ouverture", mois_debut: ex.debut, nb_mois: ex.n };
+      var P = buPreremplir(v, opts);
+      if (enLigne()) return lireBase(ZCLIENT.rpc("budget_ouvrir", { p_campagne: camp, p_dossier: d, p_mois_debut: ex.debut, p_nb_mois: ex.n, p_base: P.base, p_lignes: P.lignes, p_activite: P.activite, p_rh: P.rh }))
+        .then(function () { faits.push(d); }, function (e) { erreurs.push(nomResidence(d) + " : " + messageErreur(e)); });
+      if (!buCdg()) throw new Error("Seul le contrôle de gestion ouvre le budget d’une société.");
+      var id = buNouvelId(BU.ver), fin = buDecaler(ex.debut, ex.n - 1);
+      var V = buTrace({ id: id, campagne_id: camp, dossier: d, numero: 1, statut: "travail", etape: "ouverture", mois_debut: ex.debut, mois_fin: fin, nb_mois: ex.n, base: P.base, revision_de: null, motif: "" }, true);
+      BU.ver.push(V); buJournalLocal("budget_versions", V, "insert");
+      BU_SERVICES.forEach(function (s) { BU.contrib.push(buTrace({ id: buNouvelId(BU.contrib), version_id: id, dossier: d, service: s[0], statut: "a_faire", echeance: (c.echeances || {})[s[0] === "dr" ? "revue_dr" : "contributions"] || null, commentaire: "" })); });
+      P.lignes.forEach(function (l) { var lc = l.ligne_cr || buLigneDe(l.compte); BU.lig.push(buTrace({ id: buNouvelId(BU.lig), version_id: id, dossier: d, compte: l.compte, ligne_cr: lc, bloc: lc ? BU.blocDeLigne[lc] || null : null, mode: l.mode, params: l.params, montants: l.montants.slice(), reference: l.reference, commentaire: "", piece: "" }, true)); });
+      P.activite.forEach(function (a) { BU.act.push(buTrace(Object.assign({ id: buNouvelId(BU.act), version_id: id, dossier: d, commentaire: "" }, a), true)); });
+      P.rh.forEach(function (r) { BU.rh.push(buTrace(Object.assign({ id: buNouvelId(BU.rh), version_id: id, dossier: d, commentaire: "" }, r), true)); });
+      buIndexer(); faits.push(d);
+    });
+  });
+  return suite.then(function () { return buRecharger(); }).then(function () { majContenu(); return { faits: faits, erreurs: erreurs }; });
+}
+function buNotifierLocal(role, d, objet, texte) {
+  var emails = {}; BU.roles.forEach(function (r) { if (r.role === role) emails[r.email] = 1; }); if (!Object.keys(emails).length) emails[buMoi()] = 1;
+  Object.keys(emails).forEach(function (e) { BU.notif.unshift({ id: Date.now() + Math.random(), email: e, dossier: d, objet: objet, texte: texte, lu: false, par: buMoi(), le: new Date().toISOString() }); });
+}
+/* Même règles que la fonction budget_etape de la base (démonstration locale). */
+function buEtapeLocal(v, action, service, com) {
+  BU.cache = {}; com = String(com || "").trim(); var cdg = buCdg(), n = null;
+  var exiger = function (ok, t) { if (!ok) throw new Error(t); };
+  var maj = function (x, o) { var av = JSON.parse(JSON.stringify(x)); Object.assign(x, o); buTrace(x); buJournalLocal(x.service ? "budget_contributions" : "budget_versions", x, "update", av); };
+  var C = function (s) { return buContrib(v, s); };
+  if (action === "lancer") { exiger(cdg, "Action réservée au contrôle de gestion."); exiger(v.statut === "travail" && v.etape === "ouverture", "Contributions déjà lancées.");
+    maj(v, { etape: "contributions" }); ["rm", "rh", "ds"].forEach(function (s) { maj(C(s), { statut: "en_cours" }); buNotifierLocal(s, v.dossier, "Budget ouvert à la saisie", "Votre contribution au budget de " + nomResidence(v.dossier) + " est attendue."); }); }
+  else if (["deposer", "forcer", "renvoyer_service", "relancer"].indexOf(action) >= 0) {
+    exiger(["rm", "rh", "ds", "dr"].indexOf(service) >= 0, "Service inconnu."); exiger(v.statut === "travail", "Version figée.");
+    if (action === "deposer") { exiger(cdg || buARole(service), "Seul le service " + service + " dépose sa contribution."); exiger(v.etape === "contributions" || (service === "dr" && v.etape === "revue_dr"), "Dépôt possible pendant l’étape des contributions."); maj(C(service), { statut: "depose", commentaire: com }); }
+    else if (action === "forcer") { exiger(cdg, "Action réservée au contrôle de gestion."); exiger(com, "Motif obligatoire pour forcer une étape."); maj(C(service), { statut: "force", commentaire: com }); buNotifierLocal(service, v.dossier, "Contribution reprise par le contrôle de gestion", com); }
+    else if (action === "renvoyer_service") { exiger(cdg, "Action réservée au contrôle de gestion."); maj(C(service), { statut: "renvoye", commentaire: com }); if (service !== "dr" && (v.etape === "revue_dr" || v.etape === "arbitrage")) maj(v, { etape: "contributions" }); buNotifierLocal(service, v.dossier, "Contribution renvoyée par le contrôle de gestion", com); }
+    else { exiger(cdg, "Action réservée au contrôle de gestion."); buNotifierLocal(service, v.dossier, "Relance : budget de " + nomResidence(v.dossier), com || "Votre contribution est attendue."); }
+    if ((action === "deposer" || action === "forcer") && v.etape === "contributions" && ["rm", "rh", "ds"].every(function (s) { var x = C(s); return x.statut === "depose" || x.statut === "force"; })) {
+      maj(v, { etape: "revue_dr" }); var dr = C("dr"); if (dr.statut === "a_faire" || dr.statut === "renvoye") maj(dr, { statut: "en_cours" }); buNotifierLocal("dr", v.dossier, "Budget prêt pour la revue", "Les contributions de " + nomResidence(v.dossier) + " sont déposées."); }
+    if ((action === "deposer" || action === "forcer") && service === "dr" && v.etape === "revue_dr") maj(v, { etape: "arbitrage" });
+  }
+  else if (action === "fin_revue") { exiger(cdg || buARole("dr"), "Action réservée au directeur régional et au contrôle de gestion."); exiger(v.statut === "travail" && v.etape === "revue_dr", "La version n’est pas en revue DR."); maj(C("dr"), { statut: "depose", commentaire: com }); maj(v, { etape: "arbitrage" }); }
+  else if (action === "arbitrer") { exiger(cdg, "Action réservée au contrôle de gestion."); exiger(v.statut === "travail" && v.etape !== "ouverture" && v.etape !== "arbitrage", "Passage à l’arbitrage impossible depuis cette étape."); exiger(com, "Motif obligatoire pour forcer une étape."); maj(v, { etape: "arbitrage" }); }
+  else if (action === "proposer" || action === "valider") {
+    if (action === "proposer") { exiger(cdg, "Action réservée au contrôle de gestion."); exiger(v.statut === "travail" && v.etape === "arbitrage", "La version doit être à l’étape d’arbitrage."); }
+    else { exiger(buDirection(), "Validation finale réservée à la direction."); exiger(v.statut === "proposee", "Seule une version proposée se valide."); }
+    var manq = buControles(v).filter(function (x) { return x.code === "C1"; }); exiger(!manq.length, "Bloc obligatoire manquant : " + manq.map(function (x) { return x.objet; }).join(", ") + ".");
+    if (action === "proposer") { maj(v, { statut: "proposee", etape: "validation", propose_par: buMoi(), propose_le: new Date().toISOString() }); buNotifierLocal("direction", v.dossier, "Budget proposé à la validation", "Budget de " + nomResidence(v.dossier) + ", version " + v.numero + "."); }
+    else { BU.ver.forEach(function (x) { if (x.campagne_id === v.campagne_id && x.dossier === v.dossier && x.statut === "validee") maj(x, { statut: "revisee" }); }); maj(v, { statut: "validee", etape: "cloture", valide_par: buMoi(), valide_le: new Date().toISOString() }); }
+  }
+  else if (action === "renvoyer" || action === "reprendre") { exiger(action === "renvoyer" ? buDirection() : cdg, action === "renvoyer" ? "Action réservée à la direction." : "Action réservée au contrôle de gestion."); exiger(v.statut === "proposee", "Seule une version proposée se renvoie."); exiger(com, "Commentaire obligatoire.");
+    maj(v, { statut: "travail", etape: "arbitrage", propose_par: null, propose_le: null }); if (action === "renvoyer") buNotifierLocal("cdg", v.dossier, "Budget renvoyé par la direction", com); }
+  else if (action === "cloturer") { exiger(cdg, "Action réservée au contrôle de gestion."); exiger(v.statut === "validee" && v.etape === "cloture", "Seule une version validée se clôture."); maj(v, { etape: "close", cloture_par: buMoi(), cloture_le: new Date().toISOString() }); }
+  else if (action === "rouvrir") {
+    exiger(cdg, "Seul le contrôle de gestion rouvre un budget validé."); exiger(v.statut === "validee", "Seul un budget validé se rouvre."); exiger(com, "Motif obligatoire pour rouvrir un budget validé.");
+    exiger(!BU.ver.some(function (x) { return x.campagne_id === v.campagne_id && x.dossier === v.dossier && (x.statut === "travail" || x.statut === "proposee"); }), "Une version révisée est déjà en cours.");
+    var id = buNouvelId(BU.ver), num = Math.max.apply(null, buVersionsDe(v.campagne_id, v.dossier).map(function (x) { return x.numero; })) + 1;
+    n = buTrace(Object.assign({}, JSON.parse(JSON.stringify(v)), { id: id, numero: num, statut: "travail", etape: "arbitrage", revision_de: v.id, motif: com, propose_par: null, propose_le: null, valide_par: null, valide_le: null, cloture_par: null, cloture_le: null }), true);
+    BU.ver.push(n); buJournalLocal("budget_versions", n, "insert");
+    BU.contrib.filter(function (x) { return x.version_id === v.id; }).forEach(function (x) { BU.contrib.push(Object.assign({}, x, { id: buNouvelId(BU.contrib), version_id: id })); });
+    buLignes(v).forEach(function (x) { BU.lig.push(Object.assign(JSON.parse(JSON.stringify(x)), { id: buNouvelId(BU.lig), version_id: id })); });
+    buActivite(v).forEach(function (x) { BU.act.push(Object.assign(JSON.parse(JSON.stringify(x)), { id: buNouvelId(BU.act), version_id: id })); });
+    buRhDe(v).forEach(function (x) { BU.rh.push(Object.assign(JSON.parse(JSON.stringify(x)), { id: buNouvelId(BU.rh), version_id: id })); });
+  }
+  else throw new Error("Action inconnue : " + action + ".");
+  BU.journal.unshift({ id: Date.now() + Math.random(), objet: "etape", cle: action, dossier: v.dossier, version_id: n ? n.id : v.id, action: action, avant: null, apres: { service: service || null }, commentaire: com, par: buMoi(), le: new Date().toISOString() });
+  return n ? n.id : v.id;
+}
+function buEtape(versions, action, service, com) {
+  var ok = 0, err = [];
+  var suite = Promise.resolve();
+  versions.forEach(function (v) { suite = suite.then(function () {
+    var p = enLigne() ? lireBase(ZCLIENT.rpc("budget_etape", { p_version: v.id, p_action: action, p_service: service || null, p_commentaire: com || "" })) : Promise.resolve().then(function () { return buEtapeLocal(v, action, service, com); });
+    return p.then(function () { ok++; }, function (e) { err.push(nomResidence(v.dossier) + " : " + (enLigne() ? messageErreur(e) : e.message)); });
+  }); });
+  return suite.then(buRecharger).then(function () { majContenu(); return { ok: ok, erreurs: err }; });
+}
+
+/* ---------- Éléments communs des pages ---------- */
+function buEur(c) { return c === null || c === undefined ? "–" : eur(c / 100); }
+function buPast(t) { return '<span class="pastille ' + t[1] + '">' + esc(t[0]) + "</span>"; }
+function buLibEtape(e) { var x = BU_ETAPES.find(function (y) { return y[0] === e; }); return x ? x[1] : e; }
+function buAujourdhui() { return new Date().toISOString().slice(0, 10); }
+function buEnRetard(c) { return c && c.echeance && c.echeance < buAujourdhui() && c.statut !== "depose" && c.statut !== "force"; }
+function buChamp(id, lib, val, attr) { return '<label class="champ-aj"><span>' + esc(lib) + '</span><input id="' + id + '" value="' + esc(val === null || val === undefined ? "" : val) + '" ' + (attr || "") + " " + LO_CHAMP + "></label>"; }
+function buSelect(id, lib, opts, val) { return '<label class="champ-aj"><span>' + esc(lib) + '</span><select id="' + id + '" ' + LO_CHAMP + ">" + loOptions(opts, val) + "</select></label>"; }
+function buZone(id, lib, val) { return '<label class="champ-aj"><span>' + esc(lib) + '</span><textarea id="' + id + '" rows="3" maxlength="2000" ' + LO_CHAMP + ">" + esc(val || "") + "</textarea></label>"; }
+function buMontantSaisi(txt) { var t = String(txt === null || txt === undefined ? "" : txt).replace(/[\s  €]/g, "").replace(",", "."); if (t === "" || t === "-") return 0; if (!/^-?\d+(\.\d{1,2})?$/.test(t)) return null; return Math.round(parseFloat(t) * 100); }
+function buAffMontant(c) { var e = c / 100, d = Math.round(e) === e ? 0 : 2; return e.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\u202f|\u00a0/g, " "); }
+function buEnteteCampagne(p, titre, sous, outils) {
+  var c = buCampagneCourante(), opts = BU.camp.map(function (x) { return [x.id, x.libelle + (x.statut === "close" ? " (close)" : "")]; });
+  var sel = BU.camp.length > 1 ? '<label class="champ-aj" style="min-width:200px"><span>Campagne</span><select id="bu-camp">' + loOptions(opts, c ? c.id : "") + "</select></label>" : "";
+  return enTete(titre, p, (c ? "Campagne « " + c.libelle + " »" : "Aucune campagne") + (sous ? ". " + sous : ""), sel + (outils || ""));
+}
+function buBrancherCampagne() { var s = el("bu-camp"); if (s) s.addEventListener("change", function () { etat.buCamp = +s.value; BU.brouillon = null; majContenu(); }); }
+function buSansCampagne(h, p) {
+  h += '<div class="bloc vide-etat"><h2>Aucune campagne budgétaire</h2><p>Le contrôle de gestion ouvre une campagne (exercice budgété et calendrier), puis le budget de chaque société : le logiciel le pré-remplit à partir du réel N-1 retraité, des hypothèses et des modules (loyers, FEES, masse salariale).</p>' +
+    (buCdg() && buMigration() ? '<button class="btn btn-principal" id="bu-camp-nv">Nouvelle campagne</button>' : "") + "</div>";
+  el("contenu").innerHTML = h; var b = el("bu-camp-nv"); if (b) b.addEventListener("click", function () { buModaleCampagne(null); });
+}
+function buDossiersCampagne(p, c) { return p.dossiers.filter(function (d) { return !residence(d) || !residence(d).archivee; }); }
+function buModaleCampagne(c) {
+  var e = c ? c.echeances || {} : {}, dm = D.meta.dernier_mois_importe, def = buDecaler(dm, 12 - (+dm.slice(5, 7) - 10 + 12) % 12);
+  var M = loModale("bu-mod-camp", c ? "Modifier la campagne" : "Nouvelle campagne budgétaire", "Le budget de chaque société suit son propre exercice : celui qui commence dans les 12 mois à partir du mois de départ.",
+    buChamp("bu-c-lib", "Libellé (vide : « Budget » et les années)", c ? c.libelle : "", 'maxlength="80"') + buChamp("bu-c-debut", "Mois de départ (AAAA-MM)", c ? c.debut : def, c ? "disabled" : 'placeholder="2026-10"') +
+    '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">' + [["contributions", "Date limite des contributions"], ["revue_dr", "Date limite de la revue DR"], ["arbitrage", "Date limite de l’arbitrage"], ["validation", "Date limite de la validation"]]
+      .map(function (x) { return buChamp("bu-c-" + x[0], x[1], e[x[0]] || "", 'type="date"'); }).join("") + "</div>" +
+    (c ? buSelect("bu-c-statut", "Statut", [["ouverte", "Ouverte"], ["close", "Close (plus d’ouverture de budget)"]], c.statut) : "") + buZone("bu-c-com", "Commentaire", c ? c.commentaire : ""));
+  M.ok(function () {
+    var debut = c ? c.debut : normaliserMois(el("bu-c-debut").value) || "", lib = el("bu-c-lib").value.trim() || (debut ? "Budget " + debut.slice(0, 4) + "-" + (+debut.slice(0, 4) + 1) : ""), ech = {};
+    ["contributions", "revue_dr", "arbitrage", "validation"].forEach(function (k) { var v = el("bu-c-" + k).value; if (v) ech[k] = v; });
+    if (!lib) return M.erreur("Le libellé est obligatoire."); if (!/^\d{4}-\d{2}$/.test(debut)) return M.erreur("Mois de départ au format AAAA-MM.");
+    var row = { libelle: lib, debut: debut, echeances: ech, commentaire: el("bu-c-com").value.trim(), statut: c ? el("bu-c-statut").value : "ouverte" };
+    buAgir(function () { return c ? lireBase(ZCLIENT.from("budget_campagnes").update(row).eq("id", c.id)) : lireBase(ZCLIENT.from("budget_campagnes").insert(row).select("id")).then(function (x) { if (x && x[0]) etat.buCamp = +x[0].id; }); },
+      function () { if (!buCdg()) throw new Error("Seul le contrôle de gestion gère les campagnes.");
+        if (c) { var av = JSON.parse(JSON.stringify(c)); Object.assign(c, row); buTrace(c); buJournalLocal("budget_campagnes", c, "update", av); }
+        else { var n = buTrace(Object.assign({ id: buNouvelId(BU.camp) }, row), true); BU.camp.push(n); etat.buCamp = n.id; buJournalLocal("budget_campagnes", n, "insert"); } })
+      .then(M.fermer).catch(function (er) { M.erreur(messageErreur(er)); });
+  });
+}
+function buModaleTexte(titre, sous, lib, obligatoire, ok, defaut) {
+  var M = loModale("bu-mod-txt", titre, sous, buZone("bu-t-txt", lib, defaut || ""), ok);
+  el("bu-t-txt").focus();
+  return new Promise(function (res) { M.ok(function () { var t = el("bu-t-txt").value.trim(); if (obligatoire && !t) return M.erreur("Ce texte est obligatoire."); M.fermer(); res(t); }); });
+}
+function buResultatAction(r, quoi) {
+  var t = r.ok ? quoi + " : " + r.ok + " société" + (r.ok > 1 ? "s" : "") + "." : "";
+  if (r.erreurs && r.erreurs.length) t += (t ? " " : "") + "Refusé pour " + r.erreurs.length + " : " + r.erreurs.slice(0, 5).join(" ; ") + (r.erreurs.length > 5 ? "…" : "");
+  if (t) alert(t);
+}
+
+/* ---------- Page : pilotage de campagne ---------- */
+PAGES.bu_pilotage = function (p) {
+  var cdg = buCdg(), c = buCampagneCourante();
+  var outils = cdg && buMigration() ? '<button class="btn-petit" id="bu-camp-nv2">Nouvelle campagne</button>' + (c ? ' <button class="btn-petit" id="bu-camp-mod">Modifier la campagne</button>' : "") : "";
+  var h = buEnteteCampagne(p, "Pilotage de campagne", "Avancement par société et par service", outils);
+  if (!buMigration()) { el("contenu").innerHTML = h + buBlocMigration(); return; }
+  if (!c) return buSansCampagne(h, p);
+  var ds = buDossiersCampagne(p, c), vs = ds.map(function (d) { return buVersionCourante(c.id, d); });
+  var n = function (f) { return vs.filter(function (v) { return v && f(v); }).length; }, retards = 0;
+  vs.forEach(function (v) { if (v && v.statut === "travail") BU_SERVICES.forEach(function (s) { if (buEnRetard(buContrib(v, s[0]))) retards++; }); });
+  h += '<div class="ruban">' + carte("Sociétés", nb(ds.length), n(function () { return true; }) + " budget" + (n(function () { return true; }) > 1 ? "s" : "") + " ouvert" + (n(function () { return true; }) > 1 ? "s" : "")) +
+    carte("En contributions", nb(n(function (v) { return v.statut === "travail" && (v.etape === "contributions" || v.etape === "revue_dr"); })), "Saisie par les services, revue DR") +
+    carte("À arbitrer ou à valider", nb(n(function (v) { return v.etape === "arbitrage" || v.statut === "proposee"; })), "Contrôle de gestion, puis direction") +
+    carte("Validés", nb(n(function (v) { return v.statut === "validee"; })), n(function (v) { return v.etape === "close"; }) + " clos (référence de l’exercice)") +
+    carte("Contributions en retard", nb(retards), "Date limite dépassée") + "</div>";
+  var mesN = BU.notif.filter(function (x) { return x.email === buMoi() && !x.lu; });
+  if (mesN.length) h += '<div class="bloc"><div class="bloc-tete"><h2>Mes notifications (' + nb(mesN.length) + ')</h2><button class="btn-petit" id="bu-notif-lu">Tout marquer comme lu</button></div><table class="tab"><tbody>' +
+    mesN.slice(0, 15).map(function (x) { return "<tr><td>" + esc(dateHeure(x.le)) + "</td><td>" + esc(x.dossier ? nomResidence(x.dossier) : "") + "</td><td><b>" + esc(x.objet) + '</b><br><small class="mut">' + esc(x.texte) + "</small></td></tr>"; }).join("") + "</tbody></table></div>";
+  var actions = cdg ? '<div class="aj-nvcompte" style="gap:8px;flex-wrap:wrap">' + [["ouvrir", "Ouvrir les budgets manquants"], ["lancer", "Lancer les contributions"], ["proposer", "Proposer à la validation"], ["cloturer", "Clôturer les budgets validés"]]
+    .map(function (x) { return '<button class="btn-petit" data-bu-masse="' + x[0] + '">' + esc(x[1]) + "</button>"; }).join("") + '<label class="pr-coche"><input type="checkbox" id="bu-saison"' + (etat.buSaison === "lineaire" ? " checked" : "") + "> Saisonnalité linéaire à l’ouverture (sinon celle du réel N-1)</label></div>" : "";
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Avancement par société</h2><span class="legende">Échéances : contributions ' + esc(c.echeances.contributions ? dateFr(c.echeances.contributions) : "non fixée") + ", revue DR " + esc(c.echeances.revue_dr ? dateFr(c.echeances.revue_dr) : "non fixée") + ", validation " + esc(c.echeances.validation ? dateFr(c.echeances.validation) : "non fixée") + "</span></div>" + actions +
+    '<div class="defile"><table class="tab"><thead><tr><th>Société</th><th>Exercice budgété</th><th>Version</th><th>Statut</th><th>Étape</th>' + BU_SERVICES.map(function (s) { return "<th>" + s[1] + "</th>"; }).join("") + "<th>Actions</th></tr></thead><tbody>";
+  ds.slice().sort(loTriNom).forEach(function (d) {
+    var v = buVersionCourante(c.id, d), ex = buExercice(d, c.debut);
+    if (!v) { h += "<tr><td><b>" + esc(nomResidence(d)) + "</b></td><td>" + esc(moisCourt(ex.debut) + " → " + moisCourt(buDecaler(ex.debut, ex.n - 1))) + '</td><td colspan="' + (3 + BU_SERVICES.length) + '" class="mut">Budget non ouvert</td><td>' + (cdg ? '<button class="btn-petit" data-bu-ouvrir="' + esc(d) + '">Ouvrir</button>' : "") + "</td></tr>"; return; }
+    var act = [];
+    if (cdg && v.statut === "travail" && v.etape === "ouverture") act.push(["lancer", "Lancer"]);
+    if (cdg && v.statut === "travail" && v.etape !== "ouverture") act.push(["forcer", "Forcer"], ["relancer", "Relancer"]);
+    if (cdg && v.statut === "travail" && v.etape === "arbitrage") act.push(["proposer", "Proposer"]);
+    if (cdg && v.statut === "validee" && v.etape === "cloture") act.push(["cloturer", "Clôturer"]);
+    if (cdg && v.statut === "validee") act.push(["rouvrir", "Rouvrir"]);
+    h += '<tr><td><b>' + esc(nomResidence(d)) + "</b></td><td>" + esc(moisCourt(v.mois_debut) + " → " + moisCourt(v.mois_fin)) + "</td><td>n° " + v.numero + (v.revision_de ? ' <small class="mut">(révision)</small>' : "") + "</td><td>" + buPast(BU_STATUTS[v.statut]) + "</td><td>" + esc(buLibEtape(v.etape)) + "</td>" +
+      BU_SERVICES.map(function (s) { var x = buContrib(v, s[0]); if (!x) return "<td></td>"; var r = buEnRetard(x) && v.statut === "travail";
+        return "<td>" + buPast(BU_CONTRIB[x.statut]) + (x.echeance ? '<br><small class="' + (r ? "" : "mut") + '"' + (r ? ' style="color:var(--erreur);font-weight:600"' : "") + ">" + (r ? "en retard, " : "") + esc(dateFr(x.echeance)) + "</small>" : "") + "</td>"; }).join("") +
+      '<td class="aj-lig-actions"><button class="btn-petit" data-bu-voir="' + esc(d) + '">Saisie</button> ' + act.map(function (a) { return '<button class="btn-petit" data-bu-act="' + a[0] + '" data-v="' + v.id + '">' + esc(a[1]) + "</button>"; }).join(" ") + "</td></tr>";
+  });
+  h += "</tbody></table></div></div>";
+  h += buBlocJournal(ds, c, 30);
+  el("contenu").innerHTML = h; buBrancherCampagne();
+  var nv = el("bu-camp-nv2"); if (nv) nv.addEventListener("click", function () { buModaleCampagne(null); });
+  var md = el("bu-camp-mod"); if (md) md.addEventListener("click", function () { buModaleCampagne(c); });
+  var sa = el("bu-saison"); if (sa) sa.addEventListener("change", function () { etat.buSaison = sa.checked ? "lineaire" : "n1"; });
+  var lu = el("bu-notif-lu"); if (lu) lu.addEventListener("click", function () { buAgir(function () { return lireBase(ZCLIENT.from("budget_notifications").update({ lu: true }).eq("email", D.enLigne.email).eq("lu", false)); }, function () { mesN.forEach(function (x) { x.lu = true; }); }).catch(buEchec); });
+  document.querySelectorAll("[data-bu-ouvrir]").forEach(function (b) { b.addEventListener("click", function () { b.disabled = true; buOuvrir(c.id, [b.dataset.buOuvrir], { saison: etat.buSaison }).then(function (r) { if (r.erreurs.length) alert(r.erreurs.join("\n")); }).catch(buEchec); }); });
+  document.querySelectorAll("[data-bu-voir]").forEach(function (b) { b.addEventListener("click", function () { if (etat.perim !== b.dataset.buVoir) { etat.perim = b.dataset.buVoir; session("perim", b.dataset.buVoir); } allerA("budgets", "bu_saisie"); }); });
+  document.querySelectorAll("[data-bu-act]").forEach(function (b) { b.addEventListener("click", function () { var v = BU.V[+b.dataset.v]; buActionVersion([v], b.dataset.buAct); }); });
+  document.querySelectorAll("[data-bu-masse]").forEach(function (b) { b.addEventListener("click", function () {
+    var a = b.dataset.buMasse;
+    if (a === "ouvrir") { var manquants = ds.filter(function (d) { return !buVersionsDe(c.id, d).length; }); if (!manquants.length) return alert("Tous les budgets du périmètre sont ouverts.");
+      b.disabled = true; b.textContent = "Ouverture de " + manquants.length + " budget" + (manquants.length > 1 ? "s" : "") + "…";
+      return buOuvrir(c.id, manquants, { saison: etat.buSaison }).then(function (r) { buResultatAction({ ok: r.faits.length, erreurs: r.erreurs }, "Budgets ouverts"); }).catch(buEchec); }
+    var cibles = vs.filter(function (v) { return v && (a === "lancer" ? v.statut === "travail" && v.etape === "ouverture" : a === "proposer" ? v.statut === "travail" && v.etape === "arbitrage" : v.statut === "validee" && v.etape === "cloture"); });
+    if (!cibles.length) return alert("Aucune société à cette étape dans le périmètre.");
+    buEtape(cibles, a, null, "").then(function (r) { buResultatAction(r, b.textContent); }).catch(buEchec);
+  }); });
+};
+function buActionVersion(vs, a) {
+  if (a === "forcer" || a === "relancer") {
+    var M = loModale("bu-mod-forcer", a === "forcer" ? "Forcer une contribution" : "Relancer un service", a === "forcer" ? "Le contrôle de gestion reprend la main sur un service en retard (il peut ensuite saisir à sa place). Motif obligatoire." : "Une notification est envoyée aux personnes du service sur cette société.",
+      buSelect("bu-f-s", "Service", BU_SERVICES.map(function (s) { return [s[0], BU_ROLES[s[0]]]; }), "rm") + buZone("bu-f-m", a === "forcer" ? "Motif" : "Message", ""), a === "forcer" ? "Forcer" : "Relancer");
+    return M.ok(function () { var s = el("bu-f-s").value, m = el("bu-f-m").value.trim(); if (a === "forcer" && !m) return M.erreur("Motif obligatoire.");
+      M.fermer(); buEtape(vs, a, s, m).then(function (r) { if (r.erreurs.length) alert(r.erreurs.join("\n")); }).catch(buEchec); });
+  }
+  if (a === "rouvrir" || a === "renvoyer" || a === "reprendre" || a === "arbitrer")
+    return buModaleTexte({ rouvrir: "Rouvrir le budget validé", renvoyer: "Renvoyer au contrôle de gestion", reprendre: "Reprendre la version proposée", arbitrer: "Passer à l’arbitrage" }[a],
+      { rouvrir: "Une nouvelle version de travail est créée, copiée de la version validée ; celle-ci reste la référence jusqu’à la validation de la nouvelle.", renvoyer: "La version revient en arbitrage.", reprendre: "La version revient en arbitrage.", arbitrer: "Force le passage à l’étape d’arbitrage (services ou revue DR en retard)." }[a],
+      a === "rouvrir" || a === "arbitrer" ? "Motif (obligatoire)" : "Commentaire (obligatoire)", true, "Confirmer")
+      .then(function (t) { return buEtape(vs, a, null, t); }).then(function (r) { if (r.erreurs.length) alert(r.erreurs.join("\n")); }).catch(buEchec);
+  return buEtape(vs, a, null, "").then(function (r) { if (r.erreurs.length) alert(r.erreurs.join("\n")); }).catch(buEchec);
+}
+function buBlocJournal(ds, c, n) {
+  var ids = {}; BU.ver.forEach(function (v) { if (v.campagne_id === c.id && ds.indexOf(v.dossier) >= 0) ids[v.id] = 1; });
+  var J = BU.journal.filter(function (j) { return (j.version_id && ids[j.version_id]) || (!j.dossier && (j.objet === "budget_campagnes" || j.objet === "budget_hypotheses" || j.objet === "budget_parametres" || j.objet === "budget_blocs")); }).slice(0, n);
+  if (!J.length) return "";
+  var lib = function (j) {
+    if (j.objet === "etape") return "Étape : " + j.action + (j.apres && j.apres.service ? " (" + j.apres.service.toUpperCase() + ")" : "");
+    var x = j.apres || j.avant || {}, t = { budget_lignes: "Ligne " + (x.compte || ""), budget_activite: "Activité " + (x.segment || ""), budget_rh: "Masse salariale " + (x.poste || ""), budget_versions: "Version " + (x.numero || ""),
+      budget_contributions: "Contribution " + String(x.service || "").toUpperCase(), budget_campagnes: "Campagne", budget_hypotheses: "Hypothèse " + (x.code || ""), budget_arbitrages: "Arbitrage", budget_parametres: "Paramètres", budget_blocs: "Bloc " + (x.code || "") }[j.objet] || j.objet;
+    var av = j.avant && j.apres && j.avant.montants && j.apres.montants ? " : " + buEur(buTotal(j.avant.montants.map(Number))) + " → " + buEur(buTotal(j.apres.montants.map(Number))) : "";
+    return t + " (" + ({ insert: "création", update: "modification", delete: "suppression" }[j.action] || j.action) + ")" + av;
+  };
+  return '<div class="bloc"><div class="bloc-tete"><h2>Journal des modifications</h2><span class="legende">Auteur, date, ancienne et nouvelle valeur, commentaire : tout est tracé par la base et rien ne s’efface.</span></div><div class="defile"><table class="tab"><thead><tr><th>Date</th><th>Auteur</th><th>Société</th><th>Objet</th><th>Commentaire</th></tr></thead><tbody>' +
+    J.map(function (j) { return "<tr><td>" + esc(dateHeure(j.le)) + "</td><td>" + esc(j.par || "") + "</td><td>" + esc(j.dossier ? nomResidence(j.dossier) : "") + "</td><td>" + esc(lib(j)) + '</td><td class="mut">' + esc(j.commentaire || "") + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+}
+
+/* ---------- Page : saisie ---------- */
+function buOngletsSaisie(v) {
+  var L = buLignes(v), o = [["ACTIVITE", "Activité"]];
+  BU.blocs.forEach(function (b) { if (b.code === "ACTIVITE") return; o.push([b.code, b.libelle]); });
+  if (L.some(function (l) { return !(l.bloc || buBlocDe(l.compte, l.ligne_cr)); })) o.push(["_NC", "Non classés"]);
+  o.push(["_TOUS", "Tous les comptes"]);
+  return o;
+}
+function buKpi(v) {
+  var X = buDonnees(v), R = X.cr, ca = R.CA, eb = R.EBITDA, msc = buRatioMsCa(X), vols = X.vols ? buTotal(X.vols) : null, un = X.unites ? buTotal(X.unites) : null, cah = X.caHeb ? buTotal(X.caHeb) : null;
+  var refL = {}; X.lignes.forEach(function (l) { if (l.reference !== null) { var code = l.ligne_cr || buLigneDe(l.compte); if (code) refL[code] = (refL[code] || 0) + buSolde(l.compte, l.reference); } });
+  var RR = calcLignes(D.lignes_ebitda, refL), evo = function (a, b) { return a === null || a === undefined || !b ? "" : "N-1 : " + eur(b / 100) + " (" + (a >= b ? "+" : "") + pct1((a - b) / Math.abs(b)) + ")"; };
+  return '<div class="ruban">' + carte("CA budgété", valeurUnite(buEur(ca)), evo(ca, RR.CA), false, { t: "bucr", c: "CA", v: [v.id] }) + carte("EBITDA budgété", valeurUnite(buEur(eb)), evo(eb, RR.EBITDA), false, { t: "bucr", c: "EBITDA", v: [v.id] }) +
+    carte("EBITDA en % du CA", ca ? pct1(eb / ca) : "–", RR.CA ? "N-1 : " + pct1(RR.EBITDA / RR.CA) : "") +
+    carte("Taux d’occupation", vols !== null && un ? pct1(vols / un) : "–", "Unités vendues ÷ unités disponibles") + carte("Prix moyen", vols ? valeurUnite(eur(cah / 100 / vols)) : "–", "CA des segments ÷ unités vendues") +
+    carte("RevPAR", un ? valeurUnite(eur(cah / 100 / un)) : "–", "CA des segments ÷ unités disponibles") + carte("Masse salariale / CA", msc === null ? "–" : pct1(msc), "Frais de personnel ménage, hébergement et restauration") + "</div>";
+}
+PAGES.bu_saisie = function (p) {
+  var c = buCampagneCourante(), h = buEnteteCampagne(p, "Saisie du budget", "Grille compte × mois, par bloc du compte de résultat de gestion");
+  if (!buMigration()) { el("contenu").innerHTML = h + buBlocMigration(); return; }
+  if (!c) return buSansCampagne(h, p);
+  if (p.type !== "residence") {
+    h += '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>La saisie se fait société par société. Choisissez une société ci-dessous (ou dans le ruban) ; le compte de résultat budgété consolide le groupe.</div></div>';
+    h += '<div class="bloc"><div class="defile"><table class="tab"><thead><tr><th>Société</th><th>Version</th><th>Statut</th><th>Étape</th><th class="num">CA budgété</th><th class="num">EBITDA budgété</th><th></th></tr></thead><tbody>' +
+      p.dossiers.slice().sort(loTriNom).map(function (d) { var v = buVersionCourante(c.id, d), R = v ? buDonnees(v).cr : null;
+        return '<tr class="cliquable" data-bu-d="' + esc(d) + '"><td><b>' + esc(nomResidence(d)) + "</b></td>" + (v ? "<td>n° " + v.numero + "</td><td>" + buPast(BU_STATUTS[v.statut]) + "</td><td>" + esc(buLibEtape(v.etape)) + '</td><td class="num">' + buEur(R.CA) + '</td><td class="num">' + buEur(R.EBITDA) + "</td>" : '<td colspan="5" class="mut">Budget non ouvert</td>') + '<td><button class="btn-petit">Saisir</button></td></tr>'; }).join("") + "</tbody></table></div></div>";
+    el("contenu").innerHTML = h; buBrancherCampagne();
+    document.querySelectorAll("[data-bu-d]").forEach(function (tr) { tr.addEventListener("click", function () { choisir(tr.dataset.buD); }); });
+    return;
+  }
+  var d = p.id, vs = buVersionsDe(c.id, d);
+  if (!vs.length) { el("contenu").innerHTML = h + '<div class="bloc vide-etat"><h2>Budget non ouvert</h2><p>Le contrôle de gestion ouvre le budget de la société dans le pilotage de campagne : il est alors pré-rempli à partir du réel N-1 retraité.</p>' +
+    (buCdg() ? '<button class="btn btn-principal" id="bu-ouv1">Ouvrir le budget de ' + esc(nomResidence(d)) + "</button>" : "") + "</div>"; buBrancherCampagne();
+    var o1 = el("bu-ouv1"); if (o1) o1.addEventListener("click", function () { o1.disabled = true; buOuvrir(c.id, [d], { saison: etat.buSaison }).then(function (r) { if (r.erreurs.length) alert(r.erreurs.join("\n")); }).catch(buEchec); }); return; }
+  var v = BU.V[etat.buVersion] && BU.V[etat.buVersion].dossier === d && BU.V[etat.buVersion].campagne_id === c.id ? BU.V[etat.buVersion] : buVersionCourante(c.id, d);
+  etat.buVersion = v.id;
+  if (BU.brouillon && BU.brouillon.vid !== v.id) BU.brouillon = null;
+  var onglets = buOngletsSaisie(v); if (!onglets.some(function (o) { return o[0] === etat.buBloc; })) etat.buBloc = "CA";
+  var mes = buMesRoles(), deposables = BU_SERVICES.filter(function (s) { var x = buContrib(v, s[0]); return v.statut === "travail" && buARole(s[0]) && x && (x.statut === "en_cours" || x.statut === "renvoye") && (v.etape === "contributions" || (s[0] === "dr" && v.etape === "revue_dr")); });
+  var aRecalc = v.statut === "travail" ? buARecalculer(v) : [];
+  h += '<div class="bloc bu-etat"><div class="aj-nvcompte" style="gap:12px;flex-wrap:wrap;align-items:center">' +
+    (vs.length > 1 ? '<label class="champ-aj"><span>Version</span><select id="bu-ver">' + loOptions(vs.map(function (x) { return [x.id, "n° " + x.numero + " · " + BU_STATUTS[x.statut][0]]; }), v.id) + "</select></label>" : "<div><b>Version n° " + v.numero + "</b></div>") +
+    "<div>" + buPast(BU_STATUTS[v.statut]) + " " + esc(buLibEtape(v.etape)) + '</div><div class="mut">Exercice ' + esc(moisCourt(v.mois_debut) + " → " + moisCourt(v.mois_fin)) + " (" + v.nb_mois + " mois)</div>" +
+    '<div class="mut">' + BU_SERVICES.map(function (s) { var x = buContrib(v, s[0]); return s[1] + " : " + (x ? BU_CONTRIB[x.statut][0].toLowerCase() : "–"); }).join(" · ") + "</div>" +
+    '<div class="mut">Vos rôles : ' + esc(mes.length ? mes.map(function (r) { return BU_ROLES[r]; }).join(", ") : "aucun (lecture seule)") + "</div>" +
+    deposables.map(function (s) { return '<button class="btn btn-principal" data-bu-dep="' + s[0] + '">Déposer ma contribution ' + s[1] + "</button>"; }).join("") +
+    (aRecalc.length && buCdg() ? '<button class="btn-petit" id="bu-recalc">Recalculer ' + aRecalc.length + " ligne" + (aRecalc.length > 1 ? "s" : "") + "</button>" : "") +
+    '<button class="btn-petit" id="bu-xl-exp">Exporter le modèle Excel</button>' + (v.statut === "travail" ? '<label class="btn-petit" style="cursor:pointer">Importer un modèle<input type="file" id="bu-xl-imp" accept=".xlsx,.xls" hidden></label>' : "") + "</div>" +
+    (v.revision_de ? '<p class="legende">Révision de la version n° ' + (BU.V[v.revision_de] ? BU.V[v.revision_de].numero : "?") + " : " + esc(v.motif) + "</p>" : "") + "</div>";
+  h += buKpi(v);
+  h += '<div class="segment" role="tablist" style="flex-wrap:wrap;margin:6px 0 12px">' + onglets.map(function (o) { return '<button role="tab" data-bu-bloc="' + o[0] + '" class="' + (o[0] === etat.buBloc ? "actif" : "") + '" aria-selected="' + (o[0] === etat.buBloc) + '">' + esc(o[1]) + "</button>"; }).join("") + "</div>";
+  if (etat.buBloc === "ACTIVITE") h += buHtmlActivite(v);
+  else { if (etat.buBloc === "PERSONNEL") h += buHtmlRh(v); h += buHtmlGrille(v, etat.buBloc); }
+  el("contenu").innerHTML = h; buBrancherCampagne();
+  var sv = el("bu-ver"); if (sv) sv.addEventListener("change", function () { etat.buVersion = +sv.value; BU.brouillon = null; majContenu(); });
+  document.querySelectorAll("[data-bu-bloc]").forEach(function (b) { b.addEventListener("click", function () { if (BU.brouillon && Object.keys(BU.brouillon.lignes).length && !confirm("Abandonner les modifications non enregistrées ?")) return; BU.brouillon = null; etat.buBloc = b.dataset.buBloc; majContenu(); }); });
+  document.querySelectorAll("[data-bu-dep]").forEach(function (b) { b.addEventListener("click", function () { buModaleTexte("Déposer la contribution " + b.dataset.buDep.toUpperCase(), "Votre partie est transmise au contrôle de gestion ; vous ne pourrez plus la modifier sauf renvoi.", "Commentaire (facultatif)", false, "Déposer")
+    .then(function (t) { return buEtape([v], "deposer", b.dataset.buDep, t); }).then(function (r) { if (r.erreurs.length) alert(r.erreurs.join("\n")); }).catch(buEchec); }); });
+  var rc = el("bu-recalc"); if (rc) rc.addEventListener("click", function () { rc.disabled = true; buRecalculer(v).catch(buEchec); });
+  el("bu-xl-exp").addEventListener("click", function () { buExporterModele(v); });
+  var im = el("bu-xl-imp"); if (im) im.addEventListener("change", function () { if (im.files[0]) buImporterModele(v, im.files[0]); });
+  if (etat.buBloc === "ACTIVITE") buBrancherActivite(v); else { if (etat.buBloc === "PERSONNEL") buBrancherRh(v); buBrancherGrille(v); }
+};
+
+/* Grille compte × mois */
+function buLignesOnglet(v, bloc) {
+  var L = buLignes(v).slice(), ordre = {}; D.lignes_ebitda.forEach(function (l, i) { ordre[l.code] = i; });
+  if (BU.brouillon) Object.keys(BU.brouillon.lignes).forEach(function (c) { if (!L.some(function (l) { return l.compte === c; })) L.push(BU.brouillon.lignes[c]); });
+  return L.filter(function (l) { var b = l.bloc || buBlocDe(l.compte, l.ligne_cr); return bloc === "_TOUS" || (bloc === "_NC" ? !b : b === bloc); })
+    .map(function (l) { return BU.brouillon && BU.brouillon.lignes[l.compte] ? Object.assign({}, l, BU.brouillon.lignes[l.compte]) : l; })
+    .sort(function (a, b) { var x = ordre[a.ligne_cr || buLigneDe(a.compte)], y = ordre[b.ligne_cr || buLigneDe(b.compte)]; x = x === undefined ? 1e6 : x; y = y === undefined ? 1e6 : y; return x - y || (a.compte < b.compte ? -1 : 1); });
+}
+function buHtmlGrille(v, bloc) {
+  var ms = buMoisVersion(v), L = buLignesOnglet(v, bloc), P = BU.param, q = (etat.buRech || "").toLowerCase(), ecarts = !!etat.buEcarts, b = buBloc(bloc);
+  var peut = function (l) { return buPeutSaisir(v, l.bloc || buBlocDe(l.compte, l.ligne_cr)) && l.mode !== "module"; };
+  var nModif = BU.brouillon ? Object.keys(BU.brouillon.lignes).length : 0, peutBloc = buPeutSaisir(v, bloc.charAt(0) === "_" ? null : bloc) || buCdg() && v.statut === "travail";
+  var h = '<div class="bloc"><div class="bloc-tete"><h2>' + esc(b ? b.libelle : bloc === "_NC" ? "Comptes non classés" : "Tous les comptes") + "</h2>" +
+    '<span class="legende">' + (b ? (b.automatique ? "Bloc calculé par un module (loyers, FEES) : modifiable par le contrôle de gestion seulement. " : "Saisi par : " + (b.roles.map(function (r) { return BU_ROLES[r]; }).join(", ") || "contrôle de gestion") + ". ") : "") +
+    "Cellules blanches : saisissables ; grises : calculées ou non autorisées ; rouges : écart significatif sans commentaire. Collez un bloc copié d’Excel dans une cellule.</span></div>" +
+    '<div class="aj-nvcompte" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="champ-aj"><span>Rechercher</span><input id="bu-rech" value="' + esc(etat.buRech || "") + '" placeholder="Compte ou libellé"></label>' +
+    '<label class="pr-coche"><input type="checkbox" id="bu-ecarts"' + (ecarts ? " checked" : "") + "> Seulement les écarts significatifs</label>" +
+    (peutBloc && bloc.charAt(0) !== "_" ? '<button class="btn-petit" id="bu-ajout">Ajouter un compte</button>' : "") +
+    (peutBloc || nModif ? '<button class="btn btn-principal" id="bu-sauver"' + (nModif ? "" : " disabled") + ">" + (nModif ? "Enregistrer " + nModif + " modification" + (nModif > 1 ? "s" : "") : "Aucune modification") + '</button><button class="btn-petit" id="bu-annuler"' + (nModif ? "" : " disabled") + ">Annuler</button>" : "") + "</div>";
+  var tot = ms.map(function () { return 0; }), totRef = 0, n = 0;
+  var rows = L.map(function (l) {
+    var t = buTotal(l.montants), sig = buEcartSignificatif(t, l.reference, P.seuil_commentaire_eur, P.seuil_variation_pct), lib = buLibCompte(l.compte), lc = l.ligne_cr || buLigneDe(l.compte), lcl = lc ? (anLigne(lc) || {}).libelle || lc : "non classé";
+    if (q && (l.compte + " " + lib + " " + lcl).toLowerCase().indexOf(q) < 0) return "";
+    if (ecarts && !sig) return "";
+    n++; l.montants.forEach(function (x, k) { tot[k] += x; }); totRef += l.reference || 0;
+    var ed = peut(l), rouge = sig && !String(l.commentaire || "").trim(), modif = BU.brouillon && BU.brouillon.lignes[l.compte];
+    var modeTxt = BU_MODES_COURT[l.mode] + (l.mode === "module" ? " " + ((l.params || {}).source || "") : "");
+    return '<tr class="' + (modif ? "bu-modif" : "") + '" data-bu-c="' + esc(l.compte) + '"><td class="bu-fixe"><b>' + esc(l.compte) + "</b> " + esc(lib) + '<br><small class="mut">' + esc(lcl) + "</small></td>" +
+      '<td><span class="pastille ' + (l.mode === "saisie" ? "att" : "ok") + '" title="' + esc(BU_MODES[l.mode]) + '">' + esc(modeTxt) + "</span></td>" +
+      l.montants.map(function (x, k) { return '<td class="num bu-cel' + (ed ? "" : " bu-gris") + (rouge ? " bu-rouge" : "") + '">' + (ed ? '<input data-k="' + k + '" value="' + esc(buAffMontant(x)) + '" inputmode="decimal" aria-label="' + esc(l.compte + " " + moisCourt(ms[k])) + '">' : buAffMontant(x)) + "</td>"; }).join("") +
+      '<td class="num"' + xa({ t: "bu", v: v.id, c: l.compte }) + ' id="bu-t-' + esc(l.compte) + '"><b>' + buEur(t) + '</b></td><td class="num mut">' + buEur(l.reference) + '</td><td class="num' + (rouge ? " bu-rouge-txt" : "") + '" id="bu-e-' + esc(l.compte) + '">' + (l.reference ? ((t - l.reference) >= 0 ? "+" : "") + pct1((t - l.reference) / Math.abs(l.reference)) : "") + "</td>" +
+      '<td class="bu-outils">' + (l.commentaire ? '<span title="' + esc(l.commentaire) + '">💬</span> ' : "") + (l.piece ? '<a href="' + esc(l.piece) + '" target="_blank" rel="noopener" title="Pièce jointe">📎</a> ' : "") +
+      (ed ? '<button class="btn-petit" data-bu-rec="' + esc(l.compte) + '" title="Recopier le premier mois à droite">⇉</button><button class="btn-petit" data-bu-rep="' + esc(l.compte) + '" title="Répartir un total annuel">Σ</button>' : "") +
+      (buPeutSaisir(v, l.bloc || buBlocDe(l.compte, l.ligne_cr)) ? '<button class="btn-petit" data-bu-lig="' + esc(l.compte) + '" title="Mode, commentaire, pièce jointe">✎</button>' : "") + "</td></tr>";
+  }).join("");
+  h += '<div class="defile"><table class="tab bu-grille"><thead><tr><th class="bu-fixe">Compte</th><th>Mode</th>' + ms.map(function (m) { return '<th class="num">' + esc(moisCourt(m)) + "</th>"; }).join("") +
+    '<th class="num">Total</th><th class="num">Réel N-1</th><th class="num">Écart</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="' + (ms.length + 6) + '" class="mut">Aucun compte.</td></tr>') +
+    '</tbody><tfoot><tr class="bu-total"><td class="bu-fixe"><b>Total (' + n + " compte" + (n > 1 ? "s" : "") + ")</b></td><td></td>" + tot.map(function (x) { return '<td class="num"><b>' + buAffMontant(x) + "</b></td>"; }).join("") +
+    '<td class="num"><b>' + buEur(buTotal(tot)) + '</b></td><td class="num mut">' + buEur(totRef) + '</td><td class="num">' + (totRef ? pct1((buTotal(tot) - totRef) / Math.abs(totRef)) : "") + "</td><td></td></tr></tfoot></table></div>" +
+    '<p class="legende" style="margin:8px 0 0">Montants en euros, sens naturel (charge et produit positifs). Le total renvoie au détail du calcul (formule et origine : saisie, hypothèse, driver, réel N-1). Une saisie au-delà de ' + eur(P.seuil_commentaire_eur / 100) + " ou de " + esc(String(P.seuil_commentaire_pct).replace(".", ",")) + " % d’écart avec le réel N-1 exige un commentaire.</p></div>";
+  return h;
+}
+function buBrouillonLigne(v, compte) {
+  BU.brouillon = BU.brouillon || { vid: v.id, lignes: {} };
+  if (!BU.brouillon.lignes[compte]) { var l = buLignes(v).find(function (x) { return x.compte === compte; }); BU.brouillon.lignes[compte] = JSON.parse(JSON.stringify(l)); }
+  return BU.brouillon.lignes[compte];
+}
+function buMajLigneAffichee(v, compte) {
+  var l = BU.brouillon.lignes[compte], t = buTotal(l.montants), tr = document.querySelector('tr[data-bu-c="' + compte.replace(/"/g, "") + '"]');
+  if (tr) tr.classList.add("bu-modif");
+  var te = el("bu-t-" + compte); if (te) te.innerHTML = "<b>" + buEur(t) + "</b>";
+  var ee = el("bu-e-" + compte); if (ee) ee.textContent = l.reference ? ((t - l.reference) >= 0 ? "+" : "") + pct1((t - l.reference) / Math.abs(l.reference)) : "";
+  var s = el("bu-sauver"), n = Object.keys(BU.brouillon.lignes).length;
+  if (s) { s.disabled = false; s.textContent = "Enregistrer " + n + " modification" + (n > 1 ? "s" : ""); var an = el("bu-annuler"); if (an) an.disabled = false; }
+  else planifierContenu();
+}
+function buSaisirCellule(v, compte, k, txt, input) {
+  var c = buMontantSaisi(txt); if (c === null) { if (input) input.classList.add("bu-invalide"); return false; }
+  if (input) input.classList.remove("bu-invalide");
+  var l = buBrouillonLigne(v, compte); if (l.montants[k] === c) return true;
+  l.montants[k] = c; if (l.mode !== "saisie" && l.mode !== "volume_prix") { l.params = Object.assign({}, l.params, { mode_initial: l.params.mode_initial || l.mode }); l.mode = "saisie"; }
+  buMajLigneAffichee(v, compte); return true;
+}
+function buBrancherGrille(v) {
+  var r = el("bu-rech"); if (r) r.addEventListener("input", function () { etat.buRech = r.value; var pos = r.selectionStart; majContenu(); var x = el("bu-rech"); if (x) { x.focus(); x.setSelectionRange(pos, pos); } });
+  var e = el("bu-ecarts"); if (e) e.addEventListener("change", function () { etat.buEcarts = e.checked; majContenu(); });
+  var inputs = Array.prototype.slice.call(document.querySelectorAll(".bu-grille input[data-k]"));
+  inputs.forEach(function (inp) {
+    var compte = inp.closest("tr").dataset.buC, k = +inp.dataset.k;
+    inp.addEventListener("focus", function () { inp.select(); });
+    inp.addEventListener("change", function () { buSaisirCellule(v, compte, k, inp.value, inp); });
+    inp.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); inp.blur(); var i = inputs.indexOf(inp), s = inputs[i + 1]; if (s) s.focus(); } });
+    inp.addEventListener("paste", function (ev) {
+      var t = (ev.clipboardData || window.clipboardData).getData("text"); if (!/[\t\n]/.test(t)) return;
+      ev.preventDefault();
+      var lignes = t.replace(/\r/g, "").replace(/\n$/, "").split("\n").map(function (x) { return x.split("\t"); }), trs = Array.prototype.slice.call(document.querySelectorAll(".bu-grille tbody tr[data-bu-c]")), i0 = trs.indexOf(inp.closest("tr")), err = 0;
+      lignes.forEach(function (cols, di) { var tr = trs[i0 + di]; if (!tr) return; cols.forEach(function (val, dk) { var x = tr.querySelector('input[data-k="' + (k + dk) + '"]'); if (!x) return; x.value = val.trim(); if (!buSaisirCellule(v, tr.dataset.buC, k + dk, val, x)) err++; }); });
+      if (err) alert(err + " valeur" + (err > 1 ? "s" : "") + " non reconnue" + (err > 1 ? "s" : "") + " (nombre attendu).");
+    });
+  });
+  document.querySelectorAll("[data-bu-rec]").forEach(function (b) { b.addEventListener("click", function () { var l = buBrouillonLigne(v, b.dataset.buRec), x = l.montants[0];
+    l.montants = l.montants.map(function () { return x; }); if (l.mode !== "saisie") l.mode = "saisie"; majContenu(); }); });
+  document.querySelectorAll("[data-bu-rep]").forEach(function (b) { b.addEventListener("click", function () { buModaleRepartir(v, b.dataset.buRep); }); });
+  document.querySelectorAll("[data-bu-lig]").forEach(function (b) { b.addEventListener("click", function () { buModaleLigne(v, b.dataset.buLig); }); });
+  var s = el("bu-sauver"); if (s) s.addEventListener("click", function () { if (!BU.brouillon) return; s.disabled = true; var L = Object.keys(BU.brouillon.lignes).map(function (c) { return BU.brouillon.lignes[c]; });
+    buEnregistrerLignes(v, L).then(function () { BU.brouillon = null; majContenu(); }).catch(function (er) { s.disabled = false; alert(messageErreur(er)); }); });
+  var an = el("bu-annuler"); if (an) an.addEventListener("click", function () { BU.brouillon = null; majContenu(); });
+  var aj = el("bu-ajout"); if (aj) aj.addEventListener("click", function () { buModaleAjout(v); });
+}
+function buModaleRepartir(v, compte) {
+  var l = buBrouillonLigne(v, compte), base = (l.params || {}).base;
+  var M = loModale("bu-mod-rep", "Répartir un total annuel", compte + " " + buLibCompte(compte), buChamp("bu-r-tot", "Total de l’exercice (€)", buAffMontant(buTotal(l.montants)), 'inputmode="decimal"') +
+    buSelect("bu-r-sais", "Saisonnalité", [["n1", "Celle du réel N-1 du compte"], ["actuelle", "Celle des montants actuels"], ["lineaire", "Linéaire (parts égales)"]], base ? "n1" : "lineaire"), "Répartir");
+  M.ok(function () { var t = buMontantSaisi(el("bu-r-tot").value); if (t === null) return M.erreur("Montant non reconnu.");
+    var s = el("bu-r-sais").value, poids = s === "n1" && base ? base.map(function (x) { return Math.abs(x); }) : s === "actuelle" ? l.montants.map(function (x) { return Math.abs(x); }) : l.montants.map(function () { return 1; });
+    l.montants = buRepartir(t, poids); l.mode = "saisie"; M.fermer(); majContenu(); });
+}
+function buModaleLigne(v, compte) {
+  var l = buBrouillonLigne(v, compte), cdg = buCdg(), p = l.params || {};
+  var modes = [["saisie", BU_MODES.saisie], ["volume_prix", BU_MODES.volume_prix]];
+  if (p.base) modes.unshift(["reconduction", BU_MODES.reconduction]);
+  if (p.base && p.volume_ref) modes.push(["driver_cv", BU_MODES.driver_cv]);
+  if (buActivite(v).some(function (a) { return a.compte === compte; })) modes.push(["driver_ca", BU_MODES.driver_ca]);
+  if (l.mode === "module") modes.push(["module", BU_MODES.module]);
+  var M = loModale("bu-mod-lig", compte + " " + buLibCompte(compte), "Mode de calcul (choisi par le contrôle de gestion), commentaire et pièce jointe",
+    buSelect("bu-l-mode", "Mode de calcul", modes, l.mode) + (cdg ? "" : '<p class="legende">Seul le contrôle de gestion change le mode ; une saisie fait passer la ligne en « Saisie ».</p>') +
+    buSelect("bu-l-sais", "Saisonnalité (reconduction)", [["n1", "Réel N-1 mois par mois"], ["lineaire", "Linéaire"]], p.saison || "n1") +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + buChamp("bu-l-vol", "Volumes par mois (volume × prix), séparés par ;", (p.volumes || []).join(";"), "") + buChamp("bu-l-pu", "Prix unitaire (€)", p.pu ? buAffMontant(p.pu) : "", 'inputmode="decimal"') + "</div>" +
+    buZone("bu-l-com", "Commentaire (obligatoire au-delà du seuil d’écart)", l.commentaire) + buChamp("bu-l-piece", "Pièce jointe : lien (Zeendoc, SharePoint…)", l.piece, 'placeholder="https://…"'));
+  if (!cdg) el("bu-l-mode").disabled = true;
+  M.ok(function () {
+    var mode = el("bu-l-mode").value, piece = el("bu-l-piece").value.trim();
+    if (piece && !/^https?:\/\//i.test(piece)) return M.erreur("La pièce jointe est un lien commençant par http:// ou https://.");
+    l.commentaire = el("bu-l-com").value.trim(); l.piece = piece;
+    if (mode !== l.mode || mode === "reconduction" || mode === "volume_prix") {
+      l.mode = mode; l.params = Object.assign({}, p, { saison: el("bu-l-sais").value });
+      if (mode === "volume_prix") { var vols = el("bu-l-vol").value.split(/[;\s]+/).filter(Boolean).map(function (x) { return Math.round(parseFloat(x.replace(",", "."))); }), pu = buMontantSaisi(el("bu-l-pu").value);
+        if (vols.length !== v.nb_mois || vols.some(isNaN)) return M.erreur("Indiquez " + v.nb_mois + " volumes (un par mois)."); if (!pu) return M.erreur("Prix unitaire non reconnu.");
+        l.params.volumes = vols; l.params.pu = pu; }
+      var C = buCalculerLignes(v, [l], buActivite(v), buRhDe(v)); if (C[compte] && mode !== "saisie") l.montants = C[compte].montants;
+    }
+    M.fermer(); majContenu();
+  });
+}
+function buModaleAjout(v) {
+  var M = loModale("bu-mod-aj", "Ajouter un compte", "Le compte est classé dans le CR de gestion par les règles du groupe (préfixe, compte exact).",
+    buChamp("bu-a-cpt", "Numéro de compte (classe 6 ou 7)", "", 'placeholder="6152" maxlength="13"') + buZone("bu-a-com", "Commentaire", ""));
+  el("bu-a-cpt").focus();
+  M.ok(function () { var c = el("bu-a-cpt").value.trim().toUpperCase(); if (!RE_COMPTE.test(c)) return M.erreur("Compte de classe 6 ou 7 attendu (exemple 6152).");
+    if (buLignes(v).some(function (l) { return l.compte === c; }) || (BU.brouillon && BU.brouillon.lignes[c])) return M.erreur("Ce compte est déjà dans le budget.");
+    var lc = buLigneDe(c), bl = lc ? BU.blocDeLigne[lc] || null : null; if (!buPeutSaisir(v, bl)) return M.erreur("Ce compte relève du bloc « " + ((buBloc(bl) || {}).libelle || "non classé") + " », que vous ne pouvez pas saisir.");
+    BU.brouillon = BU.brouillon || { vid: v.id, lignes: {} };
+    BU.brouillon.lignes[c] = { compte: c, ligne_cr: lc, bloc: bl, mode: "saisie", params: {}, montants: buMoisVersion(v).map(function () { return 0; }), reference: null, commentaire: el("bu-a-com").value.trim(), piece: "" };
+    if (bl && bl !== etat.buBloc) etat.buBloc = bl; M.fermer(); majContenu(); });
+}
+
+/* Activité : unités disponibles, occupation, prix moyen par segment ; CA et unités vendues calculés */
+function buHtmlActivite(v) {
+  var ms = buMoisVersion(v), A = buActivite(v), ed = buPeutSaisir(v, "ACTIVITE"), brou = etat.buAct && etat.buAct.vid === v.id ? etat.buAct.seg : {};
+  var h = '<div class="bloc"><div class="bloc-tete"><h2>Activité et drivers du chiffre d’affaires</h2><span class="legende">CA hébergement = unités disponibles × taux d’occupation × prix moyen, par mois et par segment. Saisi par le revenue management ; les charges variables suivent les unités vendues.</span></div>';
+  if (!A.length) h += '<p class="mut">Aucun segment d’activité (données d’exploitation N-1 absentes à l’ouverture).</p>';
+  A.forEach(function (a0) {
+    var a = brou[a0.segment] ? Object.assign({}, a0, brou[a0.segment]) : a0, vend = buVendues(a.unites, a.to_bp), ca = buCaDriver(a.unites, a.to_bp, a.pm);
+    var lig = function (lib, cle, vals, fmt, total) { return "<tr><td><b>" + esc(lib) + "</b></td>" + vals.map(function (x, k) { return '<td class="num bu-cel' + (ed && cle ? "" : " bu-gris") + '">' + (ed && cle ? '<input data-seg="' + esc(a.segment) + '" data-cle="' + cle + '" data-k="' + k + '" value="' + esc(fmt(x)) + '" inputmode="decimal">' : esc(fmt(x))) + "</td>"; }).join("") + '<td class="num"><b>' + esc(total) + "</b></td></tr>"; };
+    var tu = buTotal(a.unites), tv = buTotal(vend), tca = buTotal(ca);
+    h += "<h3>" + esc(a.libelle || a.segment) + ' <small class="mut">segment ' + esc(a.segment) + ", compte " + esc(a.compte) + " " + esc(buLibCompte(a.compte)) + '</small></h3><div class="defile"><table class="tab bu-grille"><thead><tr><th></th>' + ms.map(function (m) { return '<th class="num">' + esc(moisCourt(m)) + "</th>"; }).join("") + '<th class="num">Exercice</th></tr></thead><tbody>' +
+      lig("Unités disponibles", "unites", a.unites, function (x) { return nb(x); }, nb(tu)) +
+      lig("Taux d’occupation (%)", "to_bp", a.to_bp, function (x) { return (x / 100).toFixed(2).replace(".", ","); }, tu ? pct1(tv / tu) : "–") +
+      lig("Prix moyen (€ HT)", "pm", a.pm, function (x) { return (x / 100).toFixed(2).replace(".", ","); }, tv ? eur(tca / 100 / tv) : "–") +
+      lig("Unités vendues", null, vend, function (x) { return nb(x); }, nb(tv)) + lig("CA du segment", null, ca, buAffMontant, buEur(tca)) + "</tbody></table></div>";
+  });
+  if (ed) h += '<div class="aj-nvcompte" style="gap:8px;margin-top:10px">' + (Object.keys(brou).length ? '<button class="btn btn-principal" id="bu-act-ok">Enregistrer l’activité et recalculer le CA</button><button class="btn-petit" id="bu-act-an">Annuler</button>' : "") + (buCdg() || buARole("rm") ? '<button class="btn-petit" id="bu-act-nv">Ajouter un segment</button>' : "") + "</div>";
+  return h + "</div>";
+}
+function buBrancherActivite(v) {
+  etat.buAct = etat.buAct && etat.buAct.vid === v.id ? etat.buAct : { vid: v.id, seg: {} };
+  document.querySelectorAll("input[data-seg]").forEach(function (inp) { inp.addEventListener("change", function () {
+    var a0 = buActivite(v).find(function (x) { return x.segment === inp.dataset.seg; }), b = etat.buAct.seg[a0.segment] = etat.buAct.seg[a0.segment] || { unites: a0.unites.slice(), to_bp: a0.to_bp.slice(), pm: a0.pm.slice() };
+    var t = String(inp.value).replace(/[\s ]/g, "").replace(",", "."), x = parseFloat(t), k = +inp.dataset.k, cle = inp.dataset.cle;
+    if (!/^\d+(\.\d+)?$/.test(t)) { inp.classList.add("bu-invalide"); return; }
+    b[cle][k] = cle === "unites" ? Math.round(x) : cle === "to_bp" ? Math.min(10000, Math.round(x * 100)) : Math.round(x * 100);
+    majContenu(); }); });
+  var ok = el("bu-act-ok"); if (ok) ok.addEventListener("click", function () {
+    ok.disabled = true; var S = etat.buAct.seg, segs = Object.keys(S), p = Promise.resolve();
+    segs.forEach(function (s) { var a0 = buActivite(v).find(function (x) { return x.segment === s; }); p = p.then(function () { return buEnregistrerActivite(v, Object.assign({}, a0, S[s])); }); });
+    p.then(function () { etat.buAct = null; return buRecalculer(v); }).catch(buEchec);
+  });
+  var an = el("bu-act-an"); if (an) an.addEventListener("click", function () { etat.buAct = null; majContenu(); });
+  var nv = el("bu-act-nv"); if (nv) nv.addEventListener("click", function () {
+    var M = loModale("bu-mod-seg", "Ajouter un segment d’activité", "Tourisme, seniors, étudiants… Chaque segment porte un compte de CA calculé par le driver.",
+      buChamp("bu-s-code", "Code (majuscules)", "", 'maxlength="20" placeholder="SEN"') + buChamp("bu-s-lib", "Libellé", "", 'maxlength="80"') + buChamp("bu-s-cpt", "Compte de CA (classe 7)", "", 'placeholder="7062"'));
+    M.ok(function () { var code = el("bu-s-code").value.trim().toUpperCase(), cpt = el("bu-s-cpt").value.trim(); if (!/^[A-Z0-9_]{1,20}$/.test(code)) return M.erreur("Code : majuscules, chiffres ou souligné.");
+      if (!/^7[0-9A-Z]{2,12}$/.test(cpt)) return M.erreur("Compte de classe 7 attendu."); if (buActivite(v).some(function (a) { return a.segment === code || a.compte === cpt; })) return M.erreur("Segment ou compte déjà utilisé.");
+      var z = buMoisVersion(v).map(function () { return 0; });
+      buEnregistrerActivite(v, { segment: code, libelle: el("bu-s-lib").value.trim(), compte: cpt, unites: z.slice(), to_bp: z.slice(), pm: z.slice() })
+        .then(function () { var l = buLignes(v).find(function (x) { return x.compte === cpt; });
+          return buEnregistrerLignes(v, [Object.assign({ compte: cpt, ligne_cr: buLigneDe(cpt), reference: null, commentaire: "", piece: "" }, l || {}, { mode: "driver_ca", params: { segment: code }, montants: z.slice() })]); })
+        .then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); }); });
+  });
+}
+/* Masse salariale (onglet du bloc Personnel) */
+function buHtmlRh(v) {
+  var ms = buMoisVersion(v), R = buRhDe(v), ed = buPeutSaisir(v, "PERSONNEL"), rev = buTauxCode(v, ["REVALO_SAL"], ms), tc = buTauxChargesDefaut(v, ms)[0] || 4000;
+  var h = '<div class="bloc"><div class="bloc-tete"><h2>Masse salariale par poste</h2><span class="legende">Salariés présents (DSN) + entrées − sorties, revalorisation (hypothèse REVALO_SAL), charges sociales. Les comptes ' + esc(BU.param.comptes.salaires) + " et " + esc(BU.param.comptes.charges) + " du budget sont calculés à partir de ce tableau.</span></div>";
+  var tot = 0, totRef = 0;
+  h += '<div class="defile"><table class="tab"><thead><tr><th>Poste</th><th>Type</th><th class="num">ETP</th><th class="num">Brut mensuel / ETP</th><th>Période</th><th class="num">Taux de charges</th><th class="num">Coût chargé de l’exercice</th><th class="num">Réel mensuel (origine)</th><th class="num">Budget mensuel moyen</th><th class="num">Écart / mois</th><th></th></tr></thead><tbody>' +
+    (R.map(function (r) { var C = buMasseSalariale([r], ms, rev, tc), t = 0; Object.keys(C).forEach(function (c) { t += buTotal(C[c]); }); tot += t;
+      var nbm = ms.filter(function (m) { return (!r.mois_debut || m >= r.mois_debut) && (!r.mois_fin || m <= r.mois_fin); }).length, moy = nbm ? buMulDiv(t, 1, nbm) : 0; if (r.reference !== null) totRef += r.reference * nbm;
+      return "<tr><td><b>" + esc(r.poste) + '</b><br><small class="mut">' + esc(r.libelle || "") + "</small></td><td>" + esc({ present: "Présent", entree: "Entrée", sortie: "Sortie" }[r.type]) + '</td><td class="num">' + (r.etp_centi / 100).toFixed(2).replace(".", ",") + '</td><td class="num">' + buEur(r.salaire) +
+        "</td><td>" + esc((r.mois_debut ? moisCourt(r.mois_debut) : "début") + " → " + (r.mois_fin ? moisCourt(r.mois_fin) : "fin")) + '</td><td class="num">' + (r.taux_charges_bp === null ? '<span class="mut">' + pct1(tc / 10000) + " (hyp.)</span>" : pct1(r.taux_charges_bp / 10000)) +
+        '</td><td class="num"><b>' + buEur(t) + '</b></td><td class="num mut">' + (r.reference === null ? "–" : buEur(r.reference)) + " <small>" + esc(r.origine) + '</small></td><td class="num">' + buEur(moy) + '</td><td class="num">' + (r.reference === null ? "" : buEur(moy - r.reference)) + "</td>" +
+        "<td>" + (ed ? '<button class="btn-petit" data-bu-rh="' + r.id + '">Modifier</button>' : "") + "</td></tr>"; }).join("") || '<tr><td colspan="11" class="mut">Aucune ligne.</td></tr>') +
+    '</tbody><tfoot><tr class="bu-total"><td colspan="6"><b>Total</b></td><td class="num"><b>' + buEur(tot) + '</b></td><td class="num mut">' + (totRef ? buEur(totRef) + " <small>sur l’exercice</small>" : "") + '</td><td></td><td class="num">' + (totRef ? buEur(tot - totRef) : "") + "</td><td></td></tr></tfoot></table></div>" +
+    '<p class="legende" style="margin:8px 0 0">Écart DSN / budget expliqué ligne à ligne : réel mensuel de la DSN (ou de la comptabilité N-1) comparé au coût mensuel budgété moyen du poste.</p>' +
+    (ed ? '<div class="aj-nvcompte" style="gap:8px;margin-top:8px"><button class="btn-petit" data-bu-rh="0">Ajouter un poste, une entrée ou une sortie</button></div>' : "") + "</div>";
+  return h;
+}
+function buBrancherRh(v) {
+  document.querySelectorAll("[data-bu-rh]").forEach(function (b) { b.addEventListener("click", function () {
+    var r = +b.dataset.buRh ? BU.rh.find(function (x) { return x.id === +b.dataset.buRh; }) : null;
+    var M = loModale("bu-mod-rh", r ? "Modifier une ligne de masse salariale" : "Nouvelle ligne de masse salariale", "Une entrée commence au mois de début ; une sortie se termine au mois de fin.",
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + buChamp("bu-h-poste", "Poste", r ? r.poste : "", 'maxlength="80"') + buSelect("bu-h-type", "Type", [["present", "Présent"], ["entree", "Entrée (recrutement)"], ["sortie", "Sortie (départ)"]], r ? r.type : "entree") +
+      buChamp("bu-h-etp", "ETP", r ? (r.etp_centi / 100).toFixed(2).replace(".", ",") : "1", 'inputmode="decimal"') + buChamp("bu-h-sal", "Brut mensuel par ETP (€)", r ? buAffMontant(r.salaire) : "", 'inputmode="decimal"') +
+      buChamp("bu-h-deb", "Mois de début (AAAA-MM, vide = début)", r ? r.mois_debut : "", "") + buChamp("bu-h-fin", "Mois de fin (AAAA-MM, vide = fin)", r ? r.mois_fin : "", "") +
+      buChamp("bu-h-tc", "Taux de charges (%), vide = hypothèse", r && r.taux_charges_bp !== null ? (r.taux_charges_bp / 100).toFixed(2).replace(".", ",") : "", 'inputmode="decimal"') + buChamp("bu-h-lib", "Précision", r ? r.libelle : "", 'maxlength="120"') + "</div>" +
+      buZone("bu-h-com", "Commentaire", r ? r.commentaire : ""), "Enregistrer");
+    if (r) { var sup = document.createElement("button"); sup.className = "btn-petit"; sup.textContent = "Supprimer"; el("bu-mod-rh-annuler").before(sup);
+      sup.addEventListener("click", function () { buEnregistrerRh(v, r, true).then(function () { return buRecalculer(v); }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); }); }); }
+    M.ok(function () {
+      var etp = parseFloat(el("bu-h-etp").value.replace(",", ".")), sal = buMontantSaisi(el("bu-h-sal").value), deb = el("bu-h-deb").value.trim(), fin = el("bu-h-fin").value.trim(), tct = el("bu-h-tc").value.trim();
+      if (!el("bu-h-poste").value.trim()) return M.erreur("Le poste est obligatoire."); if (!(etp >= 0)) return M.erreur("ETP non reconnu."); if (!sal && sal !== 0 || sal === null) return M.erreur("Salaire non reconnu.");
+      if ((deb && !/^\d{4}-\d{2}$/.test(deb)) || (fin && !/^\d{4}-\d{2}$/.test(fin))) return M.erreur("Mois au format AAAA-MM.");
+      buEnregistrerRh(v, Object.assign({}, r || {}, { poste: el("bu-h-poste").value.trim(), type: el("bu-h-type").value, etp_centi: Math.round(etp * 100), salaire: sal, mois_debut: deb || null, mois_fin: fin || null,
+        taux_charges_bp: tct ? Math.round(parseFloat(tct.replace(",", ".")) * 100) : null, libelle: el("bu-h-lib").value.trim(), commentaire: el("bu-h-com").value.trim(), origine: r ? r.origine : "saisie" }))
+        .then(function () { return buRecalculer(v); }).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+    });
+  }); });
+}
+
+/* ---------- Page : hypothèses ---------- */
+PAGES.bu_hypotheses = function (p) {
+  var c = buCampagneCourante(), cdg = buCdg();
+  var h = buEnteteCampagne(p, "Hypothèses", "Groupe, région ou groupe de résidences, société : le niveau le plus fin l’emporte", c && buMigration() && (cdg || buMesRoles().length) ? '<button class="btn btn-principal" id="bu-h-nv">' + (cdg ? "Nouvelle hypothèse" : "Proposer une hypothèse") + "</button>" : "");
+  if (!buMigration()) { el("contenu").innerHTML = h + buBlocMigration(); return; }
+  if (!c) return buSansCampagne(h, p);
+  var gr = {}; p.dossiers.forEach(function (d) { buGroupesDe(d).forEach(function (g) { gr[g] = 1; }); });
+  var H = buHypsCampagne(c.id).filter(function (x) { return x.niveau === "groupe" || (x.niveau === "region" ? gr[x.cible] || p.type === "groupe" : p.dossiers.indexOf(x.cible) >= 0); })
+    .sort(function (a, b) { return ["groupe", "region", "societe"].indexOf(a.niveau) - ["groupe", "region", "societe"].indexOf(b.niveau) || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0) || (a.mois_effet < b.mois_effet ? -1 : 1); });
+  var libCode = function (k) { var x = BU_HYP_CODES.find(function (y) { return y[0] === k; }); if (x) return x[1]; var l = anLigne(k.replace(/^(INFL|INDEX)_/, "")); return l ? (k.indexOf("INDEX_") === 0 ? "Indexation " : "Inflation ") + l.libelle.toLowerCase() : k; };
+  var cible = function (x) { if (x.niveau === "groupe") return "Tout le groupe"; if (x.niveau === "societe") return nomResidence(x.cible); var q = perimetre(x.cible); return q ? q.libelle : x.cible; };
+  h += '<div class="connexion-etat info"><span class="info-ronde" style="width:18px;height:18px">i</span><div>Chaque hypothèse a une valeur (en %), un mois d’effet, un auteur et un statut. Les hypothèses en travail et validées entrent dans les calculs ; une hypothèse <b>proposée</b> par un service n’y entre qu’une fois validée par le contrôle de gestion. Après un changement, recalculez les budgets (Saisie ou Contrôles).</div></div>';
+  h += '<div class="bloc"><div class="defile"><table class="tab"><thead><tr><th>Niveau</th><th>Cible</th><th>Hypothèse</th><th class="num">Valeur</th><th>À partir de</th><th>Statut</th><th>Auteur</th><th>Commentaire</th><th></th></tr></thead><tbody>' +
+    (H.map(function (x) { return "<tr><td>" + esc(BU_NIVEAUX[x.niveau]) + "</td><td>" + esc(cible(x)) + "</td><td><b>" + esc(libCode(x.code)) + '</b><br><small class="mut"><code>' + esc(x.code) + '</code></small></td><td class="num">' + esc(String(+x.valeur).replace(".", ",")) + " %</td><td>" + esc(moisLong(x.mois_effet)) + "</td><td>" + buPast(BU_HSTAT[x.statut]) + '</td><td class="mut"><small>' + esc(x.cree_par || "") + (x.decide_par ? "<br>décidée par " + esc(x.decide_par) : "") + '</small></td><td class="mut"><small>' + esc(x.commentaire || "") + "</small></td><td class=\"aj-lig-actions\">" +
+      (cdg && x.statut === "proposee" ? '<button class="btn-petit" data-bu-hv="' + x.id + '" data-s="validee">Valider</button> <button class="btn-petit" data-bu-hv="' + x.id + '" data-s="refusee">Refuser</button> ' : "") +
+      (cdg || (x.statut === "proposee" && x.cree_par === buMoi()) ? '<button class="btn-petit" data-bu-hm="' + x.id + '">Modifier</button>' : "") + (cdg && x.statut !== "validee" ? ' <button class="btn-petit" data-bu-hs="' + x.id + '">Supprimer</button>' : "") + "</td></tr>"; }).join("") ||
+      '<tr><td colspan="9" class="mut">Aucune hypothèse : les budgets sont reconduits sans indexation.</td></tr>') + "</tbody></table></div></div>";
+  el("contenu").innerHTML = h; buBrancherCampagne();
+  var trouve = function (id) { return BU.hyp.find(function (x) { return x.id === +id; }); };
+  var nv = el("bu-h-nv"); if (nv) nv.addEventListener("click", function () { buModaleHyp(c, null, p); });
+  document.querySelectorAll("[data-bu-hm]").forEach(function (b) { b.addEventListener("click", function () { buModaleHyp(c, trouve(b.dataset.buHm), p); }); });
+  document.querySelectorAll("[data-bu-hv]").forEach(function (b) { b.addEventListener("click", function () { var x = trouve(b.dataset.buHv), s = b.dataset.s;
+    buAgir(function () { return lireBase(ZCLIENT.from("budget_hypotheses").update({ statut: s }).eq("id", x.id)); }, function () { var a = JSON.parse(JSON.stringify(x)); Object.assign(x, { statut: s, decide_par: buMoi(), decide_le: new Date().toISOString() }); buTrace(x); buJournalLocal("budget_hypotheses", x, "update", a); }).catch(buEchec); }); });
+  document.querySelectorAll("[data-bu-hs]").forEach(function (b) { b.addEventListener("click", function () { var x = trouve(b.dataset.buHs);
+    buAgir(function () { return lireBase(ZCLIENT.from("budget_hypotheses").delete().eq("id", x.id)); }, function () { BU.hyp = BU.hyp.filter(function (y) { return y.id !== x.id; }); buJournalLocal("budget_hypotheses", x, "delete", x); }).catch(buEchec); }); });
+};
+function buModaleHyp(c, x, p) {
+  var cdg = buCdg(), regions = D.perimetres.filter(function (q) { return q.type !== "residence" && q.id !== "GROUPE"; }).map(function (q) { return [q.id, q.libelle]; });
+  var socs = p.dossiers.slice().sort(loTriNom).map(function (d) { return [d, nomResidence(d)]; });
+  var M = loModale("bu-mod-hyp", x ? "Modifier l’hypothèse" : cdg ? "Nouvelle hypothèse" : "Proposer une hypothèse", cdg ? "Le niveau le plus fin l’emporte. Code libre possible : INFL_<ligne du CR> (exemple INFL_ENTRET)." : "Une hypothèse proposée n’entre dans le budget qu’après validation par le contrôle de gestion.",
+    buSelect("bu-y-niv", "Niveau", cdg ? Object.keys(BU_NIVEAUX).map(function (k) { return [k, BU_NIVEAUX[k]]; }) : [["societe", "Société"]], x ? x.niveau : cdg ? "groupe" : "societe") +
+    '<div id="bu-y-cible-z"></div>' + buSelect("bu-y-code", "Hypothèse", BU_HYP_CODES.concat([["_AUTRE", "Autre code…"]]), x ? (BU_HYP_CODES.some(function (y) { return y[0] === x.code; }) ? x.code : "_AUTRE") : "INFL_CHARGES") +
+    buChamp("bu-y-autre", "Code (si autre)", x && !BU_HYP_CODES.some(function (y) { return y[0] === x.code; }) ? x.code : "", 'placeholder="INFL_ENTRET"') +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + buChamp("bu-y-val", "Valeur (%)", x ? String(+x.valeur).replace(".", ",") : "", 'inputmode="decimal"') + buChamp("bu-y-mois", "À partir de (AAAA-MM)", x ? x.mois_effet : c.debut, "") + "</div>" +
+    (cdg ? buSelect("bu-y-st", "Statut", [["travail", "Travail"], ["validee", "Validée"]], x && x.statut !== "proposee" && x.statut !== "refusee" ? x.statut : "validee") : "") + buZone("bu-y-com", "Commentaire", x ? x.commentaire : ""));
+  var cibleZ = function () { var n = el("bu-y-niv").value; el("bu-y-cible-z").innerHTML = n === "groupe" ? "" : buSelect("bu-y-cible", n === "region" ? "Région ou groupe" : "Société", n === "region" ? regions : socs, x ? x.cible : ""); };
+  cibleZ(); el("bu-y-niv").addEventListener("change", cibleZ);
+  M.ok(function () {
+    var code = el("bu-y-code").value === "_AUTRE" ? el("bu-y-autre").value.trim().toUpperCase() : el("bu-y-code").value, val = el("bu-y-val").value.trim().replace(",", "."), mois = normaliserMois(el("bu-y-mois").value), niv = el("bu-y-niv").value;
+    if (!/^[A-Z0-9_]{2,40}$/.test(code)) return M.erreur("Code : majuscules, chiffres, souligné."); if (!/^-?\d+(\.\d{1,4})?$/.test(val)) return M.erreur("Valeur en % (exemple 2,5)."); if (!mois) return M.erreur("Mois au format AAAA-MM.");
+    var row = { campagne_id: c.id, niveau: niv, cible: niv === "groupe" ? "" : el("bu-y-cible").value, code: code, valeur: val, mois_effet: mois, statut: cdg ? el("bu-y-st").value : "proposee", commentaire: el("bu-y-com").value.trim() };
+    buAgir(function () { return x ? lireBase(ZCLIENT.from("budget_hypotheses").update(row).eq("id", x.id)) : lireBase(ZCLIENT.from("budget_hypotheses").insert(row)); },
+      function () { if (!cdg && niv !== "societe") throw new Error("Seul le contrôle de gestion fixe les hypothèses groupe et région.");
+        if (x) { var a = JSON.parse(JSON.stringify(x)); Object.assign(x, row); buTrace(x); buJournalLocal("budget_hypotheses", x, "update", a); }
+        else { var n = buTrace(Object.assign({ id: buNouvelId(BU.hyp) }, row), true); if (row.statut === "validee") { n.decide_par = buMoi(); n.decide_le = n.cree_le; } BU.hyp.push(n); buJournalLocal("budget_hypotheses", n, "insert"); } })
+      .then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+
+/* ---------- Page : compte de résultat budgété ---------- */
+function buVersionsPerim(c, ds, choix) { return ds.map(function (d) { return choix === "validee" ? buVersionValidee(c.id, d) : buVersionCourante(c.id, d); }).filter(Boolean); }
+PAGES.bu_cr = function (p) {
+  var c = buCampagneCourante(), choix = etat.buCrVer || "derniere", vue = etat.buCrVue || "annee";
+  var outils = '<div class="segment" role="tablist">' + [["derniere", "Dernière version"], ["validee", "Version validée"]].map(function (x) { return '<button data-bu-crv="' + x[0] + '" class="' + (choix === x[0] ? "actif" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+    '<div class="segment" role="tablist">' + [["annee", "Exercice"], ["mois", "Par mois"]].map(function (x) { return '<button data-bu-crm="' + x[0] + '" class="' + (vue === x[0] ? "actif" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
+  var h = buEnteteCampagne(p, "Compte de résultat budgété", "Structure du CR de gestion, dépliable jusqu’au compte ; budget, réel N-1 et réel à date", outils);
+  if (!buMigration()) { el("contenu").innerHTML = h + buBlocMigration(); return; }
+  if (!c) return buSansCampagne(h, p);
+  var vs = buVersionsPerim(c, p.dossiers, choix);
+  if (!vs.length) { el("contenu").innerHTML = h + '<div class="bloc vide-etat"><h2>Aucun budget ' + (choix === "validee" ? "validé" : "ouvert") + " sur ce périmètre</h2></div>"; buBrancherCrOutils(); buBrancherCampagne(); return; }
+  var B = buLignesCR(vs), dm = D.meta.dernier_mois_importe;
+  var pairesN1 = [], pairesR = [];
+  vs.forEach(function (v) { buMoisVersion(v).forEach(function (m) { pairesN1.push([v.dossier, buDecaler(m, -12)]); if (m <= dm && COUV[v.dossier] && COUV[v.dossier][m]) pairesR.push([v.dossier, m]); }); });
+  var N1 = buReelLignes(p.dossiers, pairesN1.filter(function (x) { return COUV[x[0]] && COUV[x[0]][x[1]]; })), R = pairesR.length ? buReelLignes(p.dossiers, pairesR) : null;
+  var rset = {}; pairesR.forEach(function (x) { rset[x[0] + "|" + x[1]] = 1; });
+  var BD = pairesR.length ? buLignesCR(vs, function (m, v) { return !!rset[v.dossier + "|" + m]; }) : null;
+  h += '<div class="ruban">' + carte("Sociétés", nb(vs.length) + " / " + nb(p.dossiers.length), vs.filter(function (v) { return v.statut === "validee"; }).length + " validée(s)") +
+    carte("CA budgété", valeurUnite(buEur(B.CA)), N1 && N1.CA ? "N-1 : " + eur(N1.CA / 100) : "", false, { t: "bucr", c: "CA", v: vs.map(function (v) { return v.id; }) }) +
+    carte("EBITDA budgété", valeurUnite(buEur(B.EBITDA)), N1 ? "N-1 : " + eur((N1.EBITDA || 0) / 100) : "", false, { t: "bucr", c: "EBITDA", v: vs.map(function (v) { return v.id; }) }) +
+    carte("EBITDA en % du CA", B.CA ? pct1(B.EBITDA / B.CA) : "–", N1 && N1.CA ? "N-1 : " + pct1(N1.EBITDA / N1.CA) : "") +
+    carte("Réel à date", R ? valeurUnite(buEur(R.EBITDA)) : "–", R ? "EBITDA réel des " + pairesR.length + " mois-société clos, budget " + eur((BD.EBITDA || 0) / 100) : "Aucun mois budgété encore clos") + "</div>";
+  var ouverts = etat.buCrOuv = etat.buCrOuv || {};
+  var parCompte = {}; vs.forEach(function (v) { buLignes(v).forEach(function (l) { var code = l.ligne_cr || buLigneDe(l.compte); if (!code) return; var x = (parCompte[code] = parCompte[code] || {}); x[l.compte] = (x[l.compte] || 0) + buTotal(l.montants); }); });
+  var spec = function (code) { return { t: "bucr", c: code, v: vs.map(function (v) { return v.id; }) }; };
+  var cell = function (v, attr) { return '<td class="num' + (v < 0 ? " neg" : "") + '"' + (attr || "") + ">" + (v === null || v === undefined ? '<span class="vide-val">–</span>' : buEur(v)) + "</td>"; };
+  var evo = function (a, b) { return '<td class="num mut">' + (a === null || a === undefined || !b ? "" : (a - b >= 0 ? "+" : "") + pct1((a - b) / Math.abs(b))) + "</td>"; };
+  var t;
+  if (vue === "mois") {
+    var tousMois = {}; vs.forEach(function (v) { buMoisVersion(v).forEach(function (m) { tousMois[m] = 1; }); }); var ms = Object.keys(tousMois).sort(), BM = {};
+    ms.forEach(function (m) { BM[m] = buLignesCR(vs, function (x) { return x === m; }); });
+    t = '<div class="defile"><table class="fin" style="min-width:' + (300 + ms.length * 92 + 120) + 'px"><thead><tr><th class="ind"></th>' + ms.map(function (m) { return "<th>" + moisCourt(m) + "</th>"; }).join("") + '<th class="tot">Exercice</th></tr></thead><tbody>';
+    D.lignes_ebitda.forEach(function (l) { if (l.niveau >= 3 && !B[l.code]) return; if (B[l.code] === null && l.niveau >= 2) return;
+      t += '<tr class="n' + l.niveau + (l.sens === "total" ? " st" : "") + '"><td class="ind">' + esc(l.libelle) + "</td>" + ms.map(function (m) { return cell(BM[m][l.code]); }).join("") + '<td class="tot"' + xa(spec(l.code)) + ">" + buEur(B[l.code]) + "</td></tr>"; });
+    t += "</tbody></table></div>";
+  } else {
+    t = '<div class="defile"><table class="fin bu-cr"><thead><tr><th class="ind"></th><th>Budget</th><th>% CA</th><th>Réel N-1</th><th>Écart</th><th>Évol.</th><th class="tot tot1">Budget à date</th><th class="tot">Réel à date</th><th class="tot">Écart à date</th></tr></thead><tbody>';
+    D.lignes_ebitda.forEach(function (l) {
+      var b = B[l.code], n1 = N1 ? N1[l.code] : null; if ((b === null || b === undefined) && (n1 === null || n1 === undefined) && l.niveau >= 2) return;
+      var cpts = parCompte[l.code] ? Object.keys(parCompte[l.code]).sort() : [], ouvrable = l.niveau === 3 && cpts.length;
+      t += '<tr class="n' + l.niveau + (l.sens === "total" ? " st" : "") + '"' + (ouvrable ? ' data-bu-ouv="' + l.code + '" style="cursor:pointer"' : "") + '><td class="ind">' + (ouvrable ? (ouverts[l.code] ? "▾ " : "▸ ") : "") + esc(l.libelle) + "</td>" + cell(b, xa(spec(l.code))) +
+        '<td class="num mut">' + (b !== null && b !== undefined && B.CA ? pct1(b / B.CA) : "") + "</td>" + cell(n1) + cell(b === null || b === undefined || n1 === null || n1 === undefined ? null : b - n1) + evo(b, n1) +
+        cell(BD ? BD[l.code] : null) + cell(R ? R[l.code] : null) + cell(R && BD && R[l.code] !== null && R[l.code] !== undefined && BD[l.code] !== null && BD[l.code] !== undefined ? R[l.code] - BD[l.code] : null) + "</tr>";
+      if (ouvrable && ouverts[l.code]) cpts.forEach(function (cp) { var x = parCompte[l.code][cp], val = (l.sens === "produit" ? 1 : -1) * buSolde(cp, x);
+        t += '<tr class="n4"><td class="ind" style="padding-left:42px"><code>' + esc(cp) + "</code> " + esc(buLibCompte(cp)) + "</td>" + cell(val, vs.length === 1 ? xa({ t: "bu", v: vs[0].id, c: cp }) : "") + '<td colspan="7"></td></tr>'; });
+    });
+    t += "</tbody></table></div>";
+  }
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Compte de résultat de gestion budgété' + (vs.length > 1 ? " consolidé" : "") + "</h2><span class=\"legende\">Réel N-1 : réel retraité (ajustements et lissages compris) des mêmes mois un an plus tôt. « À date » : mois budgétés déjà importés, budget et réel comparés sur les mêmes mois. Cliquez une ligne de détail pour voir ses comptes.</span></div>" + t + "</div>";
+  if (p.dossiers.length > 1) {
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Par société</h2></div><div class="defile"><table class="tab"><thead><tr><th>Société</th><th>Version</th><th class="num">CA budgété</th><th class="num">EBITDA budgété</th><th class="num">EBITDA %</th><th class="num">CA réel N-1</th><th class="num">EBITDA réel N-1</th></tr></thead><tbody>' +
+      vs.slice().sort(function (a, b) { return loTriNom(a.dossier, b.dossier); }).map(function (v) { var X = buDonnees(v).cr, pn = buMoisVersion(v).map(function (m) { return [v.dossier, buDecaler(m, -12)]; }).filter(function (x) { return COUV[x[0]] && COUV[x[0]][x[1]]; }), n = pn.length ? buReelLignes([v.dossier], pn) : null;
+        return '<tr class="cliquable" data-bu-d="' + esc(v.dossier) + '"><td><b>' + esc(nomResidence(v.dossier)) + "</b></td><td>n° " + v.numero + " " + buPast(BU_STATUTS[v.statut]) + '</td><td class="num">' + buEur(X.CA) + '</td><td class="num">' + buEur(X.EBITDA) + '</td><td class="num">' + (X.CA ? pct1(X.EBITDA / X.CA) : "") +
+          '</td><td class="num mut">' + buEur(n ? n.CA : null) + '</td><td class="num mut">' + buEur(n ? n.EBITDA : null) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+  }
+  el("contenu").innerHTML = h; buBrancherCampagne(); buBrancherCrOutils();
+  document.querySelectorAll("[data-bu-ouv]").forEach(function (tr) { tr.addEventListener("click", function () { ouverts[tr.dataset.buOuv] = !ouverts[tr.dataset.buOuv]; majContenu(); }); });
+  document.querySelectorAll("[data-bu-d]").forEach(function (tr) { tr.addEventListener("click", function () { choisir(tr.dataset.buD); }); });
+};
+function buBrancherCrOutils() {
+  document.querySelectorAll("[data-bu-crv]").forEach(function (b) { b.addEventListener("click", function () { etat.buCrVer = b.dataset.buCrv; majContenu(); }); });
+  document.querySelectorAll("[data-bu-crm]").forEach(function (b) { b.addEventListener("click", function () { etat.buCrVue = b.dataset.buCrm; majContenu(); }); });
+}
+
+/* ---------- Page : contrôles et validation ---------- */
+PAGES.bu_controles = function (p) {
+  var c = buCampagneCourante(), h = buEnteteCampagne(p, "Contrôles et validation", "Anomalies avant validation, arbitrages, validation finale");
+  if (!buMigration()) { el("contenu").innerHTML = h + buBlocMigration(); return; }
+  if (!c) return buSansCampagne(h, p);
+  var tous = BU.ver.filter(function (v) { return v.campagne_id === c.id && (v.statut === "travail" || v.statut === "proposee" || v.statut === "validee"); });
+  var vs = p.dossiers.map(function (d) { return buVersionCourante(c.id, d); }).filter(Boolean), cdg = buCdg(), dir = buDirection(), dr = buARole("dr");
+  var C = {}; vs.forEach(function (v) { C[v.id] = buControles(v, tous); });
+  var nb1 = 0, nbA = 0; vs.forEach(function (v) { C[v.id].forEach(function (x) { if (x.grave) nb1++; else nbA++; }); });
+  h += '<div class="ruban">' + carte("Budgets contrôlés", nb(vs.length), "Version en cours de chaque société") + carte("Anomalies bloquantes", nb(nb1), "Bloc obligatoire manquant : validation impossible") +
+    carte("Points d’attention", nb(nbA), "Variations, cohérence, historique, médiane, paramètres officiels") + carte("À valider par la direction", nb(vs.filter(function (v) { return v.statut === "proposee"; }).length), "Versions proposées") + "</div>";
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Seuils des contrôles</h2><span class="legende">Variation : ' + esc(BU.param.seuil_variation_pct) + " % ou " + eur(BU.param.seuil_commentaire_eur / 100) + ". Cohérence activité / charges variables : " + esc(BU.param.seuil_coherence_pts) + " points. Médiane : " + esc(BU.param.seuil_mediane_pct) + " %. Historique : tolérance " + esc(BU.param.tolerance_historique) + " %. Réglés par le contrôle de gestion dans les paramètres.</span></div></div>";
+  vs.slice().sort(function (a, b) { return loTriNom(a.dossier, b.dossier); }).forEach(function (v) {
+    var A = C[v.id], act = [];
+    if (cdg && v.statut === "travail" && v.etape === "arbitrage") act.push(["proposer", "Proposer à la validation"]);
+    if (cdg && v.statut === "travail" && (v.etape === "contributions" || v.etape === "revue_dr")) act.push(["arbitrer", "Passer à l’arbitrage"]);
+    if ((dr || cdg) && v.statut === "travail" && v.etape === "revue_dr") act.push(["fin_revue", "Terminer la revue DR"]);
+    if (dir && v.statut === "proposee") act.push(["valider", "Valider"], ["renvoyer", "Renvoyer au CDG"]);
+    if (cdg && v.statut === "proposee") act.push(["reprendre", "Reprendre"]);
+    if (cdg && v.statut === "travail" && buARecalculer(v).length) act.push(["_recalc", "Recalculer"]);
+    h += '<div class="bloc"><div class="bloc-tete"><h2>' + esc(nomResidence(v.dossier)) + ' <small class="mut">version n° ' + v.numero + "</small> " + buPast(BU_STATUTS[v.statut]) + ' <small class="mut">' + esc(buLibEtape(v.etape)) + '</small></h2><div class="aj-nvcompte" style="gap:6px">' +
+      act.map(function (a) { return '<button class="' + (a[0] === "valider" || a[0] === "proposer" ? "btn btn-principal" : "btn-petit") + '" data-bu-cact="' + a[0] + '" data-v="' + v.id + '">' + esc(a[1]) + "</button>"; }).join("") +
+      '<button class="btn-petit" data-bu-com="' + esc(v.dossier) + '">Commenter ou demander un arbitrage</button></div></div>' +
+      (A.length ? '<table class="tab"><tbody>' + A.map(function (x) { return '<tr><td><span class="pastille ' + (x.grave ? "ko" : "att") + '">' + esc(x.code) + "</span></td><td><b>" + esc(BU_CTRL[x.code]) + "</b><br><small class=\"mut\">" + esc(x.objet) + "</small></td><td>" + esc(x.texte) + "</td><td>" + (x.compte ? '<button class="btn-petit" data-bu-voirc="' + esc(v.dossier) + '" data-c="' + esc(x.compte) + '">Voir</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table>" : '<p class="mut">Aucune anomalie.</p>') +
+      (v.propose_par ? '<p class="legende">Proposée par ' + esc(v.propose_par) + " le " + esc(dateHeure(v.propose_le)) + (v.valide_par ? ", validée par " + esc(v.valide_par) + " le " + esc(dateHeure(v.valide_le)) : "") + ".</p>" : "") + "</div>";
+  });
+  if (!vs.length) h += '<div class="bloc vide-etat"><h2>Aucun budget ouvert sur ce périmètre</h2></div>';
+  el("contenu").innerHTML = h; buBrancherCampagne();
+  document.querySelectorAll("[data-bu-cact]").forEach(function (b) { b.addEventListener("click", function () { var v = BU.V[+b.dataset.v], a = b.dataset.buCact;
+    if (a === "_recalc") return buRecalculer(v).catch(buEchec);
+    if (a === "fin_revue") return buModaleTexte("Terminer la revue DR", "Le budget passe à l’arbitrage du contrôle de gestion.", "Commentaire du directeur régional", false, "Terminer").then(function (t) { return buEtape([v], a, null, t); }).then(function (r) { if (r.erreurs.length) alert(r.erreurs.join("\n")); }).catch(buEchec);
+    buActionVersion([v], a); }); });
+  document.querySelectorAll("[data-bu-com]").forEach(function (b) { b.addEventListener("click", function () { buModaleArbitrage(c, null, b.dataset.buCom); }); });
+  document.querySelectorAll("[data-bu-voirc]").forEach(function (b) { b.addEventListener("click", function () { var d = b.dataset.buVoirc; etat.buRech = b.dataset.c; etat.buBloc = "_TOUS"; if (etat.perim !== d) { etat.perim = d; session("perim", d); } allerA("budgets", "bu_saisie"); }); });
+};
+
+/* ---------- Page : arbitrages ---------- */
+PAGES.bu_arbitrages = function (p) {
+  var c = buCampagneCourante(), peut = buCdg() || buDirection();
+  var h = buEnteteCampagne(p, "Arbitrages", "Registre : objet, demande, décision, décideur, date, impact", c && buMigration() ? '<button class="btn btn-principal" id="bu-arb-nv">Nouvelle demande</button>' : "");
+  if (!buMigration()) { el("contenu").innerHTML = h + buBlocMigration(); return; }
+  if (!c) return buSansCampagne(h, p);
+  var A = BU.arb.filter(function (a) { return a.campagne_id === c.id && (!a.dossier || p.dossiers.indexOf(a.dossier) >= 0); }).sort(function (a, b) { return b.id - a.id; });
+  var imp = 0; A.forEach(function (a) { if (a.statut === "accepte" && a.impact) imp += a.impact; });
+  h += '<div class="ruban">' + carte("Demandes en attente", nb(A.filter(function (a) { return a.statut === "demande"; }).length), "À décider par le contrôle de gestion ou la direction") + carte("Décidées", nb(A.filter(function (a) { return a.statut !== "demande"; }).length), "Rien ne s’efface du registre") +
+    carte("Impact des arbitrages acceptés", valeurUnite(buEur(imp)), "Sur l’EBITDA budgété (montant déclaré)") + "</div>";
+  h += '<div class="bloc"><div class="defile"><table class="tab"><thead><tr><th class="num">N°</th><th>Société</th><th>Objet</th><th>Demande</th><th>Décision</th><th>Décideur</th><th class="num">Impact</th><th>Statut</th><th></th></tr></thead><tbody>' +
+    (A.map(function (a) { return '<tr><td class="num mut">' + a.id + "</td><td>" + esc(a.dossier ? nomResidence(a.dossier) : "Groupe") + "</td><td><b>" + esc(a.objet) + "</b></td><td><small>" + esc(a.demande) + '<br><span class="mut">' + esc((a.demande_par || "") + ", " + dateHeure(a.demande_le)) + "</span></small></td><td><small>" + esc(a.decision || "") + "</small></td><td><small>" + esc(a.decide_par ? a.decide_par + ", " + dateHeure(a.decide_le) : "") + '</small></td><td class="num">' + buEur(a.impact) + "</td><td>" + buPast(BU_ARB[a.statut]) + "</td><td>" +
+      (a.statut === "demande" && (peut || a.demande_par === buMoi()) ? '<button class="btn-petit" data-bu-arb="' + a.id + '">' + (peut ? "Décider" : "Modifier") + "</button>" : "") + "</td></tr>"; }).join("") || '<tr><td colspan="9" class="mut">Aucun arbitrage.</td></tr>') + "</tbody></table></div></div>";
+  el("contenu").innerHTML = h; buBrancherCampagne();
+  var nv = el("bu-arb-nv"); if (nv) nv.addEventListener("click", function () { buModaleArbitrage(c, null, p.type === "residence" ? p.id : ""); });
+  document.querySelectorAll("[data-bu-arb]").forEach(function (b) { b.addEventListener("click", function () { buModaleArbitrage(c, BU.arb.find(function (a) { return a.id === +b.dataset.buArb; }), null); }); });
+};
+function buModaleArbitrage(c, a, d) {
+  var peut = buCdg() || buDirection(), per = perimetre(etat.perim), socs = per.dossiers.slice().sort(loTriNom).map(function (x) { return [x, nomResidence(x)]; });
+  var M = loModale("bu-mod-arb", a ? (peut ? "Décider l’arbitrage n° " + a.id : "Modifier la demande") : "Nouvelle demande d’arbitrage", a ? a.objet : "Commentaire, proposition ou point à trancher sur le budget.",
+    (a ? "" : buSelect("bu-ar-d", "Société", (peut ? [["", "Tout le groupe"]] : []).concat(socs), d || "") + buChamp("bu-ar-obj", "Objet", "", 'maxlength="200"')) +
+    buZone("bu-ar-dem", "Demande ou proposition", a ? a.demande : "") + (a && peut ? buSelect("bu-ar-st", "Décision", [["accepte", "Acceptée"], ["refuse", "Refusée"], ["sans_suite", "Sans suite"]], "accepte") + buZone("bu-ar-dec", "Motif de la décision", "") +
+    buChamp("bu-ar-imp", "Impact sur l’EBITDA budgété (€, facultatif)", "", 'inputmode="decimal"') : ""), a && peut ? "Décider" : "Enregistrer");
+  M.ok(function () {
+    var row;
+    if (!a) { row = { campagne_id: c.id, dossier: el("bu-ar-d").value || null, objet: el("bu-ar-obj").value.trim(), demande: el("bu-ar-dem").value.trim(), statut: "demande" }; if (!row.objet) return M.erreur("L’objet est obligatoire."); }
+    else if (peut) { var im = el("bu-ar-imp").value.trim(); row = { demande: el("bu-ar-dem").value.trim(), statut: el("bu-ar-st").value, decision: el("bu-ar-dec").value.trim(), impact: im ? buMontantSaisi(im) : null }; if (!row.decision) return M.erreur("Le motif de la décision est obligatoire."); }
+    else row = { demande: el("bu-ar-dem").value.trim() };
+    buAgir(function () { return a ? lireBase(ZCLIENT.from("budget_arbitrages").update(row).eq("id", a.id)) : lireBase(ZCLIENT.from("budget_arbitrages").insert(row)); },
+      function () { if (a) { var av = JSON.parse(JSON.stringify(a)); Object.assign(a, row); if (row.statut && row.statut !== "demande") { a.decide_par = buMoi(); a.decide_le = new Date().toISOString(); } buTrace(a); buJournalLocal("budget_arbitrages", a, "update", av); }
+        else { var n = buTrace(Object.assign({ id: buNouvelId(BU.arb), demande_par: buMoi(), demande_le: new Date().toISOString(), decision: "", impact: null }, row)); BU.arb.push(n); buJournalLocal("budget_arbitrages", n, "insert"); } })
+      .then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); });
+  });
+}
+
+/* ---------- Page : paramètres ---------- */
+PAGES.bu_parametres = function (p) {
+  var cdg = buCdg(), P = BU.param, ok = cdg && buMigration();
+  var h = enTete("Paramètres du budget", p, "Seuils, comptes des modules, blocs et rôles (contrôle de gestion)");
+  if (!buMigration()) { el("contenu").innerHTML = h + buBlocMigration(); return; }
+  var dis = ok ? "" : " disabled";
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Seuils et comptes</h2></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">' +
+    [["seuil_commentaire_pct", "Commentaire obligatoire au-delà de (% d’écart au réel N-1)"], ["seuil_commentaire_eur", "… ou au-delà de (€)"], ["seuil_variation_pct", "Contrôle : variation d’un poste (%)"], ["seuil_coherence_pts", "Contrôle : activité / charges variables (points)"],
+      ["seuil_mediane_pct", "Contrôle : écart à la médiane (%)"], ["tolerance_historique", "Contrôle : tolérance sur l’historique (%)"]].map(function (x) { return buChamp("bu-p-" + x[0], x[1], x[0] === "seuil_commentaire_eur" ? P[x[0]] / 100 : P[x[0]], 'inputmode="decimal"' + dis); }).join("") +
+    buChamp("bu-p-sal", "Compte des salaires (masse salariale)", P.comptes.salaires, dis) + buChamp("bu-p-chg", "Compte des charges sociales", P.comptes.charges, dis) + buChamp("bu-p-loy", "Compte du loyer (module loyers)", P.comptes.loyers, dis) +
+    buChamp("bu-p-fees", "Comptes des FEES (RUBRIQUE=compte, séparés par ;)", Object.keys(P.comptes.fees).map(function (k) { return k + "=" + P.comptes.fees[k]; }).join(" ; "), dis) +
+    buChamp("bu-p-seg", "Segments d’activité (CODE=libellé, séparés par ;)", P.segments.map(function (s) { return s.code + "=" + s.libelle; }).join(" ; "), dis) + "</div>" +
+    (ok ? '<div style="margin-top:12px"><button class="btn btn-principal" id="bu-p-ok">Enregistrer</button></div>' : '<p class="legende">Seul le contrôle de gestion modifie les paramètres.</p>') + "</div>";
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Blocs du compte de résultat de gestion et rôles de saisie</h2><span class="legende">Les droits de saisie se donnent par bloc, pas par compte. Un bloc obligatoire vide bloque la validation.</span></div><div class="defile"><table class="tab"><thead><tr><th>Bloc</th><th>Lignes du CR</th>' +
+    ["rm", "ds", "rh", "dr", "copro"].map(function (r) { return "<th>" + esc(BU_ROLES[r]) + "</th>"; }).join("") + "<th>Obligatoire</th><th>Module</th></tr></thead><tbody>" +
+    BU.blocs.map(function (b) { return "<tr><td><b>" + esc(b.libelle) + '</b><br><code class="mut">' + esc(b.code) + '</code></td><td><small class="mut">' + esc(b.lignes.map(function (l) { var x = anLigne(l); return x ? x.libelle : l; }).join(", ") || "—") + "</small></td>" +
+      ["rm", "ds", "rh", "dr", "copro"].map(function (r) { return '<td><input type="checkbox" data-bu-br="' + b.code + '" data-role="' + r + '"' + (b.roles.indexOf(r) >= 0 ? " checked" : "") + dis + "></td>"; }).join("") +
+      '<td><input type="checkbox" data-bu-bo="' + b.code + '"' + (b.obligatoire ? " checked" : "") + dis + "></td><td>" + (b.automatique ? "oui" : "") + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+  var R = {}; BU.roles.forEach(function (r) { (R[r.email] = R[r.email] || []).push(r.role); });
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Rôles budget des personnes</h2><span class="legende">En plus du profil (administrateur, collaborateur, lecture) et du parc. Le rôle « Contrôle de gestion » est attribué par un administrateur ; « DAF / Direction » valide les budgets.</span></div>' +
+    '<div class="defile"><table class="tab"><thead><tr><th>Personne</th>' + Object.keys(BU_ROLES).map(function (r) { return "<th>" + esc(BU_ROLES[r]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    Object.keys(R).sort().map(function (e) { return "<tr><td>" + esc(e) + "</td>" + Object.keys(BU_ROLES).map(function (r) { return '<td><input type="checkbox" data-bu-re="' + esc(e) + '" data-role="' + r + '"' + (R[e].indexOf(r) >= 0 ? " checked" : "") + (ok && (r !== "cdg" || !enLigne() || estAdmin()) ? "" : " disabled") + "></td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
+    (ok ? '<div class="aj-nvcompte" style="gap:8px;margin-top:10px;align-items:flex-end">' + buChamp("bu-p-mail", "Adresse e-mail (compte existant)", "", 'placeholder="prenom.nom@zenitude-groupe.com"') + buSelect("bu-p-role", "Rôle", Object.keys(BU_ROLES).map(function (r) { return [r, BU_ROLES[r]]; }), "ds") + '<button class="btn-petit" id="bu-p-role-ok">Attribuer</button></div>' : "") + "</div>";
+  h += buBlocJournal(p.dossiers, buCampagneCourante() || { id: -1 }, 60);
+  el("contenu").innerHTML = h;
+  if (!ok) return;
+  el("bu-p-ok").addEventListener("click", function () {
+    var lire = function (k) { return el("bu-p-" + k).value.trim().replace(",", "."); }, fees = {}, segs = [], err = null;
+    el("bu-p-fees").value.split(";").map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { var q = x.split("="); if (q.length !== 2 || !/^6[0-9A-Z]{2,12}$/.test(q[1].trim())) err = "FEES : RUBRIQUE=compte de classe 6."; else fees[q[0].trim()] = q[1].trim(); });
+    el("bu-p-seg").value.split(";").map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) { var q = x.split("="); if (q.length !== 2 || !/^[A-Z0-9_]{1,20}$/.test(q[0].trim())) err = "Segments : CODE=libellé."; else segs.push({ code: q[0].trim(), libelle: q[1].trim() }); });
+    ["sal", "chg", "loy"].forEach(function (k) { if (!/^6[0-9A-Z]{2,12}$/.test(el("bu-p-" + k).value.trim())) err = "Comptes de classe 6 attendus."; });
+    var row = { seuil_commentaire_pct: lire("seuil_commentaire_pct"), seuil_commentaire_eur: Math.round(parseFloat(lire("seuil_commentaire_eur")) * 100), seuil_variation_pct: lire("seuil_variation_pct"), seuil_coherence_pts: lire("seuil_coherence_pts"),
+      seuil_mediane_pct: lire("seuil_mediane_pct"), tolerance_historique: lire("tolerance_historique"), comptes: { salaires: el("bu-p-sal").value.trim(), charges: el("bu-p-chg").value.trim(), loyers: el("bu-p-loy").value.trim(), fees: fees }, segments: segs };
+    ["seuil_commentaire_pct", "seuil_variation_pct", "seuil_coherence_pts", "seuil_mediane_pct", "tolerance_historique"].forEach(function (k) { if (!/^\d+(\.\d+)?$/.test(row[k])) err = "Seuils : nombres positifs."; });
+    if (!(row.seuil_commentaire_eur >= 0)) err = "Seuil en euros non reconnu.";
+    if (err) return alert(err);
+    buAgir(function () { return lireBase(ZCLIENT.from("budget_parametres").update(row).eq("id", 1)); }, function () { var a = JSON.parse(JSON.stringify(BU.param)); BU.param = buNormParam(Object.assign({}, BU.param, row)); buTrace(BU.param); buJournalLocal("budget_parametres", Object.assign({ id: 1 }, BU.param), "update", a); }).catch(buEchec);
+  });
+  var majBloc = function (b, o) { return buAgir(function () { return lireBase(ZCLIENT.from("budget_blocs").update(o).eq("code", b.code)); }, function () { var a = JSON.parse(JSON.stringify(b)); Object.assign(b, o); buTrace(b); buJournalLocal("budget_blocs", b, "update", a); }).catch(buEchec); };
+  document.querySelectorAll("[data-bu-br]").forEach(function (x) { x.addEventListener("change", function () { var b = buBloc(x.dataset.buBr), r = x.dataset.role; majBloc(b, { roles: x.checked ? b.roles.concat([r]) : b.roles.filter(function (y) { return y !== r; }) }); }); });
+  document.querySelectorAll("[data-bu-bo]").forEach(function (x) { x.addEventListener("change", function () { majBloc(buBloc(x.dataset.buBo), { obligatoire: x.checked }); }); });
+  var role = function (e, r, ajouter) { return buAgir(function () { return ajouter ? lireBase(ZCLIENT.from("budget_roles").insert({ email: e, role: r })) : lireBase(ZCLIENT.from("budget_roles").delete().eq("email", e).eq("role", r)); },
+    function () { if (ajouter) { if (!BU.roles.some(function (x) { return x.email === e && x.role === r; })) { var n = { email: e, role: r, cree_par: buMoi(), cree_le: new Date().toISOString() }; BU.roles.push(n); buJournalLocal("budget_roles", n, "insert"); } }
+      else { BU.roles = BU.roles.filter(function (x) { return !(x.email === e && x.role === r); }); buJournalLocal("budget_roles", { email: e, role: r }, "delete"); } }).catch(buEchec); };
+  document.querySelectorAll("[data-bu-re]").forEach(function (x) { x.addEventListener("change", function () { role(x.dataset.buRe, x.dataset.role, x.checked); }); });
+  var ro = el("bu-p-role-ok"); if (ro) ro.addEventListener("click", function () { var e = el("bu-p-mail").value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return alert("Adresse e-mail non valide."); role(e, el("bu-p-role").value, true); });
+};
+
+/* ---------- Modèle Excel par bloc (export, import) ---------- */
+function buExporterModele(v) {
+  var ms = buMoisVersion(v), H = function (t) { return { v: t, e: "entete" }; }, bloc = etat.buBloc === "ACTIVITE" ? "_TOUS" : etat.buBloc;
+  var L = [["Compte", "Libellé", "Ligne du CR", "Bloc", "Mode"].concat(ms).concat(["Total", "Réel N-1", "Commentaire"]).map(H)];
+  buLignesOnglet(v, bloc).forEach(function (l) { var lc = l.ligne_cr || buLigneDe(l.compte);
+    L.push([l.compte, buLibCompte(l.compte), lc ? (anLigne(lc) || {}).libelle || lc : "", l.bloc || buBlocDe(l.compte, l.ligne_cr) || "", BU_MODES[l.mode]].concat(l.montants.map(function (x) { return { v: x / 100, k: "eur2" }; }))
+      .concat([{ v: buTotal(l.montants) / 100, k: "eur2" }, l.reference === null ? "" : { v: l.reference / 100, k: "eur2" }, l.commentaire || ""])); });
+  var lis = [[{ v: "Budget " + nomResidence(v.dossier) + ", version " + v.numero, e: "titre" }], [{ v: "Modifiez les montants mensuels (euros, sens naturel : charges et produits positifs) et le commentaire, puis importez le fichier dans la page Saisie du budget.", e: "note" }],
+    [{ v: "Seuls les comptes des blocs que vous pouvez saisir sont importés ; une ligne modifiée passe en mode « Saisie ». Une seule erreur bloque tout le fichier. Les colonnes Total et Réel N-1 sont ignorées.", e: "note" }]];
+  return ecrireXlsx([{ nom: "Budget", gel: 1, filtre: 1, lignes: L }, { nom: "Lisez-moi", lignes: lis }]).then(function (blob) {
+    telechargerXl(blob, "Zenitude_Budget_" + String(nomResidence(v.dossier)).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").slice(0, 30) + "_v" + v.numero + ".xlsx"); });
+}
+function buImportAnalyser(v, rows) {
+  var ms = buMoisVersion(v), err = [], maj = [];
+  if (!rows || !rows.length) return { erreurs: ["Feuille « Budget » introuvable ou vide."], lignes: [] };
+  var ent = rows[0].map(function (x) { return normaliserEntete(loValeurCellule(x)); }), iC = ent.indexOf("compte"), iCom = ent.indexOf("commentaire");
+  var iM = ms.map(function (m) { var k = rows[0].findIndex(function (x) { var t = loTexte(loValeurCellule(x)); return t === m || normaliserMois(t) === m; }); return k; });
+  if (iC < 0 || iM.some(function (k) { return k < 0; })) return { erreurs: ["En-têtes attendus : Compte et un mois par colonne (" + ms[0] + " à " + ms[ms.length - 1] + ")."], lignes: [] };
+  var ex = {}; buLignes(v).forEach(function (l) { ex[l.compte] = l; });
+  rows.slice(1).forEach(function (r, i) {
+    var c = loTexte(loValeurCellule(r[iC])); if (!c) return;
+    var n = i + 2, l = ex[c];
+    if (!RE_COMPTE.test(c)) return err.push("Ligne " + n + " : compte « " + c + " » non valide.");
+    var lc = l ? l.ligne_cr || buLigneDe(c) : buLigneDe(c), bl = lc ? BU.blocDeLigne[lc] || null : null;
+    var montants = iM.map(function (k) { var x = loValeurCellule(r[k]); if (x === null || x === "") return 0; var y = typeof x === "number" ? Math.round(x * 100) : buMontantSaisi(x); return y; });
+    if (montants.some(function (x) { return x === null || isNaN(x); })) return err.push("Ligne " + n + " (" + c + ") : montant non reconnu.");
+    var com = iCom >= 0 ? loTexte(loValeurCellule(r[iCom])) : l ? l.commentaire : "";
+    if (l && l.montants.join() === montants.join() && (l.commentaire || "") === com) return;
+    if (!buPeutSaisir(v, bl)) return err.push("Ligne " + n + " (" + c + ") : bloc « " + ((buBloc(bl) || {}).libelle || "non classé") + " » non autorisé pour vous à cette étape.");
+    if (l && l.mode === "module") return err.push("Ligne " + n + " (" + c + ") : compte calculé par un module, non modifiable par import.");
+    var x = Object.assign({}, l || { compte: c, ligne_cr: lc, bloc: bl, params: {}, reference: null, piece: "" }, { mode: "saisie", montants: montants, commentaire: com });
+    if ((x.reference !== null && x.reference !== undefined) && !String(com).trim() && buEcartSignificatif(buTotal(montants), x.reference, BU.param.seuil_commentaire_eur, BU.param.seuil_commentaire_pct)) return err.push("Ligne " + n + " (" + c + ") : écart significatif avec le réel N-1, commentaire obligatoire.");
+    maj.push(x);
+  });
+  return { erreurs: err, lignes: maj };
+}
+function buImporterModele(v, fichier) {
+  lireFichierImport(fichier).then(function (r) {
+    var cl = r.classeur || {}, A = buImportAnalyser(v, cl.Budget || cl[Object.keys(cl)[0]]);
+    var M = loModale("bu-mod-imp", "Import du modèle « " + fichier.name + " »", A.erreurs.length ? A.erreurs.length + " erreur(s) : rien n’est importé." : A.lignes.length + " ligne(s) à créer ou modifier.",
+      A.erreurs.length ? '<ul class="legende" style="color:var(--erreur)">' + A.erreurs.slice(0, 30).map(function (e) { return "<li>" + esc(e) + "</li>"; }).join("") + "</ul>" :
+        '<table class="tab"><tbody>' + A.lignes.slice(0, 40).map(function (l) { return "<tr><td>" + esc(l.compte) + "</td><td>" + esc(buLibCompte(l.compte)) + '</td><td class="num">' + buEur(buTotal(l.montants)) + "</td></tr>"; }).join("") + "</tbody></table>", A.erreurs.length ? "Fermer" : "Importer");
+    M.ok(function () { if (A.erreurs.length || !A.lignes.length) return M.fermer(); buEnregistrerLignes(v, A.lignes).then(M.fermer).catch(function (e) { M.erreur(messageErreur(e)); }); });
+  }).catch(function (e) { alert("Lecture du fichier impossible : " + ((e && e.message) || e)); });
+}
+
+/* ---------- Détail des calculs (clic sur un montant : formule et origine) ---------- */
+EXPLIQUER.bu = function (s) {
+  var v = BU.V[s.v], l = buLignes(v).find(function (x) { return x.compte === s.c; }), ms = buMoisVersion(v), p = l.params || {}, R = { titre: s.c + " " + buLibCompte(s.c), parts: [], notes: [] };
+  R.sous = "Budget de " + nomResidence(v.dossier) + ", version " + v.numero + " (" + BU_STATUTS[v.statut][0].toLowerCase() + "), " + moisCourt(ms[0]) + " → " + moisCourt(ms[ms.length - 1]);
+  R.valeur = buEur(buTotal(l.montants)); R.formule = BU_MODES[l.mode];
+  var taux = l.mode === "reconduction" || l.mode === "driver_cv" ? buTauxCompte(v, l.compte, ms) : null;
+  if (l.mode === "reconduction") R.formule = "Réel N-1 retraité du même mois × (1 + taux d’indexation du mois)" + (p.saison && p.saison !== "n1" ? ", total réparti " + (p.saison === "lineaire" ? "linéairement" : "selon les poids") : "");
+  if (l.mode === "driver_ca") R.formule = "Unités disponibles × taux d’occupation × prix moyen (segment " + p.segment + ")";
+  if (l.mode === "driver_cv") R.formule = "Unités vendues budgétées × coût unitaire N-1 (" + buEur(buTotal(p.base || [])) + " ÷ " + nb(p.volume_ref || 0) + " unités) × (1 + taux)";
+  if (l.mode === "volume_prix") R.formule = "Volume × prix unitaire (" + buEur(p.pu) + ")";
+  if (l.mode === "module") R.formule = "Reprise : " + (BU_SOURCES[p.source] || p.source);
+  if (l.mode === "saisie") R.formule = "Saisie" + (p.mode_initial ? " (remplace « " + BU_MODES[p.mode_initial] + " »)" : "") + (l.modifie_par ? ", par " + l.modifie_par + " le " + dateHeure(l.modifie_le) : "");
+  R.partsTitre = "Mois";
+  ms.forEach(function (m, k) { var o = [];
+    if (p.base) o.push("réel N-1 " + buEur(p.base[k]) + (p.source && p.source[k] ? " (" + moisCourt(p.source[k]) + ")" : " (mois non importé)"));
+    if (taux) o.push("taux " + (taux[k] / 100).toFixed(2).replace(".", ",") + " %");
+    R.parts.push({ lib: moisLong(m) + (o.length ? " : " + o.join(", ") : ""), val: buEur(l.montants[k]) }); });
+  if (l.reference !== null) R.notes.push("Réel N-1 retraité de référence : " + buEur(l.reference) + " (écart " + buEur(buTotal(l.montants) - l.reference) + ").");
+  if (l.commentaire) R.notes.push("Commentaire : " + l.commentaire);
+  var J = BU.journal.filter(function (j) { return j.objet === "budget_lignes" && String(j.cle) === String(l.id); }).slice(0, 5);
+  J.forEach(function (j) { R.notes.push("Historique : " + ({ insert: "création", update: "modification", delete: "suppression" }[j.action] || j.action) + " par " + (j.par || "?") + " le " + dateHeure(j.le) + (j.avant && j.apres && j.avant.montants ? ", " + buEur(buTotal(j.avant.montants.map(Number))) + " → " + buEur(buTotal(j.apres.montants.map(Number))) : "")); });
+  var C = buCalculerLignes(v, [l].concat(buLignes(v).filter(function (x) { return x !== l; })), buActivite(v), buRhDe(v))[l.compte];
+  if (C && l.mode !== "saisie") R.controle = C.montants.join() === l.montants.join() ? { ok: true, texte: "Les paramètres actuels redonnent exactement les montants enregistrés." } : { ok: false, texte: "Les hypothèses ou les drivers ont changé depuis l’enregistrement : " + buEur(buTotal(C.montants)) + " après recalcul." };
+  return R;
+};
+EXPLIQUER.bucr = function (s) {
+  var vs = s.v.map(function (id) { return BU.V[id]; }).filter(Boolean), L = buLignesCR(vs), l = anLigne(s.c), R = { titre: l ? l.libelle : s.c, valeur: buEur(L[s.c]), parts: [] };
+  R.sous = "Budget, " + (vs.length === 1 ? nomResidence(vs[0].dossier) + ", version " + vs[0].numero : vs.length + " sociétés");
+  if (l && l.regle.termes) { R.formule = l.regle.termes.map(function (t, i) { var x = anLigne(t[1]); return (t[0] < 0 ? "− " : i ? "+ " : "") + (x ? x.libelle : t[1]); }).join(" ");
+    R.partsTitre = "Lignes du calcul"; l.regle.termes.forEach(function (t) { var x = anLigne(t[1]); R.parts.push({ lib: (t[0] < 0 ? "− " : "+ ") + (x ? x.libelle : t[1]), val: buEur(L[t[1]]), spec: { t: "bucr", c: t[1], v: s.v } }); }); }
+  else { R.formule = "Somme des comptes budgétés classés dans la ligne (" + texteRegles(l ? l.regle.prefixes : []) + ")"; R.partsTitre = "Comptes";
+    vs.forEach(function (v) { buLignes(v).forEach(function (x) { if ((x.ligne_cr || buLigneDe(x.compte)) !== s.c) return; var val = (l && l.sens === "produit" ? 1 : -1) * buSolde(x.compte, buTotal(x.montants));
+      R.parts.push({ lib: (vs.length > 1 ? nomResidence(v.dossier) + " · " : "") + x.compte + " " + buLibCompte(x.compte) + " (" + BU_MODES_COURT[x.mode] + ")", val: buEur(val), spec: { t: "bu", v: v.id, c: x.compte } }); }); }); }
+  return R;
+};
+
+/* ---------- Lot 41, B5 : écarts au budget (analyse des écarts) ---------- */
+SOUS.analyse.splice(1, 0, ["an_budget", "Écarts au budget"]);
+PAGES_PERIODE.push("an_budget");
+PAGES.an_budget = function (p) {
+  var mode = etat.anBuMode || "periode", ms = fenetre(), dm = D.meta.dernier_mois_importe;
+  var outils = '<div class="segment" role="tablist">' + [["mois", "Mois"], ["periode", "Période"], ["exercice", "Exercice budgété"]].map(function (x) { return '<button data-an-bu="' + x[0] + '" class="' + (mode === x[0] ? "actif" : "") + '">' + x[1] + "</button>"; }).join("") + "</div>";
+  var h = enTete("Écarts au budget", p, "Budget validé (référence de l’exercice) comparé au réel retraité et au réel N-1, par nature de coût", outils);
+  var vs = buReferences(p.dossiers);
+  if (!vs.length) { el("contenu").innerHTML = h + '<div class="bloc vide-etat"><h2>Aucun budget validé sur ce périmètre</h2><p>Les écarts au budget s’affichent dès qu’une version est validée par la direction (Budgets, Contrôles et validation).</p></div>'; buBrancherAnBu(); return; }
+  var reel = ms.filter(function (m) { return m <= dm; }), fin = reel.length ? reel[reel.length - 1] : dm, paires = [];
+  vs.forEach(function (v) { var mv = buMoisVersion(v);
+    var cible = mode === "mois" ? [fin] : mode === "exercice" ? mv.filter(function (m) { return m <= dm; }) : reel;
+    cible.forEach(function (m) { if (mv.indexOf(m) >= 0 && COUV[v.dossier] && COUV[v.dossier][m]) paires.push([v.dossier, m]); }); });
+  if (!paires.length) { el("contenu").innerHTML = h + '<div class="bloc vide-etat"><h2>Aucun mois budgété et clos dans la période</h2><p>Choisissez avec la réglette des mois couverts par un budget validé et déjà importés.</p></div>'; buBrancherAnBu(); return; }
+  var set = {}; paires.forEach(function (x) { set[x[0] + "|" + x[1]] = 1; });
+  var B = buLignesCR(vs, function (m, v) { return !!set[v.dossier + "|" + m]; }), R = buReelLignes(p.dossiers, paires);
+  var pN1 = paires.map(function (x) { return [x[0], buDecaler(x[1], -12)]; }).filter(function (x) { return COUV[x[0]] && COUV[x[0]][x[1]]; }), N1 = pN1.length === paires.length ? buReelLignes(p.dossiers, pN1) : null;
+  var BA = mode === "exercice" ? buLignesCR(vs) : null;
+  var lm = {}; paires.forEach(function (x) { lm[x[1]] = 1; }), lib = Object.keys(lm).sort();
+  h += '<div class="ruban">' + carte("CA réel", valeurUnite(buEur(R ? R.CA : null)), "Budget " + eur((B.CA || 0) / 100) + (B.CA && R ? " (" + (R.CA - B.CA >= 0 ? "+" : "") + pct1((R.CA - B.CA) / Math.abs(B.CA)) + ")" : "")) +
+    carte("EBITDA réel", valeurUnite(buEur(R ? R.EBITDA : null)), "Budget " + eur((B.EBITDA || 0) / 100) + ", écart " + (R ? eur((R.EBITDA - (B.EBITDA || 0)) / 100) : "–")) +
+    carte("EBITDA % réel", R && R.CA ? pct1(R.EBITDA / R.CA) : "–", B.CA ? "Budget " + pct1(B.EBITDA / B.CA) : "") +
+    (BA ? carte("Budget de l’exercice", valeurUnite(buEur(BA.EBITDA)), "EBITDA budgété sur tout l’exercice, dont " + eur((B.EBITDA || 0) / 100) + " à date") : carte("Mois comparés", nb(lib.length), libMois(lib))) + "</div>";
+  var cell = function (v) { return '<td class="num' + (v < 0 ? " neg" : "") + '">' + (v === null || v === undefined ? '<span class="vide-val">–</span>' : buEur(v)) + "</td>"; };
+  var ec = function (a, b, l) { if (a === null || a === undefined || b === null || b === undefined) return "<td></td><td></td>"; var e = a - b, bon = (l.sens === "charge" || anEstCharge(l.code)) ? e <= 0 : e >= 0;
+    return '<td class="num" style="color:' + (e === 0 ? "inherit" : bon ? "var(--ok)" : "var(--erreur)") + '">' + (e >= 0 ? "+" : "") + buEur(e) + '</td><td class="num mut">' + (b ? (e >= 0 ? "+" : "") + pct1(e / Math.abs(b)) : "") + "</td>"; };
+  var t = '<div class="defile"><table class="fin bu-cr"><thead><tr><th class="ind"></th><th>Réel</th><th>Budget</th><th>Écart au budget</th><th>%</th><th class="tot tot1">Réel N-1</th><th class="tot">Écart N-1</th><th class="tot">%</th>' + (BA ? '<th class="tot">Budget exercice</th>' : "") + "</tr></thead><tbody>";
+  D.lignes_ebitda.forEach(function (l) { var r = R ? R[l.code] : null, b = B[l.code], n = N1 ? N1[l.code] : null;
+    if (l.niveau >= 3 && !etat.anBuDetail) return; if ((r === null || r === undefined) && (b === null || b === undefined) && l.niveau >= 2) return;
+    t += '<tr class="n' + l.niveau + (l.sens === "total" ? " st" : "") + '"><td class="ind">' + esc(l.libelle) + "</td>" + cell(r) + cell(b) + ec(r, b, l) + cell(n) + ec(r, n, l) + (BA ? cell(BA[l.code]) : "") + "</tr>"; });
+  t += "</tbody></table></div>";
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Par nature, ' + esc(libMois(lib)) + '</h2><label class="pr-coche"><input type="checkbox" id="an-bu-det"' + (etat.anBuDetail ? " checked" : "") + "> Détail des postes</label></div>" + t +
+    '<p class="legende" style="margin:8px 0 0">Budget et réel sur les mêmes mois et les mêmes sociétés (mois budgétés, importés et couverts). Écart en vert : favorable (produit au-dessus, charge en dessous du budget). Réel retraité : ajustements et lissages compris.</p></div>';
+  if (p.dossiers.length > 1) {
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Par société</h2></div><div class="defile"><table class="tab"><thead><tr><th>Société</th><th class="num">CA réel</th><th class="num">CA budget</th><th class="num">Écart</th><th class="num">EBITDA réel</th><th class="num">EBITDA budget</th><th class="num">Écart</th></tr></thead><tbody>' +
+      vs.map(function (v) { return v.dossier; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).sort(loTriNom).map(function (d) {
+        var pp = paires.filter(function (x) { return x[0] === d; }); if (!pp.length) return "";
+        var rr = buReelLignes([d], pp), bb = buLignesCR(vs.filter(function (v) { return v.dossier === d; }), function (m, v) { return !!set[v.dossier + "|" + m]; });
+        return '<tr class="cliquable" data-an-bd="' + esc(d) + '"><td><b>' + esc(nomResidence(d)) + "</b></td>" + cell(rr ? rr.CA : null) + cell(bb.CA) + cell(rr ? rr.CA - (bb.CA || 0) : null) + cell(rr ? rr.EBITDA : null) + cell(bb.EBITDA) + cell(rr ? rr.EBITDA - (bb.EBITDA || 0) : null) + "</tr>"; }).join("") + "</tbody></table></div></div>";
+  }
+  el("contenu").innerHTML = h; buBrancherAnBu();
+  var dt = el("an-bu-det"); if (dt) dt.addEventListener("change", function () { etat.anBuDetail = dt.checked; majContenu(); });
+  document.querySelectorAll("[data-an-bd]").forEach(function (tr) { tr.addEventListener("click", function () { choisir(tr.dataset.anBd); }); });
+};
+function buBrancherAnBu() { document.querySelectorAll("[data-an-bu]").forEach(function (b) { b.addEventListener("click", function () { etat.anBuMode = b.dataset.anBu; majContenu(); }); }); }
+
+/* Tableaux de bord (EBITDA) : colonnes Budget et Écart quand un budget validé couvre la période. */
+function buColonnesFin(p, mois, reel) {
+  var B = buBudgetMois(p.dossiers, mois); if (!B) return null;
+  var paires = [], set = {}; p.dossiers.forEach(function (d) { reel.forEach(function (m) { if (B.couverts[d + "|" + m] && COUV[d] && COUV[d][m]) { paires.push([d, m]); set[d + "|" + m] = 1; } }); });
+  var BR = paires.length ? buLignesCR(B.versions, function (m, v) { return !!set[v.dossier + "|" + m]; }) : null, RR = paires.length ? buReelLignes(p.dossiers, paires) : null, ecart = {};
+  if (BR && RR) Object.keys(RR).forEach(function (k) { var a = RR[k], b = BR[k]; ecart[k] = a === null || a === undefined ? (b === null || b === undefined ? null : -b) : a - (b || 0); });
+  return { total: B.total, ecart: ecart, n: B.nbCouverts(mois) };
+}
+/* Rapport mensuel : écarts au budget du mois (et du cumul de l'exercice) sur les sociétés complètes. */
+function buRapportHtml(A) {
+  var ds = A.dP, vs = buReferences(ds); if (!vs.length) return "";
+  var paires = [], set = {}; vs.forEach(function (v) { var mv = buMoisVersion(v); A.ms.forEach(function (m) { if (mv.indexOf(m) >= 0) { paires.push([v.dossier, m]); set[v.dossier + "|" + m] = 1; } }); });
+  if (!paires.length) return "";
+  var B = buLignesCR(vs, function (m, v) { return !!set[v.dossier + "|" + m]; }), R = buReelLignes(ds, paires); if (!R) return "";
+  var lignes = rapLignesCR();
+  var h = '<div class="rap-defile"><table class="rap-tab"><thead><tr><th></th><th class="num">Réel</th><th class="num">Budget</th><th class="num">Écart</th><th class="num">Écart %</th></tr></thead><tbody>';
+  lignes.forEach(function (l) { var r = R[l.code], b = B[l.code]; if ((r === null || r === undefined) && (b === null || b === undefined)) return;
+    var e = (r || 0) - (b || 0), bon = anEstCharge(l.code) ? e <= 0 : e >= 0, cl = l.niveau === 0 || l.code === "CA" ? "tot" : l.niveau === 1 ? "sous" : "";
+    h += '<tr class="' + cl + '"><td>' + esc(l.libelle) + '</td><td class="num"><b>' + esc(eur((r || 0) / 100)) + '</b></td><td class="num mut">' + esc(eur((b || 0) / 100)) + '</td><td class="num rap-ev ' + (e === 0 ? "neutre" : bon ? "ok" : "ko") + '">' + esc((e > 0 ? "+" : "") + eur(e / 100)) +
+      '</td><td class="num rap-ev ' + (e === 0 ? "neutre" : bon ? "ok" : "ko") + '">' + esc(b ? (e > 0 ? "+" : "") + (e / Math.abs(b) * 100).toFixed(1).replace(".", ",") + " %" : "") + "</td></tr>"; });
+  return h + '</tbody></table></div><p class="rap-note">Budget validé, sur les mêmes mois et les mêmes résidences (' + esc(String(new Set(paires.map(function (x) { return x[0]; })).size)) + " résidence(s) budgétée(s) et complète(s)).</p>";
+}
+/* Paquet pour Claude : le budget validé fait partie du tronc commun de données. */
+function buFichierPaquet(ds) {
+  var vs = buReferences(ds); if (!vs.length) return null;
+  var lignes = []; vs.forEach(function (v) { var ms = buMoisVersion(v); buLignes(v).forEach(function (l) { l.montants.forEach(function (x, k) {
+    lignes.push([v.dossier, v.numero, ms[k], l.compte, buLibCompte(l.compte), l.ligne_cr || buLigneDe(l.compte) || "", l.mode, socleEuros(x)]); }); }); });
+  lignes.sort(function (a, b) { return socleTri(a[0] + a[2] + a[3], b[0] + b[2] + b[3]); });
+  return { nom: "budget_valide.csv", texte: socleCsv(["dossier", "version", "mois", "compte", "libelle", "ligne_cr", "mode", "montant_naturel_eur"], lignes) };
+}
+
 lisCharger();
 bqpCharger();
 cpCharger();
@@ -9345,6 +10808,7 @@ appliquerMesures();
 anCharger();
 socCharger();
 loCharger();
+buCharger();
 appliquerMenu(menuReduit());
 
 demarrer();
@@ -9503,11 +10967,26 @@ function chargerDonnees(client) {
     lot25: { missions: r[25], paquets: r[26], versions: r[27] }, lot26: { etablissements: r[28], mois: r[29], journal: r[30], postes: r[31] }, lot28: { parametres: r[32], suivi: r[33], journal: r[34] }, lot31: { classements: r[35], identifiants: r[36], journal: r[37] }, lot32: { utilisations: r[38] },
     lot39: { parametres: r[39], hypotheses: r[40], paliers: r[41], officiel: r[42], residences: r[43], negociations: r[44], suivi: r[45], habilitations: r[46], journal: r[47] } }; });
 }
+/* Lot 41 : tables du module Budget (null quand la migration 024 manque). Aussi relues par la page (buRecharger). */
+var BUDGET_TABLES = [["budget_campagnes", "id"], ["budget_versions", "id"], ["budget_contributions", "id"], ["budget_lignes", "id"], ["budget_activite", "id"], ["budget_rh", "id"],
+  ["budget_hypotheses", "id"], ["budget_arbitrages", "id"], ["budget_roles", "email"], ["budget_blocs", "ordre"]];
+function lireBudget(client) {
+  return Promise.all(BUDGET_TABLES.map(function (t) { return lireTout(function () { return client.from(t[0]).select("*").order(t[1]); }, true); }).concat([
+    lireOuNull(client.from("budget_parametres").select("*")),
+    lireFacultatif(client.from("budget_notifications").select("*").order("id", { ascending: false }).limit(300)),
+    lireFacultatif(client.from("budget_journal").select("*").order("id", { ascending: false }).limit(1500))]));
+}
+function appliquerBudget(X, r) {
+  BUDGET_TABLES.forEach(function (t, i) { X[t[0]] = r[i] || []; });
+  X.budget_parametres = r[10] || []; X.budget_notifications = r[11] || []; X.budget_journal = r[12] || [];
+  X.lot41 = r[1] !== null && r[3] !== null && r[10] !== null;
+}
 /* Démarrage avec un client de base déjà connecté et le profil de la personne. Appelé par demarrerEnLigne ;
    les tests l'appellent avec un client simulé. */
 function demarrerAvecClient(client, profil) {
   ecranDemarrage("Chargement des données…", "Lecture des résidences de votre parc.");
-  return chargerDonnees(client).then(function (x) {
+  return Promise.all([chargerDonnees(client), lireBudget(client).catch(function () { return null; })]).then(function (rr) {
+    var x = rr[0];
     if (!x.commun) return ecranDemarrage("Données pas encore publiées", "Les chiffres sont calculés et publiés automatiquement par GitHub Actions (onglet Actions du dépôt, « Tests et publication »). Relancez la publication, puis rechargez cette page.", ["espace.html", "Mon espace"]);
     if (!x.lignes.length) return ecranDemarrage("Aucune résidence dans votre parc", "Aucune résidence n’est encore attribuée à votre compte, ou ses chiffres n’ont pas été publiés. Un administrateur peut vous attribuer des résidences ou un groupe dans Administration.", ["espace.html", "Mon espace"]);
     D = assemblerDonnees(x.commun, x.lignes, x.groupes, x.liens, profil);
@@ -9528,6 +11007,7 @@ function demarrerAvecClient(client, profil) {
     var L39 = x.lot39; D.lot39 = L39.parametres !== null && L39.hypotheses !== null && L39.paliers !== null && L39.officiel !== null && L39.negociations !== null && L39.suivi !== null;
     D.loyers_parametres = L39.parametres || []; D.loyers_hypotheses = L39.hypotheses || []; D.loyers_paliers = L39.paliers || []; D.loyers_officiel = L39.officiel || [];
     D.loyers_residences = L39.residences || []; D.loyers_negociations = L39.negociations || []; D.loyers_suivi = L39.suivi || []; D.loyers_habilitations = L39.habilitations || []; D.loyers_journal = L39.journal || [];
+    if (rr[1]) appliquerBudget(D, rr[1]); else D.lot41 = false;
     lancerApplication();
     ZCLIENT = client;
     var e = document.getElementById("ecran-demarrage"); if (e) e.classList.remove("visible");

@@ -2,7 +2,7 @@
 
 1. **Déposer les fichiers** de l'archive dans le dépôt GitHub (mêmes chemins). Les tests tournent tout seuls (onglet
    Actions) puis les chiffres sont republiés.
-2. **Base Supabase** : SQL Editor, coller `migrations/025_historique_fec.sql`, Run. Rejouable sans risque.
+2. **Base Supabase** : SQL Editor, coller `migrations/026_historique_fec.sql`, Run. Rejouable sans risque.
 3. **Variable GitHub** `ZENITUDE_DERNIER_MOIS` : n'est plus lue. Si elle a été créée (Settings, Secrets and variables,
    Actions, Variables), la supprimer.
 4. **Synchroniser le dossier de test** : Administrer, Import comptable, « Synchroniser » avec la fin « Sans limite ».

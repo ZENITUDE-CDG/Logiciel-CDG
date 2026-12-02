@@ -293,7 +293,7 @@ def choisir_exercice(exercices, aujourdhui):
     return max(commences or exercices, key=lambda e: e[0])
 
 
-# Lot 22 (décision 0016), modifié au lot 44 (décision 0035) : règle de période d'import. Début de l'exercice
+# Lot 22 (décision 0016), modifié au lot 44 (décision 0036) : règle de période d'import. Début de l'exercice
 # précédent (N-1), SANS date de fin : les exercices suivants (N+1, N+2...) et les écritures passées d'avance sont
 # repris dès que Pennylane les contient, sans aucune date à changer dans le logiciel (2029, 2030...).
 REGLE_N1_N = "n1_n"

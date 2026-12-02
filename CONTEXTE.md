@@ -49,6 +49,7 @@ Ce fichier résume l'état du projet pour une nouvelle conversation ou un nouvea
 | 39-40 | Suivi des loyers (hypothèses, loyer officiel, négociations, alertes), import et export Excel, loyers en trésorerie | 15 |
 | 41 | Module Budget (campagne, saisie, hypothèses, CR budgété, contrôles, arbitrages, écarts au budget) | 14 |
 | 42 | J0 du cahier des charges : menu par usage, Accueil, Mes saisies, recherche Ctrl + K, renvois cliquables, période repliée, KPI comparés à N-1, feux lisibles sans couleur, contrastes et tailles de texte, dernier mois paramétrable | 9 |
+| 43 | Une seule période (réglette sur toutes les pages de chiffres, choix propres aux pages retirés) ; lots des résidences (situations datées par typologie, statut et motif, typologies et motifs modifiables, graphique mensuel, contrôle de capacité avec les KPI) | 13 |
 | 44 | Exercices en nombre libre (Pennylane, FEC, projection), historique avant Pennylane par fichier FEC, import sans date de fin, frise et dernier mois arrêté par société sans date figée, réglette sur 36 mois ou tout l'historique, colonnes et barres regroupées par trimestre ou exercice | 20 |
 | 13 | Chiffres publiés dans la base par GitHub Actions et lus selon le parc (compte de résultat, tableaux de bord, trésorerie) ; ajustements et comptes simulés partagés dans la base, actifs dès leur création ; lissage ; nettoyage des résidences de test (huit résidences de démonstration) | 39 |
 
@@ -56,10 +57,11 @@ Site (`index.html`, lot 7) : application de pilotage affichée par GitHub Pages,
 
 ## Décisions prises
 
-- Lot 44 (`docs/decisions/0035`) : tous les exercices conservés ; historique avant Pennylane par FEC (Pennylane
+- Lot 44 (`docs/decisions/0036`) : tous les exercices conservés ; historique avant Pennylane par FEC (Pennylane
   prioritaire, à-nouveaux non doublés, sociétés fictives seulement en phase test) ; règle d'import « début de N-1, sans
   limite » ; dernier mois arrêté par société (`ZENITUDE_DERNIER_MOIS` supprimée) ; réglette et regroupement automatique.
 
+- Lot 43 (`docs/decisions/0035`) : la réglette est le seul réglage de période ; lots des résidences (migration 025).
 - Lot 42 (`docs/decisions/0034`) : J0 du cahier des charges ; gel fonctionnel jusqu'à J2 ; menu par usage ; doublons retirés du menu
   (Indicateurs hôteliers, Écarts Réel → Ajusté, Sections analytiques, Paie et comptabilité du Social, Base budget du Social) ;
   `ZENITUDE_DERNIER_MOIS` remplace les dates figées.
@@ -115,7 +117,7 @@ Site (`index.html`, lot 7) : application de pilotage affichée par GitHub Pages,
 
 ```
 pip install -r requirements.txt
-python -m pytest            # 528 tests (lot 42) (les tests de page demandent Playwright, ceux des lots 12 et 13 sur la base une base PostgreSQL)
+python -m pytest            # 623 tests (lot 43, dont 102 sur une base PostgreSQL) (les tests de page demandent Playwright, ceux des lots 12 et 13 sur la base une base PostgreSQL)
                             # sur GitHub : onglet Actions, lancé automatiquement à chaque dépôt
 sh demo.sh                  # démonstration complète
 python interface/generer_site.py   # régénère index.html (en ligne, sans données)

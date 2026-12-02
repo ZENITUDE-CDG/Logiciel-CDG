@@ -1,4 +1,4 @@
-"""Exercices, historique et dernier mois arrêté par société (lot 44, décision 0035).
+"""Exercices, historique et dernier mois arrêté par société (lot 44, décision 0036).
 
 Trois fonctions pures, appelées avant le moteur (interface/source_pennylane.py) et par le générateur du site :
 

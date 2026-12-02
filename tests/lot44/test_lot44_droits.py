@@ -1,4 +1,4 @@
-"""Lot 44 - droits et contrôles de la migration 025 (historique repris par FEC). Ignorés sans base de test
+"""Lot 44 - droits et contrôles de la migration 026 (historique repris par FEC). Ignorés sans base de test
 (ZENITUDE_ENV=test et DATABASE_URL)."""
 import json
 import os
@@ -22,7 +22,7 @@ def jeu():
         cur = conn.cursor()
         cur.execute("SELECT to_regclass('public.historique_fec') IS NOT NULL")
         if not cur.fetchone()[0]:
-            pytest.fail("Migration 025 non appliquée sur la base de test.")
+            pytest.fail("Migration 026 non appliquée sur la base de test.")
         cur.executemany("INSERT INTO profils (email, nom, role) VALUES (%s, %s, %s)",
                         [(ADMIN, "A", "administrateur"), (COLLAB, "C", "collaborateur"), (LECT, "L", "lecture")])
         cur.executemany("INSERT INTO residences (id, libelle, dossier_pennylane, fictif) VALUES (%s, %s, %s, %s)",

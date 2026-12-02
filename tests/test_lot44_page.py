@@ -1,4 +1,4 @@
-"""Lot 44 (décision 0035) dans un vrai navigateur, données fictives : sept exercices pour une société (six repris
+"""Lot 44 (décision 0036) dans un vrai navigateur, données fictives : sept exercices pour une société (six repris
 par FEC), réglette lisible sur un long historique, colonnes et barres regroupées, dernier mois arrêté par
 périmètre, lecture et dépôt d'un FEC. Ignorés si Playwright est absent."""
 import base64

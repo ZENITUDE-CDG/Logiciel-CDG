@@ -68,7 +68,7 @@ def decouper(donnees, ecritures, exploitation):
     La page en ligne recompose exactement les données du site à partir de ces morceaux, pour les
     seules résidences visibles (fonction assemblerDonnees de interface/gabarit.html).
     """
-    commun = {k: deepcopy(v) for k, v in donnees.items() if k not in PAR_RESIDENCE and k != "loyers_depart"}
+    commun = {k: deepcopy(v) for k, v in donnees.items() if k not in PAR_RESIDENCE and k not in ("loyers_depart", "lots_depart")}
     # Lot 39 : les loyers de démonstration ne servent qu’à la page locale (en ligne : tables de la migration 022).
     for k in ("nb_ecritures", "nb_mesures"):
         commun["meta"].pop(k, None)
@@ -231,7 +231,7 @@ def calculer(demo=generer_site.DEMO, pennylane=None, historiques=None):
     return commun, par
 
 
-# ---------------------------------------------------------------- historique FEC (lot 44, décision 0035)
+# ---------------------------------------------------------------- historique FEC (lot 44, décision 0036)
 
 def decoder_fec(morceaux):
     """Fichier FEC d'origine à partir de ses morceaux (texte base64 d'un gzip, découpé par la page)."""
@@ -250,7 +250,7 @@ def lire_historiques(base, cle, residences, envoyer=None):
     from zenitude.connecteurs import fec
     envoyer = envoyer or requete
     depots = lire_facultatif(base, cle, "historique_fec?statut=eq.actif&select=id,residence_id,exercice_debut,"
-                             "exercice_fin,nom_fichier,morceaux&order=residence_id,exercice_debut", envoyer, "025")
+                             "exercice_fin,nom_fichier,morceaux&order=residence_id,exercice_debut", envoyer, "026")
     out, avert = [], []
     if not depots:
         return out, avert

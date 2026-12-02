@@ -1,5 +1,5 @@
 """Lot 18 (décision 0011) : jeu de données = démonstration + dossier Pennylane de test.
-Lot 44 (décision 0035) : + historique repris par FEC, + liste complète des exercices (exercices_tous.csv).
+Lot 44 (décision 0036) : + historique repris par FEC, + liste complète des exercices (exercices_tous.csv).
 
 Le moteur lit un dossier de fichiers (configuration.xlsx, ecritures.csv, exercices.csv, mesures.csv).
 Ce module en fabrique une copie TEMPORAIRE (jamais dans le dépôt) : les fichiers de démonstration

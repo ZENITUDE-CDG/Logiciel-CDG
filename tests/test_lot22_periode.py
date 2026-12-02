@@ -20,7 +20,7 @@ def ex(*couples):
 
 
 def test_regle_exercices_civils_decales_et_premier_exercice():
-    """Lot 44 (décision 0035) : début de N-1, SANS date de fin (exercices suivants repris dès leur ouverture)."""
+    """Lot 44 (décision 0036) : début de N-1, SANS date de fin (exercices suivants repris dès leur ouverture)."""
     S = pl.SANS_LIMITE
     civils = ex(("2024-01-01", "2024-12-31"), ("2025-01-01", "2025-12-31"), ("2026-01-01", "2026-12-31"))
     p, e = pl.periode_regle(civils, date(2026, 11, 25))

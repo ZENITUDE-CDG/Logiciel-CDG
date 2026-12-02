@@ -20,6 +20,7 @@ sys.path.insert(0, RACINE)
 
 from zenitude.comptabilite import fees  # noqa: E402
 from zenitude.loyers import calcul as loyers_calcul  # noqa: E402  (lot 39)
+from zenitude.lots import calcul as lots_calcul  # noqa: E402  (lot 43)
 from zenitude.comptes import pcg, tresorerie  # noqa: E402
 from zenitude.config import controles as c, couverture, formules, publication  # noqa: E402
 from zenitude.config.versions import Depot  # noqa: E402
@@ -38,7 +39,7 @@ DEMO = os.path.join(RACINE, "interface", "demo")
 GABARIT = os.path.join(RACINE, "interface", "gabarit.html")
 LOGO = os.path.join(RACINE, "interface", "logo_zenitude.png")
 ORDRE_KPI = ["TO-SEN", "PRIX-MOYEN", "REVPAR", "REVPAC", "DMS", "CAPTAGE-PDJ"]
-# Lot 44 (décision 0035) : plus aucune date figée ni variable à renseigner. Le dernier mois arrêté est calculé
+# Lot 44 (décision 0036) : plus aucune date figée ni variable à renseigner. Le dernier mois arrêté est calculé
 # PAR SOCIÉTÉ (residence["dernier_mois"]) : clôture saisie (arretes.csv ; démonstration : fin octobre 2026), sinon
 # dernier mois complet qui a des écritures (zenitude/connecteurs/historique.py). Les mois suivants sont en
 # projection. DERNIER_MOIS_IMPORTE (le plus récent des sociétés) et ANNEE sont recalculés à chaque construction.
@@ -707,6 +708,8 @@ def construire(demo=DEMO):
     mois_couv = calcul["mois"]
     mois_ecr = {(e["dossier"], e["date"][:7]) for e in ecritures}
     noms_mesures = sorted({k[2] for k in exploitation})
+    # Lot 43 : tous les mois des écritures et de l'année (la grille suit la réglette)
+    mois_couv = liste_mois(min([m for _, m in mois_ecr] + [mois_annee[0]]), max([m for _, m in mois_ecr] + [mois_annee[-1]]))
     couv = {}
     for r in residences:
         d = r["dossier"]
@@ -784,6 +787,10 @@ def construire(demo=DEMO):
         "fees_depart": {"rubriques": fees.RUBRIQUES_DEPART, "regles": fees.REGLES_DEPART},
         # Lot 39 : loyers fictifs de départ (démonstration locale ; en ligne, la page lit la base)
         "loyers_depart": loyers_calcul.donnees_demo(),
+        # Lot 43 : lots fictifs de la démonstration locale (en ligne : tables de la migration 025)
+        "lots_depart": {"typologies": [{"code": c, "libelle": l, "ordre": o, "actif": True} for c, l, o in lots_calcul.TYPOLOGIES_DEPART],
+                        "motifs": [{"code": c, "libelle": l, "statuts": st, "ordre": o, "actif": True} for c, l, st, o in lots_calcul.MOTIFS_DEPART],
+                        "situations": lots_calcul.donnees_demo()},
         "ebitda": ebitda,
         "lignes_sig": _lignes_exportees(LIGNES_SIG),
         "sig": sig, "imports": imports, "journaux": journaux, "plan": plan,

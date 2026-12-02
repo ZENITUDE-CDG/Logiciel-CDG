@@ -55,7 +55,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (623 tests au lot 43, dont 102 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (629 tests au lot 44, dont 102 ignorés sans base PostgreSQL ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -450,38 +450,28 @@ Décision : `docs/decisions/0034-j0-simplification-et-ergonomie.md`. Mise en rou
   `loAlertesActives`, `BU.contrib`) ; compteur `#j0-nb-saisies` ; mois analysé `j0MoisAnalyse`.
 - Recherche `j0OuvrirRecherche` (Ctrl + K, `#btn-recherche`) ; renvois `j0Renvois` (MutationObserver sur `#contenu`,
   `[data-aller="rubrique|page"]`, `data-aller-d` change de résidence) ; fil d'Ariane `#j0-fil`, date `#j0-date`.
-- Raccourci « Cumul de l'exercice » (réglette repliée et « Mois analysé » retirés au lot 43) ; `ruban()` avec écart N-1
+- Réglette repliée (`session("reglette-ouverte")`), raccourci « Cumul de l'exercice » ; `ruban()` avec écart N-1
   (`j0Comparaison`, `J0_SENS`) ; `rapFeuxHtml` avec symbole et mot.
 - CSS : gris `--mut` / `--faible` relevés (≥ 4,5:1), tailles < 12 px portées à 12 px hors règles `rap-` ; bloc CSS « Lot 42 ».
-- `generer_site.py` : `ANNEE` déduite de `DERNIER_MOIS_IMPORTE = dernier_mois_importe()` (variable `ZENITUDE_DERNIER_MOIS`,
-  sinon `DEMO_DERNIER_MOIS = "2026-10"`), lue par les workflows de publication (`vars.ZENITUDE_DERNIER_MOIS`).
+- `generer_site.py` : `ANNEE` déduite du dernier mois importé (remplacé au lot 44 par le dernier mois arrêté par
+  société ; `ZENITUDE_DERNIER_MOIS` et `DEMO_DERNIER_MOIS` supprimés).
 - Tests : `tests/test_lot42_page.py` (9) ; tests des lots 16, 17, 21, 26, 28 et 31 adaptés à la nouvelle navigation.
 - Limites : fusion des présentations du résultat et des KPI dans le moteur (J1) ; colonne « dont ajustements » ;
   dernier mois arrêté par résidence (J2) ; tests utilisateurs (U17) à mener sur ce J0.
 
-## Lot 43 - STATUT : réalisé (période unique et lots des résidences)
-Décision : `docs/decisions/0035-periode-unique-et-lots.md`. Règles : `docs/lots.md`. Mise en route : `docs/lot43_mise_en_route.md`.
-- Règle : **la réglette est le seul réglage de période**. Toute nouvelle page de chiffres lit `fenetre()` et figure dans
-  `PAGES_PERIODE` ; aucune page n'ajoute son propre choix de mois. Exceptions : `L43_SANS_REGLETTE` (imports,
-  référentiels, paramètres, saisie du budget). Mois réalisés : `l43Realises()` ; accueil et mes saisies : `j0Periode()`.
-- Bloc « Lot 43 » (après le bloc du lot 42) : `l43ModeRapport` (rapport : mois / cumul / période déduits de la réglette),
-  `cpMoisRef` (FEES : dernier mois réalisé, `etat.cpMois` prioritaire), `PAGES.an_budget` (période), `PAGES.externes`
-  (modèle KPI sur la réglette), `PAGES.lissage` (exercice du dernier mois), `PAGES.resultat` (`blocFinancier` de la
-  période puis comptes publiés), `grilleCouverture` et `PAGES.controle` (mois de la réglette ; `D.couverture` publiée sur
-  tous les mois des écritures), `PAGES.lo_negociations` (en cours toujours ; décidées si date d'effet dans la période, `etat.loNegTout`).
-  `reglerFenetre` et `choisirExercice` effacent `etat.cpMois`, `etat.modDebut`, `etat.modFin`.
-- Lots : `zenitude/lots/calcul.py` (`controler`, `etat_mois`, `serie`, `capacite`, `cumuler`, `donnees_demo`) ; page :
-  `LOTS`, `lotsCharger`, `lotsControler`, `lotsEtatMois`, `lotsSerie`, `lotsCumuler`, `lotsBlocHtml` (en tête de
-  `PAGES.residence`), `lotsModale`, `lotsModaleListes`, `lotsAgir` ; local `zen-lots` (départ `D.lots_depart`, non publié) ;
-  en ligne `lireLots` / `appliquerLots` au démarrage, `D.lot43`.
-- Base : migration 025 (`lots_typologies`, `lots_motifs`, `lots_situations`, `lots_journal` ; contrôles des lignes,
-  auteur et journal posés par la base). `reinitialiser_base_test.sql` et `installation_supabase.sql` à jour.
-- Tests : `tests/test_lot43_lots.py` (4), `tests/test_lot43_page.py` (6, dont page = Python), `tests/lot43/test_lot43_droits.py` (3, base) ;
-  `test_lot33_page.py` adapté (rapport piloté par la réglette).
-- Finitions visuelles (CSS « Lot 43 : finitions visuelles ») : cellule d'actions `td.aj-actions` gardée en cellule de tableau, nombres
-  et boutons jamais coupés, `small` ≥ 12 px, adresse e-mail seule d'une cellule non coupée (`.j0-mail`), ruban sans débordement.
-  Règle : `tests/test_lot43_page.py::test_finitions_visuelles_sur_toutes_les_pages` passe toutes les pages du menu à 1 180 px
-  (aucun débordement, texte ≥ 12 px hors rapport imprimable, cellules et boutons intacts) ; une nouvelle page doit le passer.
-  Ne jamais mettre `display:flex` sur un `td` : envelopper les boutons dans un `div`.
-- Limites : lots pas encore dénominateurs des indicateurs (J2) ; pas d'import Excel des situations.
-
+## Lot 44 - STATUT : réalisé (exercices, historique FEC, période sans date figée, réglette lisible)
+Décision : `docs/decisions/0035-exercices-historique-et-periode.md`.
+- Exercices : `exercices_tous.csv` (dossier, début, fin, durée, clôture, origine) ; `exercices.csv` garde l'exercice de
+  référence du moteur. `zenitude/connecteurs/historique.py` : `fusionner` (FEC après la source principale, à-nouveaux),
+  `rangs` (N-k… N+1, projection), `dernier_mois_auto`. Connecteur Pennylane : `rapport["exercices_liste"]`, règle
+  `periode_regle` = début de N-1 sans limite (`SANS_LIMITE`).
+- FEC : `zenitude/connecteurs/fec.py` (`lire`, `vers_ecritures`), migration 025 (`historique_fec`,
+  `historique_fec_morceaux`, `fec_deposer`, `fec_retirer`) ; `publier_supabase.lire_historiques` ; page : bloc
+  « Historique avant Pennylane » d'Import comptable (`blocFec`, `fecLire`, `fecDeposer`).
+- Dernier mois arrêté : `residence["dernier_mois"]` (`arretes.csv` sinon automatique) ; page : `majDernierMois` dans
+  `rendre`, `dernierMoisPerim` (plus ancien du périmètre), `D.meta.dernier_mois_importe` suit le périmètre.
+- Réglette : `vueReglette` (36 mois, `REG_MAX`), `etat.regTout`, `etat.regLibre` ; regroupement `decouper`,
+  `grainEffectif`, `etat.grain` (« Détail ») ; `tableauFinancier`, `graphe` et `barres` (`opts.mois`, `agg`).
+- Tests : `tests/test_lot44.py` (11), `tests/test_lot44_page.py` (6), `tests/lot44/test_lot44_droits.py` (3) ;
+  tests des lots 18, 18b, 18d, 22 et 42 adaptés (lignes antérieures reprises, règle sans limite).
+- Limites : clôture mensuelle saisie (J2) ; un FEC par exercice ; KPI Mews des exercices repris à importer.

@@ -440,6 +440,11 @@ tr.cliquable { cursor:pointer; }
 .reg-vue { display:flex; align-items:center; gap:10px; }
 .reg-badge { font-size:12px; color:var(--mut); } .reg-badge.on { color:var(--accent-txt); font-weight:600; }
 .reg-piste { position:relative; height:70px; margin:0 9px; }
+/* Lot 44 : navigation dans un long historique, regroupement des colonnes */
+.reg-nav { display:flex; justify-content:flex-end; gap:6px; margin:-4px 0 8px; }
+.reg-nav .btn-petit:disabled { opacity:.45; cursor:default; }
+.reg-grain { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); }
+.reg-grain select { padding:3px 8px; border:1px solid var(--bord-fort); border-radius:7px; background:var(--surface); color:var(--txt); font-size:12px; }
 .reg-rail { position:absolute; top:6px; left:0; right:0; height:4px; border-radius:2px; background:var(--bord-fort); overflow:hidden; }
 .reg-proj { position:absolute; top:0; bottom:0; right:0; background:var(--orange); opacity:.35; }
 .reg-fill { position:absolute; top:0; bottom:0; background:var(--bleu-clair); }
@@ -705,6 +710,8 @@ body { font-size:14px; }
 .rub-rech kbd { font:inherit; font-size:12px; padding:1px 5px; border-radius:4px; border:1px solid rgba(255,255,255,.35); opacity:.85; }
 @media (max-width:1100px) { .rub-date, .rub-rech kbd { display:none; } }
 @media (max-width:900px) { .rub-fil, .rub-rech span { display:none; } }
+.reglette.replie .reg-piste, .reglette.replie .reg-nav { display:none; }
+.reglette.replie .reg-haut { margin-bottom:0; }
 .kpi-cmp { font-size:12.5px; font-weight:600; margin-top:4px; }
 .kpi-cmp.ok { color:var(--ok); } .kpi-cmp.ko { color:var(--erreur); } .kpi-cmp.neutre { color:var(--mut); font-weight:500; }
 .rap-feu .pt { color:#fff; font-size:9px; font-weight:700; line-height:12px; text-align:center; }
@@ -739,38 +746,6 @@ body { font-size:14px; }
 .j0-type { grid-row:span 2; align-self:center; font-size:12px; font-weight:700; text-transform:uppercase; color:var(--bleu-clair); }
 .j0-aide { padding:8px 16px; font-size:12px; color:var(--mut); border-top:1px solid var(--bord); }
 :focus-visible { outline:2px solid var(--bleu-clair); outline-offset:2px; }
-
-/* ---------- Lot 43 : période unique (choix propres aux pages retirés) et lots ---------- */
-.rap-outils .champ-aj:has([data-rap-mode]), .segment:has([data-an-bu]), label[for=cp-mois], label:has(#mod-debut), label:has(#mod-fin) { display:none !important; }
-table.fin td, table.fin th { white-space:nowrap; }
-.case.nd { background:none; border:0; color:var(--faible); }
-.j0-manq { font-size:12px; color:var(--mut); margin-top:2px; }
-.lots-cartes .indic.lots-gestion { border-top:4px solid #007298; } .lots-cartes .indic.lots-ferme { border-top:4px solid #DE7233; } .lots-cartes .indic.lots-hors { border-top:4px solid #8C99A4; }
-.lots-zone { margin:14px 0 6px; }
-.lots-graphe { width:100%; height:auto; max-height:300px; display:block; }
-.lots-legende { display:flex; flex-wrap:wrap; gap:16px; font-size:13px; color:var(--mut); margin:6px 0 10px; }
-.lots-legende i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
-.lots-legende i.nr { border:1px dashed var(--bord-fort); }
-.lots-tab td.num, .lots-tab th { white-space:nowrap; }
-.lots-ecart { color:var(--erreur); font-weight:600; } .lots-ok { color:var(--ok); }
-.lots-h3 { font-size:15px; color:var(--titre); margin:18px 0 8px; }
-.lots-err { color:var(--erreur); font-size:13px; margin-top:8px; min-height:1em; }
-.lots-saisie select, .lots-saisie input { padding:5px 8px; border:1px solid var(--bord-fort); border-radius:6px; background:var(--surface); }
-
-/* ---------- Lot 43 : finitions visuelles ---------- */
-td.aj-actions { display:table-cell !important; white-space:nowrap; vertical-align:top; }
-td.aj-actions > * + * { margin-left:6px; }
-td.num, th.num { white-space:nowrap; }
-small { font-size:max(12px, .85em); }
-.j0-mail { white-space:nowrap; }
-.rub-in > .rub-rech { flex-shrink:0; margin-right:4px; }
-.rub-fil { flex:1 1 0; }
-@media (max-width:1320px) { .rub-date { display:none; } }
-.j0-bloc-rap .rap-carte .n, .j0-bloc-rap .rap-feu, .j0-bloc-rap .rap-feu b, .j0-bloc-rap .rap-axe, .j0-bloc-rap .rap-plage, .j0-bloc-rap .rap-mini.vide,
-.j0-bloc-rap .rap-cmp, .j0-bloc-rap .rap-feu-lib, .j0-bloc-rap .rap-note, .j0-bloc-rap .rap-leg { font-size:12px; }
-.j0-bloc-rap .legende, .j0-bloc-rap .mut, .j0-bloc-rap .rap-msg { font-size:12px !important; }
-.btn, .btn-petit { white-space:nowrap; }
-.j0-afaire .btn { flex-shrink:0; }
 </style>
 </head>
 <body>
@@ -906,7 +881,7 @@ var MENU = [
   ["rapports", "Rapports", "M5 2.5h7l3.5 3.5v11a.5.5 0 01-.5.5H5a.5.5 0 01-.5-.5v-14a.5.5 0 01.5-.5zM12 2.5V6h3.5M7 10h6M7 13h6"]
 ];
 var iDefaut = D.calcul.mois.indexOf(D.meta.periode_defaut);
-var etat = { utilisateur: null, perim: null, exercice: "N", section: "import", page: "pennylane", lo: iDefaut, hi: iDefaut + 1, vue: "ajuste", vueFin: "ebitda", brouillon: null, delai: "30", crSel: null, crPerim: null, crTous: false };
+var etat = { utilisateur: null, perim: null, exercice: "N", section: "import", page: "pennylane", lo: iDefaut, hi: iDefaut + 1, vue: "ajuste", grain: session("grain") || "auto", regVue: null, regLibre: false, regTout: false, vueFin: "ebitda", brouillon: null, delai: "30", crSel: null, crPerim: null, crTous: false };
 var principaux = D.kpi.filter(function (k) { return k.principal; });
 var MOIS_LONG = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 var MOIS_COURT = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
@@ -1082,6 +1057,7 @@ function dessinerDeroulant() {
 
 function rendre() {
   var p = perimetre(etat.perim);
+  majDernierMois(p);
   if (!exerciceActif(p)) appliquerExercice();
   majRuban();
   dessinerMenu();
@@ -1511,6 +1487,8 @@ function resultatFen(dossiers, mois, ajuste) {
    (exercices décalés compris).
    ====================================================================================== */
 var RANGS = ["N-3", "N-2", "N-1", "N", "N+1", "N+2"];
+/* Lot 44 : autant d'exercices que la société en a (N-7... N+2) : rang lu comme un décalage, jamais une liste fermée. */
+function rangNum(r) { if (r === "N") return 0; var m = /^N([+-]\d+)$/.exec(String(r || "")); return m ? +m[1] : 99; }
 function exercicesPerim(p) {
   var par = {};
   p.dossiers.forEach(function (d) {
@@ -1518,10 +1496,10 @@ function exercicesPerim(p) {
       var m = moisExercice(x); if (!m.length) return;
       var a = par[x.rang] = par[x.rang] || { rang: x.rang, lo: 1e9, hi: -1, debuts: {}, fins: {} };
       a.lo = Math.min(a.lo, idxMois(m[0])); a.hi = Math.max(a.hi, idxMois(m[m.length - 1]) + 1);
-      a.debuts[x.debut] = 1; a.fins[x.fin] = 1;
+      a.debuts[x.debut] = 1; a.fins[x.fin] = 1; if (x.origine === "projection") a.projection = true;
     });
   });
-  return Object.keys(par).sort(function (a, b) { return RANGS.indexOf(a) - RANGS.indexOf(b); }).map(function (k) { return par[k]; });
+  return Object.keys(par).sort(function (a, b) { return rangNum(a) - rangNum(b); }).map(function (k) { return par[k]; });
 }
 function exerciceActif(p) {
   var ex = exercicesPerim(p);
@@ -1531,7 +1509,7 @@ function appliquerExercice() {
   var p = perimetre(etat.perim); if (!p) return false;
   var ex = exercicesPerim(p), x = ex.find(function (y) { return y.rang === etat.exercice; }) || ex.find(function (y) { return y.rang === "N"; });
   if (!x) return false;
-  etat.exercice = x.rang; etat.lisEx = x.rang; etat.lo = x.lo; etat.hi = x.hi;
+  etat.exercice = x.rang; etat.lisEx = x.rang; etat.lo = x.lo; etat.hi = x.hi; etat.regLibre = false; etat.regVue = null; etat.regTout = false;
   return true;
 }
 function suitExercice(perimId) {
@@ -1540,6 +1518,18 @@ function suitExercice(perimId) {
   return !x || (x.lo === etat.lo && x.hi === etat.hi);
 }
 function nomExercice(rang) { return rang === "N" ? "N, en cours" : rang; }
+/* Lot 44 : dernier mois arrêté du périmètre = le plus ancien de ses sociétés (une société en retard n'est jamais
+   comptée comme complète). Chaque société a le sien : clôture saisie, sinon dernier mois complet avec écritures. */
+function dernierMoisPerim(p) {
+  if (!D.meta.dernier_global) D.meta.dernier_global = D.meta.dernier_mois_importe;
+  var ms = (p ? p.dossiers : []).map(function (d) { var r = residence(d); return r && r.dernier_mois; }).filter(function (m) { return m && MOIS.indexOf(m) >= 0; }).sort();
+  return ms.length ? ms[0] : D.meta.dernier_global;
+}
+function majDernierMois(p) { var m = dernierMoisPerim(p); D.meta.dernier_mois_importe = m; D.meta.annee = +m.slice(0, 4); }
+function societesEnRetard(p) {
+  var dm = dernierMoisPerim(p);
+  return (p ? p.dossiers : []).filter(function (d) { var r = residence(d); return r && r.dernier_mois && r.dernier_mois > dm; }).length;
+}
 function libExercice(x) {
   var dec = Object.keys(x.debuts).length > 1 || Object.keys(x.fins).length > 1;
   return moisCourt(MOIS[x.lo]) + " → " + moisCourt(MOIS[x.hi - 1]) + (dec ? " (exercices décalés)" : "");
@@ -1556,7 +1546,7 @@ function majRuban() {
 function dessinerDeroulantEx() {
   var p = perimetre(etat.perim), ex = exercicesPerim(p);
   el("der-ex-liste").innerHTML = ex.map(function (x) {
-    return '<button class="opt' + (x.rang === etat.exercice ? " actif" : "") + '" data-ex="' + esc(x.rang) + '"><span>Exercice ' + esc(nomExercice(x.rang)) + "</span><small>" + esc(libExercice(x)) + "</small></button>";
+    return '<button class="opt' + (x.rang === etat.exercice ? " actif" : "") + '" data-ex="' + esc(x.rang) + '"><span>Exercice ' + esc(nomExercice(x.rang)) + (x.projection ? ' <span class="mut">(pas encore ouvert)</span>' : "") + "</span><small>" + esc(libExercice(x)) + "</small></button>";
   }).join("") || '<div class="vide">Aucun exercice connu pour ce périmètre.</div>';
   el("der-ex-liste").querySelectorAll("[data-ex]").forEach(function (b) { b.addEventListener("click", function () { choisirExercice(b.dataset.ex); }); });
 }
@@ -1564,6 +1554,39 @@ function choisirExercice(rang) {
   etat.exercice = rang; appliquerExercice(); fermerDeroulant();
   majRuban(); majReglette(); majContenu();
 }
+
+/* ---------- Lot 44 : regroupement des mois d'une longue période ----------
+   Automatique : jusqu'à 24 mois, mois par mois ; jusqu'à 60 mois, par trimestre civil ; au-delà, par exercice
+   (exercices de la société, ou communs à toutes les sociétés du périmètre ; sinon année civile). Le choix
+   « Détail » de la réglette force un regroupement. Une colonne coupée par la période est signalée « partielle ».
+   Les ratios d'une colonne regroupée sont recalculés sur ses sommes (jamais une moyenne de ratios). */
+function grainEffectif(n) { var g = etat.grain || "auto"; if (g !== "auto") return g; return n <= 24 ? "mois" : n <= 60 ? "trimestre" : "annee"; }
+function libCourtEx(x) { var a = x.debut.slice(0, 4), b = x.fin.slice(0, 4); return a === b ? a : a + "-" + b.slice(2); }
+function exercicesCommuns(p, ms) {
+  if (!p || !p.dossiers.length) return null;
+  var listes = p.dossiers.map(exercicesDe), ref = listes[0];
+  var ok = ms.every(function (m) {
+    var dans = function (l) { return l.find(function (e) { return m >= e.debut.slice(0, 7) && m <= e.fin.slice(0, 7); }); }, x = dans(ref);
+    if (!x) return listes.every(function (l) { return !dans(l); }); /* hors de tout exercice connu : année civile */
+    return listes.every(function (l) { var y = l.find(function (e) { return m >= e.debut.slice(0, 7) && m <= e.fin.slice(0, 7); }); return y && y.debut === x.debut && y.fin === x.fin; });
+  });
+  return ok ? ref : null;
+}
+function decouper(ms, p) {
+  var g = grainEffectif(ms.length), cleDe;
+  if (g === "mois") return ms.map(function (m) { return { cle: m, lib: moisCourt(m), libLong: moisLong(m), mois: [m], partiel: false }; });
+  if (g === "trimestre") cleDe = function (m) { var t = Math.floor((+m.slice(5) - 1) / 3) + 1; return { cle: m.slice(0, 4) + "-T" + t, lib: "T" + t + " " + m.slice(2, 4), libLong: t + (t === 1 ? "er" : "e") + " trimestre " + m.slice(0, 4), n: 3 }; };
+  else { var ex = exercicesCommuns(p === undefined ? perimetre(etat.perim) : p, ms);
+    cleDe = function (m) { var x = ex && ex.find(function (e) { return m >= e.debut.slice(0, 7) && m <= e.fin.slice(0, 7); });
+      if (x) return { cle: "EX" + x.debut, lib: libCourtEx(x), libLong: "Exercice " + libEx(x), n: socDuree(x) };
+      return { cle: m.slice(0, 4), lib: m.slice(0, 4), libLong: "Année " + m.slice(0, 4), n: 12 }; }; }
+  var out = [];
+  ms.forEach(function (m) { var k = cleDe(m), last = out[out.length - 1]; if (last && last.cle === k.cle) last.mois.push(m); else out.push({ cle: k.cle, lib: k.lib, libLong: k.libLong, n: k.n, mois: [m] }); });
+  out.forEach(function (b) { b.partiel = b.mois.length < b.n; if (b.partiel) { b.libLong += " (partiel : " + b.mois.length + " mois)"; b.lib += "*"; } });
+  return out;
+}
+function colProj(c) { return c.mois.every(estProj) ? "proj" : c.mois.some(estProj) ? "proj mixte" : ""; }
+function colEtat(c) { return c.mois.every(estProj) ? "Projection" : c.mois.some(estProj) ? "En partie projeté" : "Réalisé"; }
 
 /* ---------- Période libre : fenêtre de mois et vue Réel / Ajusté ---------- */
 function fenetre() { return MOIS.slice(etat.lo, etat.hi); }
@@ -1584,48 +1607,82 @@ function raccourcis(p) {
 }
 function dateDebutMois(m) { return "01 " + MOIS_COURT[+m.slice(5) - 1].toLowerCase() + " " + m.slice(0, 4); }
 function dateFinMois(m) { var j = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(); return j + " " + MOIS_COURT[+m.slice(5) - 1].toLowerCase() + " " + m.slice(0, 4); }
+/* Lot 44 : la piste ne montre qu'une fenêtre d'au plus REG_MAX mois autour de la période choisie (décalable avec
+   ‹ et ›), ou tout l'historique sur demande ; au-delà de 48 mois visibles, graduations par année seulement.
+   Ainsi la réglette garde la même lisibilité avec 3 ou 15 exercices. */
+var REG_MAX = 36;
+function vueReglette() {
+  var n = MOIS.length;
+  if (etat.regTout || n <= REG_MAX) return [0, n];
+  var v = etat.regVue, l = etat.hi - etat.lo;
+  if (v && v[1] <= n && (etat.regLibre || (v[0] <= etat.lo && etat.hi <= v[1]))) return v;
+  var span = Math.min(n, Math.max(REG_MAX, l + 6)), a = etat.lo - Math.floor((span - l) / 2);
+  a = Math.max(0, Math.min(a, n - span));
+  etat.regVue = [a, a + span]; etat.regLibre = false;
+  return etat.regVue;
+}
+function posReg(i, V) { return Math.max(0, Math.min(100, (i - V[0]) / (V[1] - V[0]) * 100)); }
+function grainLibelle(g) { return { mois: "mois", trimestre: "trimestre", annee: "exercice" }[g] || "mois"; }
 function dessinerReglette(p) {
   var z = el("zone-periode");
   if (PAGES_PERIODE.indexOf(etat.page) < 0) { z.innerHTML = ""; z.style.display = "none"; return; }
   z.style.display = "block";
-  var n = MOIS.length, iD = idxMois(D.meta.dernier_mois_importe), grad = "";
-  MOIS.forEach(function (m, i) {
-    var an = m.slice(5) === "01" || i === 0;
-    grad += '<i class="reg-grad' + (an ? " an" : "") + '" style="left:' + (i / n * 100) + '%"></i>';
-    if (an) grad += '<span class="reg-an" style="left:' + (i / n * 100) + '%">' + (m.slice(5) === "01" ? "janv. " : MOIS_COURT[+m.slice(5) - 1].toLowerCase() + " ") + m.slice(0, 4) + "</span>";
-  });
+  var n = MOIS.length, iD = idxMois(D.meta.dernier_mois_importe), V = vueReglette(), w = V[1] - V[0], annuel = w > 48, grad = "";
+  for (var i = V[0]; i < V[1]; i++) {
+    var m = MOIS[i], an = m.slice(5) === "01" || i === V[0];
+    if (annuel && !an) continue;
+    grad += '<i class="reg-grad' + (an ? " an" : "") + '" style="left:' + posReg(i, V) + '%"></i>';
+    if (an && !(annuel && i === V[0] && m.slice(5) !== "01" && V[1] - i > 1 && +m.slice(5) > 9)) grad += '<span class="reg-an" style="left:' + posReg(i, V) + '%">' + (annuel ? m.slice(0, 4) : (m.slice(5) === "01" ? "janv. " : MOIS_COURT[+m.slice(5) - 1].toLowerCase() + " ") + m.slice(0, 4)) + "</span>";
+  }
   grad += '<i class="reg-grad" style="left:100%"></i>';
+  var g = etat.grain || "auto", nav = n > REG_MAX ? '<div class="reg-nav" role="group" aria-label="Mois affichés sur la réglette">' +
+    (etat.regTout ? "" : '<button class="btn-petit" data-nav="-12" title="Afficher les douze mois précédents"' + (V[0] ? "" : " disabled") + ">‹ Avant</button>") +
+    '<button class="btn-petit' + (etat.regTout ? " actif" : "") + '" id="reg-tout" title="' + (etat.regTout ? "Revenir à trois ans autour de la période" : "Voir les " + n + " mois disponibles") + '">' + (etat.regTout ? "Vue sur trois ans" : "Tout l’historique") + "</button>" +
+    (etat.regTout ? "" : '<button class="btn-petit" data-nav="12" title="Afficher les douze mois suivants"' + (V[1] < n ? "" : " disabled") + ">Après ›</button>") + "</div>" : "";
+  var proj = iD + 1 >= V[1] ? "" : '<div class="reg-proj" style="left:' + posReg(iD + 1, V) + '%"></div>';
+  var marque = iD + 1 > V[0] && iD + 1 < V[1] ? '<div class="reg-import" style="left:' + posReg(iD + 1, V) + '%" title="Comptabilité arrêtée à fin ' + esc(moisLong(D.meta.dernier_mois_importe)) + '. Au-delà : projection."></div>' : "";
   z.innerHTML = '<div class="reglette"><div class="reg-haut"><div class="reg-lib"><span class="mut">Période</span> <b id="reg-lib"></b> <span class="mut" id="reg-nb"></span></div>' +
     '<div class="reg-rac" id="reg-rac">' + raccourcis(p).map(function (r, i) { return '<button class="btn-petit" data-r="' + i + '">' + esc(r[0]) + "</button>"; }).join("") + "</div>" +
+    '<label class="reg-grain" title="Regroupement des colonnes des tableaux et des barres des graphiques">Détail <select id="reg-grain">' +
+    [["auto", "Automatique"], ["mois", "Mois"], ["trimestre", "Trimestres"], ["annee", "Exercices"]].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === g ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
     '<div class="reg-vue"><div class="segment" role="group" aria-label="Données affichées"><button data-vue="ajuste" title="Comptabilité avec les ajustements et provisions">Ajusté</button><button data-vue="reel" title="Comptabilité importée telle quelle">Réel</button></div><span class="reg-badge" id="reg-badge"></span></div></div>' +
-    '<div class="reg-piste"><div class="reg-rail"><div class="reg-proj" style="left:' + ((iD + 1) / n * 100) + '%"></div><div class="reg-fill" id="reg-fill"></div></div>' +
-    '<div class="reg-import" style="left:' + ((iD + 1) / n * 100) + '%" title="Comptabilité importée jusqu’à ' + esc(moisLong(D.meta.dernier_mois_importe)) + '. Au-delà : projection."></div>' + grad +
-    '<input type="range" id="reg-lo" min="0" max="' + n + '" step="1" aria-label="Début de la période"><input type="range" id="reg-hi" min="0" max="' + n + '" step="1" aria-label="Fin de la période">' +
-    '<span class="reg-bulle" id="reg-b-lo"></span><span class="reg-bulle" id="reg-b-hi"></span></div></div>';
+    '<div class="reg-ligne">' + nav + '<div class="reg-piste"><div class="reg-rail">' + proj + '<div class="reg-fill" id="reg-fill"></div></div>' + marque + grad +
+    '<input type="range" id="reg-lo" min="' + V[0] + '" max="' + V[1] + '" step="1" aria-label="Début de la période"><input type="range" id="reg-hi" min="' + V[0] + '" max="' + V[1] + '" step="1" aria-label="Fin de la période">' +
+    '<span class="reg-bulle" id="reg-b-lo"></span><span class="reg-bulle" id="reg-b-hi"></span></div></div></div>';
   if (PAGES_SANS_VUE.indexOf(etat.page) >= 0) z.querySelector(".reg-vue").style.display = "none";
   var raccs = raccourcis(p);
-  el("reg-lo").addEventListener("input", function () { var lo = Math.min(+this.value, etat.hi - 1); reglerFenetre(Math.max(0, lo), etat.hi); });
-  el("reg-hi").addEventListener("input", function () { var hi = Math.max(+this.value, etat.lo + 1); reglerFenetre(etat.lo, Math.min(MOIS.length, hi)); });
-  z.querySelectorAll("[data-r]").forEach(function (b) { b.addEventListener("click", function () { var r = raccs[+b.dataset.r]; reglerFenetre(r[1], r[2]); }); });
+  el("reg-lo").addEventListener("input", function () { var lo = Math.min(+this.value, etat.hi - 1); etat.regLibre = true; reglerFenetre(Math.max(0, lo), etat.hi); });
+  el("reg-hi").addEventListener("input", function () { var hi = Math.max(+this.value, etat.lo + 1); etat.regLibre = true; reglerFenetre(etat.lo, Math.min(MOIS.length, hi)); });
+  z.querySelectorAll("[data-r]").forEach(function (b) { b.addEventListener("click", function () { var r = raccs[+b.dataset.r]; etat.regLibre = false; reglerFenetre(r[1], r[2], true); }); });
   z.querySelectorAll("[data-vue]").forEach(function (b) { b.addEventListener("click", function () { etat.vue = b.dataset.vue; majReglette(); majContenu(); }); });
+  z.querySelectorAll("[data-nav]").forEach(function (b) { b.addEventListener("click", function () {
+    var v = vueReglette(), k = +b.dataset.nav, span = v[1] - v[0], a = Math.max(0, Math.min(MOIS.length - span, v[0] + k));
+    etat.regVue = [a, a + span]; etat.regLibre = true; dessinerReglette(perimetre(etat.perim)); }); });
+  var bt = el("reg-tout"); if (bt) bt.addEventListener("click", function () { etat.regTout = !etat.regTout; etat.regVue = null; etat.regLibre = false; dessinerReglette(perimetre(etat.perim)); });
+  el("reg-grain").addEventListener("change", function () { etat.grain = this.value; session("grain", this.value === "auto" ? null : this.value); majContenu(); });
   window.addEventListener("resize", positionnerBulles);
   majReglette();
 }
 function positionnerBulles() {
   var piste = document.querySelector(".reg-piste"), bl = el("reg-b-lo"), bh = el("reg-b-hi");
   if (!piste || !bl || !bh) return;
-  var W = piste.clientWidth, n = MOIS.length, wl = bl.offsetWidth, wh = bh.offsetWidth;
-  var xl = etat.lo / n * W, xh = etat.hi / n * W;
+  var V = vueReglette(), W = piste.clientWidth, wl = bl.offsetWidth, wh = bh.offsetWidth;
+  var xl = posReg(etat.lo, V) / 100 * W, xh = posReg(etat.hi, V) / 100 * W;
   var gl = Math.min(Math.max(xl - wl / 2, 0), W - wl), gh = Math.min(Math.max(xh - wh / 2, 0), W - wh);
   if (gl + wl + 6 > gh) { var rec = (gl + wl + 6 - gh) / 2; gl -= rec; gh += rec; if (gl < 0) { gh -= gl; gl = 0; } if (gh + wh > W) { gl -= gh + wh - W; gh = W - wh; } }
   bl.style.left = gl + "px"; bh.style.left = gh + "px";
 }
 function majReglette() {
   if (!el("reg-lo")) return;
-  var n = MOIS.length, nbm = etat.hi - etat.lo, actifs = nbActifs();
-  el("reg-lo").value = etat.lo; el("reg-hi").value = etat.hi;
-  el("reg-fill").style.left = (etat.lo / n * 100) + "%"; el("reg-fill").style.width = (nbm / n * 100) + "%";
-  el("reg-lib").textContent = libFenetre(); el("reg-nb").textContent = nbm + " mois";
+  var V = vueReglette(), nbm = etat.hi - etat.lo, actifs = nbActifs();
+  /* Une borne hors des mois affichés reste à sa place : sa poignée est masquée et la barre indique la suite. */
+  var loIn = etat.lo >= V[0] && etat.lo <= V[1], hiIn = etat.hi >= V[0] && etat.hi <= V[1];
+  el("reg-lo").value = Math.max(V[0], Math.min(V[1], etat.lo)); el("reg-hi").value = Math.max(V[0], Math.min(V[1], etat.hi));
+  el("reg-lo").style.visibility = loIn ? "" : "hidden"; el("reg-hi").style.visibility = hiIn ? "" : "hidden";
+  el("reg-b-lo").style.visibility = loIn ? "" : "hidden"; el("reg-b-hi").style.visibility = hiIn ? "" : "hidden";
+  var g = posReg(etat.lo, V), d = posReg(etat.hi, V);
+  el("reg-fill").style.left = g + "%"; el("reg-fill").style.width = Math.max(0, d - g) + "%";
+  el("reg-lib").textContent = libFenetre(); el("reg-nb").textContent = nbm + " mois" + (grainEffectif(nbm) !== "mois" ? " · par " + grainLibelle(grainEffectif(nbm)) : "");
   el("reg-b-lo").textContent = dateDebutMois(MOIS[etat.lo]); el("reg-b-hi").textContent = dateFinMois(MOIS[etat.hi - 1]);
   positionnerBulles();
   document.querySelectorAll("[data-vue]").forEach(function (b) { var on = b.dataset.vue === etat.vue; b.classList.toggle("actif", on); b.setAttribute("aria-pressed", on); });
@@ -1634,7 +1691,11 @@ function majReglette() {
   el("reg-badge").textContent = actifs ? actifs + " ajustement" + (actifs > 1 ? "s" : "") + " actif" + (actifs > 1 ? "s" : "") : "Aucun ajustement";
   el("reg-badge").className = "reg-badge" + (actifs && etat.vue === "ajuste" ? " on" : "");
 }
-function reglerFenetre(lo, hi) { etat.lo = lo; etat.hi = hi; majReglette(); majRuban(); planifierContenu(); }
+function reglerFenetre(lo, hi, recadrer) {
+  etat.lo = lo; etat.hi = hi;
+  if (recadrer && el("reg-lo")) { var V = etat.regVue; etat.regVue = null; var W = vueReglette(); if (!V || V[0] !== W[0] || V[1] !== W[1]) { dessinerReglette(perimetre(etat.perim)); majRuban(); planifierContenu(); return; } }
+  majReglette(); majRuban(); planifierContenu();
+}
 var contenuPlanifie = false;
 function planifierContenu() { if (contenuPlanifie) return; contenuPlanifie = true; requestAnimationFrame(function () { contenuPlanifie = false; majContenu(); }); }
 function majContenu() { var x = window.scrollY; EXPORT_GR = []; PAGES[etat.page](perimetre(etat.perim)); window.scrollTo(0, x); }
@@ -1652,6 +1713,9 @@ function bandeauAjuste() {
 }
 
 /* ---------- Tableaux de bord : synthèse ---------- */
+/* Lot 44 : sur une longue période, le motif « donnée manquante » peut citer des dizaines de mois : la carte en montre
+   le début, le motif complet reste au survol et dans le détail du calcul. */
+function motifCourt(m) { m = String(m || ""); if (m.length <= 160) return m; var i = m.lastIndexOf(",", 150); return m.slice(0, i > 60 ? i : 150) + " …"; }
 function valeurUnite(a) { var i = a.lastIndexOf(" "); return i < 0 ? esc(a) : esc(a.slice(0, i)) + '<span class="unite">' + esc(a.slice(i)) + "</span>"; }
 function ruban(p) {
   var r = resultatFen(p.dossiers, fenetre(), ajuste());
@@ -1659,42 +1723,44 @@ function ruban(p) {
     var v = r[k.code] || { statut: "non calculable", motif: "indicateur absent" };
     var sp = xa({ t: "kpi", k: k.code, d: p.dossiers, m: fenetre(), a: ajuste() });
     if (v.statut === "calculé") return '<div class="indic"' + sp + '><div class="nom">' + esc(k.nom) + '</div><div class="val">' + valeurUnite(v.affichage) + '</div><div class="def">' + esc(k.definition) + "</div></div>";
-    return '<div class="indic nc"' + sp + '><div class="nom">' + esc(k.nom) + '</div><div class="val">Non calculable</div><div class="motif">' + esc(v.motif) + "</div></div>";
+    return '<div class="indic nc"' + sp + '><div class="nom">' + esc(k.nom) + '</div><div class="val">Non calculable</div><div class="motif" title="' + esc(v.motif) + '">' + esc(motifCourt(v.motif)) + "</div></div>";
   }).join("") + "</div>";
 }
 /* Lot 15 : les graphiques suivent la réglette (mois de la période choisie). */
 function graphe(p, k) {
-  var pct = k.unite === "%", MS = fenetre(), N = MS.length, aj = ajuste(), fin = C.fin_donnees || MOIS[MOIS.length - 1];
-  var pts = MS.map(function (m) { var v = resultatFen(p.dossiers, [m], aj)[k.code]; return { m: m, v: v && v.statut === "calculé" ? +v.valeur * (pct ? 100 : 1) : null, a: v ? v.affichage : "", motif: v ? v.motif : "" }; });
-  noterGraphe(k.nom + " par mois", pts.map(function (pt) { return moisCourt(pt.m) + (estProj(pt.m) ? " (projection)" : ""); }), [{ nom: k.nom, valeurs: pts.map(function (pt) { return pt.v; }) }], pct ? "pct100" : k.unite === "€" ? "eur" : "nb");
+  /* Lot 44 : un point par mois, par trimestre ou par exercice selon la longueur de la période (decouper). */
+  var pct = k.unite === "%", MS = fenetre(), cols = decouper(MS, p), N = cols.length, aj = ajuste(), fin = C.fin_donnees || MOIS[MOIS.length - 1];
+  var grain = grainEffectif(MS.length), parQuoi = "par " + grainLibelle(grain);
+  var pts = cols.map(function (c) { var v = resultatFen(p.dossiers, c.mois, aj)[k.code]; return { c: c, m: c.mois[c.mois.length - 1], proj: c.mois.some(estProj), v: v && v.statut === "calculé" ? +v.valeur * (pct ? 100 : 1) : null, a: v ? v.affichage : "", motif: v ? v.motif : "" }; });
+  noterGraphe(k.nom + " " + parQuoi, pts.map(function (pt) { return (grain === "mois" ? moisCourt(pt.m) : pt.c.libLong) + (pt.proj ? " (projection)" : ""); }), [{ nom: k.nom, valeurs: pts.map(function (pt) { return pt.v; }) }], pct ? "pct100" : k.unite === "€" ? "eur" : "nb");
   var vals = pts.filter(function (x) { return x.v !== null; }).map(function (x) { return x.v; });
   var W = 360, H = 160, g = 38, d = 10, h = 10, b = 22, pas = N > 1 ? (W - g - d - 8) / (N - 1) : 0;
   var min = vals.length ? Math.min.apply(null, vals) : 0, max = vals.length ? Math.max.apply(null, vals) : 1;
   var marge = (max - min) * 0.18 || Math.abs(max) * 0.1 || 1; min = Math.max(0, min - marge); max = max + marge;
   var x = function (i) { return N > 1 ? g + 4 + pas * i : (g + W - d) / 2; }, y = function (v) { return h + (H - h - b) * (1 - (v - min) / (max - min)); };
   var fmt = function (v) { return pct ? Math.round(v) + " %" : Math.round(v).toLocaleString("fr-FR"); };
-  var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(k.nom) + ' par mois">';
-  var iCoupe = MS.findIndex(estProj);
+  var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(k.nom) + " " + parQuoi + '">';
+  var iCoupe = pts.findIndex(function (pt) { return pt.proj; });
   if (iCoupe >= 0) { var xc = iCoupe > 0 ? x(iCoupe) - pas / 2 : g; s += '<rect x="' + xc + '" y="' + h + '" width="' + (W - d - xc) + '" height="' + (H - h - b) + '" fill="var(--proj)"/>'; }
   for (var t = 0; t <= 2; t++) { var vv = min + (max - min) * t / 2;
     s += '<line x1="' + g + '" x2="' + (W - d) + '" y1="' + y(vv) + '" y2="' + y(vv) + '" stroke="var(--bord)" stroke-width="1"' + (t ? ' stroke-dasharray="2 3"' : "") + "/>" +
       '<text x="' + (g - 6) + '" y="' + (y(vv) + 3.5) + '" font-size="11" text-anchor="end" fill="var(--faible)">' + fmt(vv) + "</text>"; }
   var saut = Math.max(1, Math.ceil(N / 7));
-  pts.forEach(function (pt, i) { if (i % saut === 0 || i === N - 1) s += '<text x="' + x(i) + '" y="' + (H - 6) + '" font-size="11" text-anchor="middle" fill="var(--faible)">' + moisCourt(pt.m) + "</text>"; });
+  pts.forEach(function (pt, i) { if (i % saut === 0 || i === N - 1) s += '<text x="' + x(i) + '" y="' + (H - 6) + '" font-size="11" text-anchor="middle" fill="var(--faible)">' + esc(pt.c.lib) + "</text>"; });
   var seg = function (filtre, dash, couleur) { var d2 = "", ouvert = false;
     pts.forEach(function (pt, i) { if (pt.v === null || !filtre(i)) { ouvert = false; return; } d2 += (ouvert ? "L" : "M") + x(i).toFixed(1) + " " + y(pt.v).toFixed(1); ouvert = true; });
     return d2 ? '<path d="' + d2 + '" fill="none" stroke="' + couleur + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"' + (dash ? ' stroke-dasharray="3 3"' : "") + "/>" : ""; };
-  s += seg(function (i) { return !estProj(MS[i]); }, false, "#007298");
+  s += seg(function (i) { return !pts[i].proj; }, false, "#007298");
   s += seg(function (i) { return iCoupe >= 0 && i >= Math.max(0, iCoupe - 1); }, true, "#DE7233");
   pts.forEach(function (pt, i) {
-    var spk = xs({ t: "kpi", k: k.code, d: p.dossiers, m: [pt.m], a: aj });
-    if (pt.v === null) { if (pt.m <= fin) s += '<text x="' + x(i) + '" y="' + (H - b - 4) + '" font-size="9" text-anchor="middle" fill="var(--attente)" font-weight="700"' + spk + ' style="cursor:pointer">n.c.<title>' + esc(moisLong(pt.m)) + " : non calculable</title></text>"; return; }
+    var spk = xs({ t: "kpi", k: k.code, d: p.dossiers, m: pt.c.mois, a: aj });
+    if (pt.v === null) { if (pt.c.mois[0] <= fin) s += '<text x="' + x(i) + '" y="' + (H - b - 4) + '" font-size="9" text-anchor="middle" fill="var(--attente)" font-weight="700"' + spk + ' style="cursor:pointer">n.c.<title>' + esc(pt.c.libLong) + " : non calculable</title></text>"; return; }
     var r = N <= 13 ? 2.6 : 0;
-    if (r) s += '<circle cx="' + x(i) + '" cy="' + y(pt.v) + '" r="' + r + '" fill="' + (estProj(pt.m) ? "#DE7233" : "#007298") + '"/>';
-    s += '<circle cx="' + x(i) + '" cy="' + y(pt.v) + '" r="9" fill="transparent"' + spk + ' style="cursor:pointer"><title>' + esc(moisLong(pt.m)) + " : " + esc(pt.a) + (estProj(pt.m) ? " (projection)" : "") + " (cliquer pour le détail)</title></circle>";
+    if (r) s += '<circle cx="' + x(i) + '" cy="' + y(pt.v) + '" r="' + r + '" fill="' + (pt.proj ? "#DE7233" : "#007298") + '"/>';
+    s += '<circle cx="' + x(i) + '" cy="' + y(pt.v) + '" r="9" fill="transparent"' + spk + ' style="cursor:pointer"><title>' + esc(pt.c.libLong) + " : " + esc(pt.a) + (pt.proj ? " (projection)" : "") + " (cliquer pour le détail)</title></circle>";
   });
   var an = resultatFen(p.dossiers, MS, aj)[k.code];
-  return '<div class="graphe"><div class="gt"><b>' + esc(k.nom) + "</b><span>Période <strong" + xa({ t: "kpi", k: k.code, d: p.dossiers, m: MS, a: aj }) + ">" + (an && an.statut === "calculé" ? esc(an.affichage) : "n.c.") + "</strong></span></div>" + s + "</svg></div>";
+  return '<div class="graphe"><div class="gt"><b>' + esc(k.nom) + (grain !== "mois" ? ' <span class="mut">' + parQuoi + "</span>" : "") + "</b><span>Période <strong" + xa({ t: "kpi", k: k.code, d: p.dossiers, m: MS, a: aj }) + ">" + (an && an.statut === "calculé" ? esc(an.affichage) : "n.c.") + "</strong></span></div>" + s + "</svg></div>";
 }
 /* Tableau financier : EBITDA ou soldes intermédiaires de gestion sur la période choisie. */
 var VUES_FIN = {
@@ -1705,12 +1771,14 @@ function tableauFinancier(p, vue) {
   var V = VUES_FIN[vue], mois = fenetre(), dm = D.meta.dernier_mois_importe, aj = ajuste();
   var E = tableauJS(V.lignes(), p.dossiers, mois, aj, V.ratio), R = aj ? tableauJS(V.lignes(), p.dossiers, mois, false, V.ratio) : null;
   var reel = mois.filter(function (m) { return m <= dm; });
+  /* Lot 44 : colonnes par mois, trimestre ou exercice ; une colonne regroupée est recalculée sur ses mois. */
+  var cols = decouper(mois, p), VC = cols.map(function (c) { return c.mois.length === 1 ? E.mois[c.mois[0]] : tableauJS(V.lignes(), p.dossiers, c.mois, aj, V.ratio).total; });
   var BUC = vue === "ebitda" && typeof buColonnesFin === "function" ? buColonnesFin(p, mois, reel) : null; /* lot 41 : budget validé */
   var motifNC = E.nc.length ? E.nc[0].motif : "ajustement non calculable";
-  var t = '<div class="defile"><table class="fin" style="min-width:' + (300 + mois.length * 92 + 230) + 'px"><thead><tr><th class="ind" rowspan="2"></th>' +
-    mois.map(function (m) { return '<th class="' + (estProj(m) ? "proj" : "") + '">' + moisCourt(m) + "</th>"; }).join("") +
+  var t = '<div class="defile"><table class="fin" style="min-width:' + (300 + cols.length * 92 + 230) + 'px"><thead><tr><th class="ind" rowspan="2"></th>' +
+    cols.map(function (c) { return '<th class="' + colProj(c) + '" title="' + esc(c.libLong) + '">' + esc(c.lib) + "</th>"; }).join("") +
     '<th class="tot tot1">Réalisé</th><th class="tot">Total période</th>' + (BUC ? '<th class="tot tot1">Budget</th><th class="tot">Écart au budget</th>' : "") + "</tr><tr>" +
-    mois.map(function (m) { return '<th class="' + (estProj(m) ? "proj" : "") + '">' + (estProj(m) ? "Projection" : "Réalisé") + "</th>"; }).join("") +
+    cols.map(function (c) { return '<th class="' + colProj(c) + '">' + colEtat(c) + "</th>"; }).join("") +
     '<th class="tot tot1">' + (reel.length ? moisCourt(reel[0]) + " – " + moisCourt(reel[reel.length - 1]) : "aucun mois") + '</th><th class="tot">' + moisCourt(mois[0]) + (mois.length > 1 ? " – " + moisCourt(mois[mois.length - 1]) : "") + "</th>" +
     (BUC ? '<th class="tot tot1">mois budgétés</th><th class="tot">réalisé − budget, mêmes mois</th>' : "") + "</tr></thead><tbody>";
   function cell(v, cl, sp) {
@@ -1720,13 +1788,13 @@ function tableauFinancier(p, vue) {
     return '<td class="' + cl + (neg ? " neg" : "") + '"' + (v === null || v === undefined ? "" : x) + ">" + (v === null || v === undefined ? '<span class="vide-val">–</span>' : eur(v / 100)) + "</td>";
   }
   var spec = function (c, ms) { return { t: "lig", v: vue, c: c, d: p.dossiers, m: ms, a: aj }; };
-  var masquees = 0, nCol = mois.length + 3 + (BUC ? 2 : 0);
+  var masquees = 0, nCol = cols.length + 3 + (BUC ? 2 : 0);
   function pc(v) { return v === NC ? "n.c." : v === null || v === undefined ? "" : v.toFixed(1).replace(".", ",") + " %"; }
   /* Lot 15 : ligne de ratio (en % du CA) sous une ligne du tableau */
   function ligneRatio(lib, num, den, code) {
     var sp = function (ms) { return ms.length ? xa({ t: "taux", v: vue, d: p.dossiers, m: ms, a: aj, num: num, den: den, lib: lib }) : ""; };
     var r = function (o) { return ratioPct(o, num, den); };
-    return '<tr class="ratio"><td class="ind">' + esc(lib) + "</td>" + mois.map(function (m) { return '<td class="' + (estProj(m) ? "proj" : "") + '"' + sp([m]) + ">" + pc(r(E.mois[m])) + "</td>"; }).join("") +
+    return '<tr class="ratio"><td class="ind">' + esc(lib) + "</td>" + cols.map(function (c, i) { return '<td class="' + colProj(c) + '"' + sp(c.mois) + ">" + pc(r(VC[i])) + "</td>"; }).join("") +
       '<td class="tot tot1"' + sp(reel) + ">" + pc(r(E.realise)) + '</td><td class="tot"' + sp(mois) + ">" + pc(r(E.total)) + "</td>" +
       (BUC ? '<td class="tot tot1">' + pc(r(BUC.total)) + '</td><td class="tot"></td>' : "") + "</tr>";
   }
@@ -1734,21 +1802,21 @@ function tableauFinancier(p, vue) {
   if (vue === "ebitda") {
     t += '<tr class="sect"><td class="ind">Données commerciales</td><td colspan="' + (nCol - 1) + '"></td></tr>';
     var kc = function (ms) { return resultatFen(p.dossiers, ms, aj); };
-    var parMois = mois.map(function (m) { return kc([m]); }), kr = reel.length ? kc(reel) : {}, kt = kc(mois);
+    var parMois = cols.map(function (c) { return kc(c.mois); }), kr = reel.length ? kc(reel) : {}, kt = kc(mois);
     principaux.forEach(function (k) {
       var c = function (x, ms, cl) { var sp = ms.length ? xa({ t: "kpi", k: k.code, d: p.dossiers, m: ms, a: aj }) : "";
         return !x ? '<td class="' + cl + '"></td>' : x.statut === "calculé" ? '<td class="' + cl + '"' + sp + ">" + esc(x.affichage) + "</td>" : '<td class="' + cl + ' nc-cell" title="' + esc(x.motif) + '"' + sp + ">n.c.</td>"; };
-      t += '<tr class="n3 kpi"><td class="ind">' + esc(k.nom) + "</td>" + mois.map(function (m, i) { return c(parMois[i][k.code], [m], estProj(m) ? "proj" : ""); }).join("") +
+      t += '<tr class="n3 kpi"><td class="ind">' + esc(k.nom) + "</td>" + cols.map(function (col, i) { return c(parMois[i][k.code], col.mois, colProj(col)); }).join("") +
         c(kr[k.code], reel, "tot tot1") + c(kt[k.code], mois, "tot") + (BUC ? '<td class="tot tot1"></td><td class="tot"></td>' : "") + "</tr>";
     });
     t += '<tr class="sect"><td class="ind">Données financières</td><td colspan="' + (nCol - 1) + '"></td></tr>';
   }
   V.lignes().forEach(function (l) {
-    var vals = mois.map(function (m) { return E.mois[m][l.code]; }).concat([E.realise[l.code], E.total[l.code]]);
+    var vals = VC.map(function (v) { return v[l.code]; }).concat([E.realise[l.code], E.total[l.code]]);
     if (l.niveau >= 2 && vals.every(function (v) { return v === null || v === undefined; })) { masquees++; return; }
     var modif = R && E.total[l.code] !== R.total[l.code];
     t += '<tr class="n' + l.niveau + (l.sens === "total" ? " st" : "") + '"><td class="ind">' + esc(l.libelle) + (modif ? ' <span class="aj-pastille" title="Cette ligne diffère de la comptabilité réelle sur la période">ajusté</span>' : "") + "</td>" +
-      mois.map(function (m) { return cell(E.mois[m][l.code], estProj(m) ? "proj" : "", spec(l.code, [m])); }).join("") +
+      cols.map(function (c, i) { return cell(VC[i][l.code], colProj(c), spec(l.code, c.mois)); }).join("") +
       cell(E.realise[l.code], "tot tot1", reel.length ? spec(l.code, reel) : null) + cell(E.total[l.code], "tot", spec(l.code, mois)) +
       (BUC ? cell(BUC.total[l.code], "tot tot1", null) + cell(BUC.ecart[l.code], "tot", null) : "") + "</tr>";
     if (vue === "ebitda") (D.ratios_ebitda || []).forEach(function (x) { if (x.apres === l.code) t += ligneRatio(x.libelle, x.num, x.den); });
@@ -1757,7 +1825,7 @@ function tableauFinancier(p, vue) {
   function ligneTaux() {
     var tc = V.ratio[0];
     var spt = function (ms) { return ms.length ? xa({ t: "taux", v: vue, d: p.dossiers, m: ms, a: aj }) : ""; };
-    return '<tr class="taux"><td class="ind">' + esc(V.libTaux) + "</td>" + mois.map(function (m) { return '<td class="' + (estProj(m) ? "proj" : "") + '"' + spt([m]) + ">" + pc(E.mois[m][tc]) + "</td>"; }).join("") +
+    return '<tr class="taux"><td class="ind">' + esc(V.libTaux) + "</td>" + cols.map(function (c, i) { return '<td class="' + colProj(c) + '"' + spt(c.mois) + ">" + pc(VC[i][tc]) + "</td>"; }).join("") +
       '<td class="tot tot1"' + spt(reel) + ">" + pc(E.realise[tc]) + '</td><td class="tot"' + spt(mois) + ">" + pc(E.total[tc]) + "</td>" +
       (BUC ? '<td class="tot tot1">' + pc(ratioPct(BUC.total, V.ratio[1], V.ratio[2])) + '</td><td class="tot"></td>' : "") + "</tr>";
   }
@@ -1765,6 +1833,7 @@ function tableauFinancier(p, vue) {
   var notes = [];
   if (masquees) notes.push(masquees + " ligne" + (masquees > 1 ? "s" : "") + " sans écriture sur ce périmètre " + (masquees > 1 ? "sont masquées" : "est masquée") + ".");
   notes.push("Colonnes orangées : projection (mois après le dernier mois importé).");
+  if (cols.length < mois.length) notes.push("Colonnes regroupées par " + grainLibelle(grainEffectif(mois.length)) + " (choix « Détail » de la réglette)" + (cols.some(function (c) { return c.partiel; }) ? " ; * : colonne partielle, coupée par la période." : "."));
   if (BUC) notes.push("Budget : versions validées des sociétés budgétées (" + BUC.n + " mois-société de la période) ; écart = réalisé − budget sur les mois réalisés et budgétés.");
   t += '<p class="legende" style="margin:10px 0 0">' + notes.join(" ") + "</p>";
   if (E.nc.length) t += '<p class="legende" style="color:var(--attente);margin:4px 0 0">' + esc(E.nc[0].motif) + (E.nc.length > 1 ? " (et " + (E.nc.length - 1) + " autre" + (E.nc.length > 2 ? "s" : "") + ")" : "") + "</p>";
@@ -2152,7 +2221,7 @@ PAGES.resultat = function (p) {
   if (etat.crPerim !== p.id || !opts.some(function (o) { return o.id === etat.crSel; })) { etat.crPerim = p.id; etat.crSel = opts.length ? opts[0].id : null; }
   var sel = opts.find(function (o) { return o.id === etat.crSel; });
   var lignes = D.finance.filter(function (f) { return p.dossiers.indexOf(f.dossier) >= 0; });
-  var h = enTete("Compte de résultat", p, "Compte de résultat de gestion de la période, puis comptes publiés par exercice") +
+  var h = enTete("Compte de résultat", p, "Une publication par résidence, sur son exercice comptable") +
     '<div class="bloc"><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th>Exercice</th><th class="num">CA hébergement</th><th class="num">CA services</th><th class="num">Charges</th><th class="num">Résultat</th><th>Statut</th></tr></thead><tbody>';
   lignes.forEach(function (f) {
     var actif = sel && !sel.cumul && sel.id === f.dossier, attr = ' data-cr="' + esc(f.dossier) + '" class="' + (actif ? "sel" : "") + '" title="Afficher le compte de résultat détaillé"';
@@ -2197,7 +2266,7 @@ var TR = D.tresorerie;
 var PAS_DE_VUE = ["tr_position", "tr_creances", "tr_dettes"];
 function arreteTreso() { var f = fenetre(), m = f[f.length - 1], dm = D.meta.dernier_mois_importe; return m > dm ? dm : m; }
 function moisTreso() { var a = arreteTreso(); return fenetre().filter(function (m) { return m <= a && TR.mois.indexOf(m) >= 0; }); }
-function vecSomme(v, w) { return v.map(function (x, i) { return x + (w[i] || 0); }); }
+function vecSomme(v, w) { return v.map(function (x, i) { return x + ((w && w[i]) || 0); }); } /* lot 44 : null avant la première écriture */
 function somme(v) { return v.reduce(function (s, x) { return s + x; }, 0); }
 function nomsDossiers(ds) { return ds.map(function (d) { return residence(d).nom; }).join(", "); }
 function eurC(c) { return eur(c / 100); }
@@ -2209,8 +2278,32 @@ function carte(nom, val, def, nc, spec) {
     '<div class="indic"' + x + '><div class="nom">' + esc(nom) + '</div><div class="val">' + val + '</div><div class="def">' + esc(def) + "</div></div>";
 }
 function blocNC(motif) { return '<div class="connexion-etat"><span class="info-ronde" style="width:18px;height:18px">!</span><div><b>Non calculable.</b> ' + esc(motif) + "</div></div>"; }
+/* Lot 44 : séries mensuelles regroupées (trimestre, exercice) quand la période est longue. opts.mois : mois de
+   chaque catégorie ; agrégat par série (x.agg) ou pour tout le graphique (opts.agg) : « somme » (flux, défaut),
+   « fin » (soldes, effectifs : valeur du dernier mois). Un mois sans valeur rend la colonne « non disponible »
+   (jamais une somme incomplète : invariant 1). */
+function regrouperBarres(titre, cats, series, opts) {
+  if (!opts.mois || opts.mois.length !== cats.length) return null;
+  var B = decouper(opts.mois);
+  if (B.length >= cats.length) return null;
+  var idx = {}; opts.mois.forEach(function (m, i) { idx[m] = i; });
+  var agrege = function (vals, mode) { return B.map(function (b) {
+    var xs = b.mois.map(function (m) { return vals[idx[m]]; });
+    if (xs.some(function (v) { return v === null || v === undefined; })) return null;
+    return mode === "fin" ? xs[xs.length - 1] : xs.reduce(function (a, v) { return a + v; }, 0); }); };
+  var sp = opts.specs, hors = opts.hors;
+  return { titre: titre + " (par " + grainLibelle(grainEffectif(opts.mois.length)) + ")", cats: B.map(function (b) { return b.lib; }),
+    series: series.map(function (x) { return Object.assign({}, x, { valeurs: agrege(x.valeurs, x.agg || opts.agg || "somme") }); }),
+    opts: Object.assign({}, opts, { mois: null, etiquettes: null, couleurs: null,
+      hors: hors ? B.map(function (b) { return b.mois.every(function (m) { return hors[idx[m]]; }); }) : null,
+      specs: sp ? function (i, j) { var b = B[i], x = sp(idx[b.mois[b.mois.length - 1]], j);
+        if (x && Array.isArray(x.m) && x.m.length) { var tous = []; b.mois.forEach(function (m) { var y = sp(idx[m], j); if (y && Array.isArray(y.m)) tous = tous.concat(y.m); }); x = Object.assign({}, x, { m: tous }); }
+        return x; } : null }) };
+}
 function barres(titre, cats, series, opts) {
   opts = opts || {};
+  var RG = regrouperBarres(titre, cats, series, opts);
+  if (RG) { titre = RG.titre; cats = RG.cats; series = RG.series; opts = RG.opts; }
   var N = cats.length;
   if (!N) return '<div class="graphe"><div class="gt"><b>' + esc(titre) + '</b></div><p class="legende" style="margin:10px 0">Aucun mois importé sur la période choisie.</p></div>';
   noterGraphe(titre, cats, series, opts.unite || "eur");
@@ -2254,7 +2347,9 @@ PAGES.tr_position = function (p) {
   var sans = ds.filter(function (d) { return !TR.dossiers[d].position; });
   if (sans.length) { poserTreso(h + blocNC("Aucun compte de disponibilités (51, 53) dans les écritures de " + nomsDossiers(sans) + ". Sans eux, le solde n’est pas égal à zéro : il est inconnu.")); return; }
   var parMois = function (m) { var v = [0, 0, 0]; ds.forEach(function (d) { v = vecSomme(v, TR.dossiers[d].position[m]); }); return v; };
-  var agg = ms.map(parMois), tous = TR.mois, aggTous = tous.map(parMois), hors = tous.map(function (m) { return ms.indexOf(m) < 0; });
+  /* Lot 44 : un mois où une société n'a pas encore d'écriture est « non disponible » dans les graphiques, jamais un total partiel. */
+  var parMoisComplet = function (m) { return ds.every(function (d) { return TR.dossiers[d].position[m]; }) ? parMois(m) : null; };
+  var agg = ms.map(parMois), tous = TR.mois, aggTous = tous.map(parMoisComplet), hors = tous.map(function (m) { return ms.indexOf(m) < 0; });
   var solde = 0, enc = 0, dec = 0;
   ds.forEach(function (d) { solde += TR.dossiers[d].position[A][0]; });
   agg.forEach(function (v) { enc += v[1]; dec += v[2]; });
@@ -2271,9 +2366,9 @@ PAGES.tr_position = function (p) {
   h += '<div class="ruban">' + cartes.join("") + "</div>";
   var cats = tous.map(moisCourt);
   h += '<div class="graphes" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
-    barres("Solde de trésorerie en fin de mois", cats, [{ nom: "Solde", couleur: BLEU, valeurs: aggTous.map(function (v) { return v[0] / 100; }) }], { hors: hors, specs: function (i) { return { t: "tr", k: "solde", d: ds, m: [], A: tous[i] }; } }) +
-    barres("Encaissements et décaissements", cats, [{ nom: "Encaissements", couleur: BLEU, valeurs: aggTous.map(function (v) { return v[1] / 100; }) }, { nom: "Décaissements", couleur: ORANGE, valeurs: aggTous.map(function (v) { return v[2] / 100; }) }],
-      { hors: hors, specs: function (i, j) { return { t: "tr", k: j ? "dec" : "enc", d: ds, m: [tous[i]], A: tous[i] }; } }) + "</div>" +
+    barres("Solde de trésorerie en fin de mois", cats, [{ nom: "Solde", couleur: BLEU, valeurs: aggTous.map(function (v) { return v ? v[0] / 100 : null; }) }], { mois: tous, agg: "fin", hors: hors, specs: function (i) { return { t: "tr", k: "solde", d: ds, m: [], A: tous[i] }; } }) +
+    barres("Encaissements et décaissements", cats, [{ nom: "Encaissements", couleur: BLEU, valeurs: aggTous.map(function (v) { return v ? v[1] / 100 : null; }) }, { nom: "Décaissements", couleur: ORANGE, valeurs: aggTous.map(function (v) { return v ? v[2] / 100 : null; }) }],
+      { mois: tous, hors: hors, specs: function (i, j) { return { t: "tr", k: j ? "dec" : "enc", d: ds, m: [tous[i]], A: tous[i] }; } }) + "</div>" +
     '<p class="legende" style="margin:-16px 0 24px">Barres pleines : période choisie. Barres estompées : autres mois importés.</p>';
   h += '<div class="bloc"><div class="bloc-tete"><h2>Mois par mois, ' + esc(libFenetre()) + '</h2></div><div class="defile"><table class="tab"><thead><tr><th>Mois</th><th class="num">Encaissements</th><th class="num">Décaissements</th><th class="num">Flux net</th><th class="num">Solde en fin de mois</th></tr></thead><tbody>';
   ms.forEach(function (m, i) { var v = agg[i];
@@ -2311,7 +2406,7 @@ function pageTiers(p, cle) {
   var cats = tousM.map(moisCourt), ho = tousM.map(function (m) { return hist[m]; }), hors = tousM.map(function (m) { return ms.indexOf(m) < 0; });
   h += '<div class="graphes" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
     barres(L.hist, cats, [{ nom: L.encN, couleur: BLEU, valeurs: ho.map(function (v) { return v[1] / 100; }) }, { nom: L.nencN, couleur: ORANGE, valeurs: ho.map(function (v) { return (v[0] - v[1]) / 100; }) }],
-      { empile: true, hors: hors, specs: function (i, j) { return sk(j ? "fact" : "enc", ds, [tousM[i]]); }, etiquettes: ho.map(function (v) { return v[0] ? Math.round(v[1] / v[0] * 100) + " %" : "n.c."; }) }) +
+      { mois: tousM, empile: true, hors: hors, specs: function (i, j) { return sk(j ? "fact" : "enc", ds, [tousM[i]]); }, etiquettes: ho.map(function (v) { return v[0] ? Math.round(v[1] / v[0] * 100) + " %" : "n.c."; }) }) +
     barres(L.age, TR.tranches.map(function (t) { return t.libelle; }), [{ nom: "Montant ouvert", couleur: BLEU, valeurs: tot.ouv.map(function (v) { return v / 100; }) }],
       { couleurs: [BLEU, "#E3A15E", "#DE7233", "#C4501F", "#9B2C1A", "#8A97A1"], specs: function (i) { return sk("t" + i); } }) + "</div>";
   h += '<p class="legende" style="margin:-16px 0 24px">Historique : barres pleines = période choisie, estompées = autres mois jusqu’à l’arrêté. Pourcentage = part soldée au ' + esc(dateFinMois(A)) + ".</p>";
@@ -2332,13 +2427,16 @@ PAGES.tr_creances = function (p) { pageTiers(p, "creances"); };
 PAGES.tr_dettes = function (p) { pageTiers(p, "dettes"); };
 
 /* ---------- Contrôle des données ---------- */
+/* Lot 44 : année civile du dernier mois arrêté du périmètre (et non plus une année fixée à la publication). */
+function moisGrille() { var an = String(D.meta.annee), ms = MOIS.filter(function (m) { return m.slice(0, 4) === an; }); return ms.length ? ms : D.mois; }
 function grilleCouverture(p, compta) {
-  var t = '<div class="defile"><table class="tab"><thead><tr><th>Résidence</th>' + (compta ? "<th>Source</th>" : "") + D.mois.map(function (m) { return '<th class="c">' + MOIS_COURT[+m.slice(5) - 1] + "</th>"; }).join("") + "</tr></thead><tbody>";
-  p.dossiers.forEach(function (d) { var r = residence(d), c = D.couverture[d];
-    if (compta) t += '<tr><td rowspan="2"><b>' + esc(r.nom) + "</b></td><td>Comptabilité</td>" + D.mois.map(function (m) { var ok = c[m].compta && !estProj(m);
+  var MG = moisGrille();
+  var t = '<div class="defile"><table class="tab"><thead><tr><th>Résidence</th>' + (compta ? "<th>Source</th>" : "") + MG.map(function (m) { return '<th class="c">' + MOIS_COURT[+m.slice(5) - 1] + "</th>"; }).join("") + "</tr></thead><tbody>";
+  p.dossiers.forEach(function (d) { var r = residence(d), c = D.couverture[d] || {}, cv = function (m) { return c[m] || { compta: false, exploitation: 0, attendu: (D.meta.mesures || []).length }; };
+    if (compta) t += '<tr><td rowspan="2"><b>' + esc(r.nom) + "</b></td><td>Comptabilité</td>" + MG.map(function (m) { var ok = cv(m).compta && !estProj(m);
       return '<td class="c"><span class="case ' + (ok ? "pleine" : "vide") + '" title="' + moisLong(m) + (ok ? " : importé" : estProj(m) ? " : non importé (projection)" : " : absent") + '"></span></td>'; }).join("") + "</tr><tr><td>Exploitation</td>";
     else t += "<tr><td><b>" + esc(r.nom) + "</b></td>";
-    t += D.mois.map(function (m) { var x = c[m], cl = x.exploitation === x.attendu ? "pleine" : x.exploitation ? "partielle" : "vide";
+    t += MG.map(function (m) { var x = cv(m), cl = x.exploitation === x.attendu ? "pleine" : x.exploitation ? "partielle" : "vide";
       return '<td class="c"><span class="case ' + cl + '" title="' + moisLong(m) + " : " + x.exploitation + " mesure(s) sur " + x.attendu + '"></span></td>'; }).join("") + "</tr>"; });
   return t + '</tbody></table></div><p class="legende"><span class="case pleine"></span> complet &nbsp; <span class="case partielle"></span> partiel &nbsp; <span class="case vide"></span> absent</p>';
 }
@@ -2442,20 +2540,23 @@ function lancerSynchro(p) {
     })
     .catch(function (e) { b.disabled = false; b.textContent = "Synchroniser"; messageImport("<b>Synchronisation non lancée.</b> " + esc((e && e.message) || String(e)), ""); });
 }
-/* Lot 23 : bornes du choix des mois. Début au plus tôt = premier mois de l'exercice N-1 (première intégration d'une
-   société comprise, même sans écriture encore lue) ; fin au choix jusqu'à la fin de l'exercice N+1, ou sans limite. */
+/* Lot 23 : bornes du choix des mois. Lot 44 : début au plus tôt = premier exercice connu dans Pennylane (tous les
+   exercices sont lus, plus seulement N-1) ; début proposé = exercice N-1 ; fin proposée « Sans limite » : les
+   exercices suivants (2029, 2030...) et les écritures passées d'avance sont repris dès que Pennylane les contient. */
 function ajMois(m, n) { var y = +m.slice(0, 4), k = +m.slice(5) - 1 + n; y += Math.floor(k / 12); k = ((k % 12) + 12) % 12; return y + "-" + (k < 9 ? "0" : "") + (k + 1); }
 function bornesImport(p) {
-  var deb = null, finN = null, finMax = null;
+  var deb = null, defaut = null, finN = null, finMax = null;
   p.dossiers.forEach(function (d) {
     var ex = exercicesDe(d), n = ex.find(function (x) { return x.rang === "N"; }) || ex[ex.length - 1]; if (!n) return;
-    var n1 = ex.find(function (x) { return x.rang === "N-1"; }), np1 = ex.find(function (x) { return x.rang === "N+1"; });
-    var a = n1 ? n1.debut.slice(0, 7) : ajMois(n.debut.slice(0, 7), -12), b = n.fin.slice(0, 7), c = np1 ? np1.fin.slice(0, 7) : ajMois(b, 12);
-    if (!deb || a < deb) deb = a; if (!finN || b > finN) finN = b; if (!finMax || c > finMax) finMax = c;
+    var n1 = ex.find(function (x) { return x.rang === "N-1"; }), connus = ex.filter(function (x) { return x.origine !== "projection" && x.origine !== "fec"; });
+    var a = (connus[0] || n1 || n).debut.slice(0, 7), a2 = n1 ? n1.debut.slice(0, 7) : ajMois(n.debut.slice(0, 7), -12), b = n.fin.slice(0, 7), c = ex[ex.length - 1].fin.slice(0, 7);
+    if (a2 < a) a = a2; /* société nouvelle : l'exercice N-1 reste proposable (première intégration) */
+    if (!deb || a < deb) deb = a; if (!defaut || a2 < defaut) defaut = a2; if (!finN || b > finN) finN = b; if (!finMax || c > finMax) finMax = c;
   });
   var auj = moisCourant();
-  if (!deb) { deb = ajMois(auj, -12); finN = ajMois(auj, 11); finMax = ajMois(auj, 23); }
-  return { debut: deb, finN: finN, finMax: finMax };
+  if (!deb) { deb = defaut = ajMois(auj, -12); finN = ajMois(auj, 11); finMax = ajMois(auj, 23); }
+  if (defaut < deb) defaut = deb;
+  return { debut: deb, defaut: defaut, finN: finN, finMax: finMax };
 }
 function textePeriodeImport(p) {
   if (p.dossiers.length !== 1) return "Dernière période lue par résidence : voir le tableau des résidences du périmètre.";
@@ -2480,7 +2581,7 @@ PAGES.pennylane = function (p) {
     : "Information disponible après une synchronisation.";
   var libBouton = seul ? "Synchroniser" : "Synchroniser les " + p.dossiers.length + " résidences";
   var bi = bornesImport(p), listeDeb = moisEntre(bi.debut, bi.finMax);
-  var md = (par0 && par0.mois_debut) || bi.debut, mf = par0 ? (par0.mois_debut || par0.mois_fin ? par0.mois_fin || "" : bi.finN) : bi.finN;
+  var md = (par0 && par0.mois_debut) || bi.defaut, mf = par0 && (par0.mois_debut || par0.mois_fin) ? par0.mois_fin || "" : "";
   if (md < bi.debut) md = bi.debut;
   var optDebut = listeDeb.map(function (m) { return '<option value="' + m + '"' + (m === md ? " selected" : "") + ">" + moisMaj(m) + "</option>"; }).join("");
   var optFin = listeDeb.map(function (m) { return '<option value="' + m + '"' + (m === mf ? " selected" : "") + ">" + moisMaj(m) + "</option>"; }).join("") +
@@ -2489,7 +2590,7 @@ PAGES.pennylane = function (p) {
     '<h2 style="margin-bottom:12px">Import des données par l’API Pennylane</h2><div class="import-grille">' +
     '<div class="cadre" id="imp-periode"><h3>Dates d’import</h3><div class="corps"><div class="duo"><div><span class="mini">Importer de</span><select id="imp-debut"' + (admin ? "" : " disabled") + ">" + optDebut + '</select></div>' +
       '<div><span class="mini">à</span><select id="imp-fin"' + (admin ? "" : " disabled") + ">" + optFin + "</select></div></div>" +
-      '<p class="legende" style="margin:10px 0 0">Début au plus tôt : premier mois de l’exercice N-1' + (seul ? "" : " (le plus ancien des résidences du périmètre)") + '. Fin libre ; « Sans limite » reprend aussi les écritures passées d’avance.</p>' +
+      '<p class="legende" style="margin:10px 0 0">Début proposé : premier mois de l’exercice N-1' + (seul ? "" : " (le plus ancien des résidences du périmètre)") + ' ; au plus tôt, premier exercice ouvert dans Pennylane. « Sans limite » (conseillé) reprend les exercices suivants dès leur ouverture et les écritures passées d’avance. Avant Pennylane : reprise par fichier FEC, plus bas.</p>' +
       '<p class="legende" style="margin:6px 0 0">' + textePeriodeImport(p) + "</p></div></div>" +
     '<div class="cadre"><h3>Options</h3><div class="corps"><div class="options"><span>Masquer les écritures en brouillard <span class="info-ronde" title="Écritures dont la pièce est encore à valider ou à comptabiliser dans Pennylane">i</span></span>' +
       '<button class="bascule' + (masquer ? " on" : "") + '" id="imp-brouillard" aria-pressed="' + masquer + '"' + (admin ? ' title="Cliquer pour changer"' : ' disabled title="Réservé aux administrateurs"') + "></button><span></span></div>" +
@@ -2506,14 +2607,16 @@ PAGES.pennylane = function (p) {
   }
   h += '<div class="phrase"><button class="btn btn-ligne" disabled>Éditer les exercices</button><em>L’exercice N correspond au premier exercice non clôturé en comptabilité.</em></div>';
   var t = '<div class="bloc"><div class="defile"><table class="tab"><thead><tr>' + (p.dossiers.length > 1 ? "<th>Résidence</th>" : "") +
-    '<th>Rang</th><th>Exercice</th><th>Dossier Pennylane</th><th>Période importée</th><th class="num">Écritures (lignes)</th><th class="num">Données budgétaires</th><th class="c">Statut</th></tr></thead><tbody>';
+    '<th>Rang</th><th>Exercice</th><th>Origine</th><th>Dossier Pennylane</th><th>Période importée</th><th class="num">Écritures (lignes)</th><th class="c">Statut</th></tr></thead><tbody>';
   p.dossiers.forEach(function (d) { var r = residence(d), rangs = D.imports[d] || [];
     rangs.forEach(function (x, i) {
-      t += "<tr>" + (p.dossiers.length > 1 ? (i === 0 ? '<td rowspan="' + rangs.length + '"><b>' + esc(r.nom) + "</b></td>" : "") : "") + "<td><b>" + x.rang + "</b></td><td>Du " + dateFr(x.debut) + " au " + dateFr(x.fin) +
-        "</td><td><code>" + esc(d) + "</code></td><td>" + (x.periode_importee ? "Du " + dateFr(x.periode_importee[0]) + " au " + dateFr(x.periode_importee[1]) : '<span class="mut">aucune écriture</span>') +
-        '</td><td class="num">' + nb(x.ecritures) + '</td><td class="num mut">0</td><td class="c">' + (x.ecritures ? '<span class="coche" title="Données présentes">✓</span>' : '<span class="pastille att">à importer</span>') + "</td></tr>";
+      var futur = x.origine === "projection";
+      t += "<tr>" + (p.dossiers.length > 1 ? (i === 0 ? '<td rowspan="' + rangs.length + '"><b>' + esc(r.nom) + "</b></td>" : "") : "") + "<td><b>" + x.rang + "</b></td><td>Du " + dateFr(x.debut) + " au " + dateFr(x.fin) + (x.cloture ? ' <span class="puce">clôturé</span>' : "") +
+        "</td><td>" + esc(libOrigineEx(x.origine)) + "</td><td><code>" + esc(d) + "</code></td><td>" + (x.periode_importee ? "Du " + dateFr(x.periode_importee[0]) + " au " + dateFr(x.periode_importee[1]) : '<span class="mut">aucune écriture</span>') +
+        '</td><td class="num">' + nb(x.ecritures) + '</td><td class="c">' + (x.ecritures ? '<span class="coche" title="Données présentes">✓</span>' : futur ? '<span class="mut">pas encore ouvert</span>' : '<span class="pastille att">à importer</span>') + "</td></tr>";
     }); });
-  el("contenu").innerHTML = h + t + '</tbody></table></div><p class="legende">Données budgétaires : à venir avec le module Budgets. Écritures comptées jusqu’au dernier mois importé du site (' + moisLong(D.meta.dernier_mois_importe) + ").</p></div>" + blocHistorique();
+  el("contenu").innerHTML = h + t + '</tbody></table></div><p class="legende">Tous les exercices connus de chaque société : ceux de Pennylane, ceux repris par FEC et, s’il n’est pas encore ouvert, l’exercice suivant. Écritures comptées jusqu’au dernier mois arrêté de chaque société (' + esc(libArretes(p)) + ").</p></div>" + blocFec(p) + blocHistorique();
+  brancherFec(p);
   el("contenu").onclick = function (ev) { var b = ev.target.closest && ev.target.closest("[data-voir-plus]"); if (b && etat.page === "pennylane") { etat[b.dataset.voirPlus] = !etat[b.dataset.voirPlus]; var z = el("imp-historique"); if (z) z.outerHTML = blocHistorique(); } };
   if (admin) {
     el("imp-brouillard").onclick = function () { var on = !this.classList.contains("on"); this.classList.toggle("on", on); this.setAttribute("aria-pressed", on); };
@@ -2522,6 +2625,175 @@ PAGES.pennylane = function (p) {
   var hb = el("imp-histo-btn"); if (hb && !hb.disabled) hb.onclick = function () { var z = el("imp-historique"); if (z) z.scrollIntoView({ behavior: "smooth" }); };
   if (enLigne() && estAdmin() && ZCLIENT && (D.synchronisations || []).some(function (x) { return x.statut === "demandée" || x.statut === "en cours"; }) && !SYNC_SUIVI) suivreSynchro();
 };
+/* ======================================================================================
+   Lot 44 (décision 0035) : historique avant Pennylane, repris par fichier FEC. La page lit et contrôle le fichier
+   (mêmes règles que zenitude/connecteurs/fec.py, comparé par tests/test_lot44_page.py), puis l'administrateur
+   confirme les dates de l'exercice et dépose le fichier d'origine, compressé. Le calcul est fait par GitHub
+   Actions à la synchronisation suivante ; Pennylane reste prioritaire sur les mois qu'il couvre.
+   ====================================================================================== */
+var FEC = { liste: null, apercu: null, message: "" };
+function libOrigineEx(o) { return { pennylane: "Pennylane", fec: "Fichier FEC", demonstration: "Démonstration", projection: "Pas encore ouvert" }[o] || "—"; }
+function libArretes(p) {
+  var ms = {}; p.dossiers.forEach(function (d) { var r = residence(d); if (r && r.dernier_mois) ms[r.dernier_mois] = (ms[r.dernier_mois] || 0) + 1; });
+  var k = Object.keys(ms).sort();
+  return !k.length ? "aucune écriture" : k.length === 1 ? "fin " + moisLong(k[0]) : "de fin " + moisLong(k[0]) + " à fin " + moisLong(k[k.length - 1]);
+}
+function fecDecoder(buf) {
+  var o = new Uint8Array(buf), deb = o.length >= 3 && o[0] === 0xEF && o[1] === 0xBB && o[2] === 0xBF ? 3 : 0;
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(o.subarray(deb)); } catch (e) { return new TextDecoder("windows-1252").decode(o.subarray(deb)); }
+}
+function fecIdent(t) { return String(t == null ? "" : t).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_"); }
+function fecDate(v) {
+  var t = String(v || "").trim(), m;
+  if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(t)) || (m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t))) return fecDateOk(m[1], m[2], m[3]);
+  if ((m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t))) return fecDateOk(m[3], m[2], m[1]);
+  return null;
+}
+function fecDateOk(a, m, j) { var d = new Date(Date.UTC(+a, +m - 1, +j)); return d.getUTCFullYear() === +a && d.getUTCMonth() === +m - 1 && d.getUTCDate() === +j ? a + "-" + m + "-" + j : null; }
+/* Montant en centimes (entier), null si illisible ; vide = 0. */
+function fecCentimes(v) {
+  var t = String(v == null ? "" : v).trim().replace(/[\u00a0\u202f ]/g, "");
+  if (t === "" || t === "-") return 0;
+  if (t.indexOf(",") >= 0) t = t.replace(/\./g, "").replace(",", ".");
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t)) return null;
+  var neg = t.charAt(0) === "-"; t = t.replace(/^[+-]/, "");
+  var p = t.split("."), f = (p[1] || "");
+  var c = +(p[0] || "0") * 100 + (f.length <= 2 ? +((f + "00").slice(0, 2)) : Math.round(+("0." + f) * 100));
+  return neg ? -c : c;
+}
+function fecAN(code, lib) { var c = fecIdent(code), l = String(lib || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/-/g, " "); return ["AN", "RAN", "ANO", "ANX", "NOUV"].indexOf(c) >= 0 || l.indexOf("NOUVEAU") >= 0; }
+function fecLire(texte, nom) {
+  var L = texte.replace(/\r\n?/g, "\n").split("\n"); while (L.length && !L[L.length - 1].trim()) L.pop();
+  if (!L.length) throw new Error("fichier vide");
+  var sep = ["\t", "|", ";"].find(function (x) { return L[0].indexOf(x) >= 0; });
+  if (!sep) throw new Error("séparateur introuvable : tabulation, barre verticale ou point-virgule attendu");
+  var idx = {}; L[0].split(sep).forEach(function (h, i) { idx[h.trim().replace(/^"|"$/g, "").toLowerCase()] = i; });
+  var sens = "debit" in idx && "credit" in idx, variante = "montant" in idx && "sens" in idx;
+  var manq = ["JournalCode", "EcritureNum", "EcritureDate", "CompteNum"].filter(function (c) { return !(c.toLowerCase() in idx); });
+  if (!sens && !variante) manq.push("Debit et Credit (ou Montant et Sens)");
+  if (manq.length) throw new Error("colonnes absentes : " + manq.join(", "));
+  var col = function (c, n) { var i = idx[n.toLowerCase()]; return i !== undefined && i < c.length ? c[i].trim().replace(/^"|"$/g, "") : ""; };
+  var R = { lignes: 0, lignes_rejetees: 0, erreurs: [], ecritures: 0, ecritures_desequilibrees: 0, comptes: 0, lignes_a_nouveaux: 0, debit: 0, credit: 0, premiere_date: null, derniere_date: null, dates: {} };
+  var soldes = {}, comptes = {}, an = [];
+  for (var n = 2; n <= L.length; n++) {
+    var brut = L[n - 1]; if (!brut.trim()) continue;
+    var c = brut.split(sep), jour = fecDate(col(c, "EcritureDate")), compte = col(c, "CompteNum").replace(/\s/g, "").toUpperCase(), motif = null, d, k;
+    if (!jour) motif = "date d’écriture illisible"; else if (!compte) motif = "numéro de compte absent";
+    if (sens) { d = fecCentimes(col(c, "Debit")); k = fecCentimes(col(c, "Credit")); }
+    else { var mt = fecCentimes(col(c, "Montant")), sn = col(c, "Sens").toUpperCase(); d = k = null; if (mt !== null && ["D", "+1", "1"].indexOf(sn) >= 0) { d = mt; k = 0; } else if (mt !== null && ["C", "-1"].indexOf(sn) >= 0) { d = 0; k = mt; } }
+    if (!motif && (d === null || k === null)) motif = "montant illisible";
+    if (motif) { R.lignes_rejetees++; if (R.erreurs.length < 20) R.erreurs.push({ ligne: n, motif: motif }); continue; }
+    var cle = fecIdent(col(c, "JournalCode")) + "\u0001" + (col(c, "EcritureNum") || col(c, "PieceRef"));
+    soldes[cle] = (soldes[cle] || 0) + d - k; comptes[compte] = 1; R.debit += d; R.credit += k; R.lignes++; R.dates[jour] = (R.dates[jour] || 0) + 1;
+    if (fecAN(col(c, "JournalCode"), col(c, "JournalLib"))) { R.lignes_a_nouveaux++; an.push(jour); }
+    if (!R.premiere_date || jour < R.premiere_date) R.premiere_date = jour; if (!R.derniere_date || jour > R.derniere_date) R.derniere_date = jour;
+  }
+  if (!R.lignes) throw new Error("aucune ligne lisible" + (R.lignes_rejetees ? " (" + R.lignes_rejetees + " rejetée(s))" : ""));
+  R.ecritures = Object.keys(soldes).length; R.ecritures_desequilibrees = Object.keys(soldes).filter(function (x) { return soldes[x] !== 0; }).length;
+  R.comptes = Object.keys(comptes).length; R.equilibre = R.debit === R.credit;
+  var fin = null, mf = /FEC(\d{8})/.exec(String(nom || "").toUpperCase()); if (mf) fin = fecDate(mf[1]);
+  if (!fin) { var y = +R.derniere_date.slice(0, 4), m = +R.derniere_date.slice(5, 7); fin = R.derniere_date.slice(0, 8) + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0"); }
+  R.exercice_propose = [an.length ? an.sort()[0] : R.premiere_date.slice(0, 8) + "01", fin];
+  return R;
+}
+function fecHorsExercice(R, deb, fin) { var n = 0; Object.keys(R.dates).forEach(function (j) { if (j < deb || j > fin) n += R.dates[j]; }); return n; }
+function fecEuros(c) { return eurCt(c); }
+function fecSociete(p) { return p.dossiers.length === 1 ? p.dossiers[0] : null; }
+function fecResId(d) { var b = typeof socRes === "function" && SOC && SOC.res ? socRes(d) : null; return (b && b.id) || residence(d).code; }
+function fecChargerListe(p) {
+  if (FEC.liste !== null || !enLigne() || !ZCLIENT) return;
+  FEC.liste = [];
+  lireFacultatif(ZCLIENT.from("historique_fec").select("id,residence_id,exercice_debut,exercice_fin,nom_fichier,resume,statut,depose_par,depose_le,retire_par,retire_le").order("exercice_debut"))
+    .then(function (l) { FEC.liste = l; var z = el("fec-bloc"); if (z && etat.page === "pennylane") { z.outerHTML = blocFec(perimetre(etat.perim)); brancherFec(perimetre(etat.perim)); } });
+}
+function blocFec(p) {
+  fecChargerListe(p);
+  var d = fecSociete(p), admin = enLigne() ? estAdmin() : true, A = FEC.apercu;
+  var h = '<div class="bloc" id="fec-bloc"><div class="bloc-tete"><h2>Historique avant Pennylane (fichier FEC)</h2></div>' +
+    '<p class="legende" style="margin:0 0 12px">Pour les exercices tenus dans un autre logiciel avant Pennylane : déposez le fichier des écritures comptables (FEC) de chaque exercice, tel que l’ancien logiciel l’exporte. Il est contrôlé ici, puis repris à la synchronisation suivante. Pennylane reste prioritaire sur les mois qu’il couvre ; les à-nouveaux d’un exercice dont l’exercice précédent est repris ne sont pas comptés deux fois.</p>';
+  if (FEC.message) h += '<div class="connexion-etat info" id="fec-message" style="margin:0 0 12px">' + FEC.message + "</div>";
+  if (!d) h += '<p class="mut" id="fec-choisir">Choisissez une société dans le ruban pour déposer son historique.</p>';
+  else h += '<div class="duo" style="align-items:end"><label class="champ-aj"><span>Fichier FEC (.txt ou .csv)</span><input type="file" id="fec-fichier" accept=".txt,.csv,.fec,text/plain"' + (admin ? "" : " disabled") + '></label>' +
+    (admin ? "" : '<span class="legende">Réservé aux administrateurs.</span>') + "</div>";
+  if (d && A && A.d === d) {
+    var R = A.R;
+    if (A.erreur) h += '<div class="connexion-etat" id="fec-apercu"><span class="info-ronde" style="width:18px;height:18px">!</span><div><b>Fichier refusé.</b> ' + esc(A.erreur) + "</div></div>";
+    else {
+      var hors = fecHorsExercice(R, A.debut, A.fin), bloque = !R.equilibre || !R.lignes;
+      h += '<div class="imp-resultat" id="fec-apercu"><h3>' + esc(A.nom) + "</h3>" +
+        '<div class="defile"><table class="tab"><tbody>' +
+        "<tr><td>Lignes lues</td><td class=\"num\" id=\"fec-lignes\">" + nb(R.lignes) + "</td></tr>" +
+        "<tr><td>Écritures</td><td class=\"num\">" + nb(R.ecritures) + "</td></tr>" +
+        "<tr><td>Dates des écritures</td><td class=\"num\">Du " + dateFr(R.premiere_date) + " au " + dateFr(R.derniere_date) + "</td></tr>" +
+        "<tr><td>Comptes</td><td class=\"num\">" + nb(R.comptes) + "</td></tr>" +
+        "<tr><td>Lignes d’à-nouveaux</td><td class=\"num\">" + nb(R.lignes_a_nouveaux) + "</td></tr>" +
+        "<tr><td>Total débit</td><td class=\"num\" id=\"fec-debit\">" + fecEuros(R.debit) + "</td></tr>" +
+        "<tr><td>Total crédit</td><td class=\"num\" id=\"fec-credit\">" + fecEuros(R.credit) + "</td></tr>" +
+        "<tr><td>Équilibre débit = crédit</td><td class=\"num\">" + (R.equilibre ? '<span class="pastille ok">✓ équilibré</span>' : '<span class="pastille ko">✕ écart ' + fecEuros(R.debit - R.credit) + "</span>") + "</td></tr>" +
+        (R.ecritures_desequilibrees ? "<tr><td>Écritures déséquilibrées</td><td class=\"num\"><span class=\"pastille att\">" + nb(R.ecritures_desequilibrees) + "</span></td></tr>" : "") +
+        (R.lignes_rejetees ? "<tr><td>Lignes illisibles, non reprises</td><td class=\"num\"><span class=\"pastille ko\">" + nb(R.lignes_rejetees) + "</span> (ligne " + R.erreurs.map(function (e) { return e.ligne + " : " + esc(e.motif); }).slice(0, 3).join(" ; ") + ")</td></tr>" : "") +
+        "</tbody></table></div>" +
+        '<div class="aj-grille" style="margin-top:12px"><label class="champ-aj"><span>Début de l’exercice</span><input type="date" id="fec-debut" value="' + esc(A.debut) + '"></label>' +
+        '<label class="champ-aj"><span>Fin de l’exercice</span><input type="date" id="fec-fin" value="' + esc(A.fin) + '"></label>' +
+        '<label class="rad" style="align-self:end;margin-bottom:9px"><input type="checkbox" id="fec-remplacer"' + (A.remplacer ? " checked" : "") + "> Remplacer l’historique déjà déposé sur cette période</label></div>" +
+        (hors ? '<p class="legende" id="fec-hors" style="color:var(--attente)">' + nb(hors) + " ligne(s) datée(s) hors de l’exercice indiqué ne seront pas reprises.</p>" : "") +
+        (bloque ? '<p class="legende" style="color:var(--erreur)">Dépôt impossible : le total des débits doit être égal au total des crédits (fichier incomplet ou mal exporté).</p>' : "") +
+        '<div class="aj-actions"><button class="btn btn-principal" id="fec-deposer"' + (bloque || !admin ? " disabled" : !enLigne() ? ' disabled title="Disponible dans le logiciel en ligne"' : "") + ">Déposer l’historique</button>" +
+        '<button class="btn btn-ligne" id="fec-annuler">Annuler</button></div></div>';
+    }
+  }
+  var liste = (FEC.liste || []).filter(function (x) { return p.dossiers.some(function (dd) { return fecResId(dd) === x.residence_id; }); });
+  var rep = {}; p.dossiers.forEach(function (dd) { var hh = (D.historiques || {})[dd]; if (hh) (hh.fec || []).forEach(function (f) { rep[f.ref] = f; }); });
+  if (liste.length) h += '<div class="defile" style="margin-top:14px"><table class="tab" id="fec-liste"><thead><tr>' + (p.dossiers.length > 1 ? "<th>Société</th>" : "") + '<th>Exercice</th><th>Fichier</th><th class="num">Lignes</th><th>Repris au dernier calcul</th><th>Déposé</th><th>Statut</th><th></th></tr></thead><tbody>' +
+    liste.map(function (x) { var dd = p.dossiers.find(function (y) { return fecResId(y) === x.residence_id; }), f = rep[x.id];
+      return "<tr>" + (p.dossiers.length > 1 ? "<td>" + esc(residence(dd).nom) + "</td>" : "") + "<td>Du " + dateFr(x.exercice_debut) + " au " + dateFr(x.exercice_fin) + "</td><td>" + esc(x.nom_fichier) + '</td><td class="num">' + nb((x.resume || {}).lignes || 0) +
+        "</td><td>" + (x.statut !== "actif" ? "" : f ? nb(f.reprises) + " ligne(s)" + (f.ecartees ? ", " + nb(f.ecartees) + " déjà dans Pennylane" : "") : '<span class="mut">à la prochaine synchronisation</span>') +
+        "</td><td>" + esc(dateHeure(x.depose_le)) + " · " + esc(x.depose_par || "") + "</td><td>" + (x.statut === "actif" ? '<span class="pastille ok">actif</span>' : '<span class="mut">retiré le ' + esc(dateHeure(x.retire_le)) + "</span>") +
+        "</td><td>" + (x.statut === "actif" && estAdmin() ? '<button class="btn-petit" data-fec-retirer="' + x.id + '">Retirer</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  else if (d && FEC.liste !== null && enLigne()) h += '<p class="mut" style="margin-top:10px">Aucun historique déposé pour cette société.</p>';
+  return h + "</div>";
+}
+function fecRedessiner(p) { var z = el("fec-bloc"); if (z) { z.outerHTML = blocFec(p); brancherFec(p); } }
+function brancherFec(p) {
+  var f = el("fec-fichier"), d = fecSociete(p);
+  if (f) f.onchange = function () {
+    var fi = f.files && f.files[0]; if (!fi) return;
+    FEC.message = "";
+    fi.arrayBuffer().then(function (buf) {
+      try { var R = fecLire(fecDecoder(buf), fi.name); FEC.apercu = { d: d, nom: fi.name, buf: buf, R: R, debut: R.exercice_propose[0], fin: R.exercice_propose[1], remplacer: false }; }
+      catch (e) { FEC.apercu = { d: d, nom: fi.name, erreur: e.message }; }
+      fecRedessiner(p);
+    });
+  };
+  ["fec-debut", "fec-fin"].forEach(function (id) { var x = el(id); if (x) x.onchange = function () { FEC.apercu.debut = el("fec-debut").value; FEC.apercu.fin = el("fec-fin").value; fecRedessiner(p); }; });
+  var rc = el("fec-remplacer"); if (rc) rc.onchange = function () { FEC.apercu.remplacer = rc.checked; };
+  var an = el("fec-annuler"); if (an) an.onclick = function () { FEC.apercu = null; fecRedessiner(p); };
+  var dp = el("fec-deposer"); if (dp) dp.onclick = function () { fecDeposer(p, dp); };
+  document.querySelectorAll("[data-fec-retirer]").forEach(function (b) { b.onclick = function () {
+    b.disabled = true;
+    lireBase(ZCLIENT.rpc("fec_retirer", { p_id: +b.dataset.fecRetirer })).then(function () { FEC.liste = null; FEC.message = "Historique retiré. Les chiffres seront recalculés à la synchronisation suivante."; fecRedessiner(p); })
+      .catch(function (e) { b.disabled = false; FEC.message = "<b>Retrait impossible.</b> " + esc((e && e.message) || String(e)); fecRedessiner(p); });
+  }; });
+}
+function fecBase64(octets) { var s = "", k = 0x8000; for (var i = 0; i < octets.length; i += k) s += String.fromCharCode.apply(null, octets.subarray(i, i + k)); return btoa(s); }
+function fecDeposer(p, bouton) {
+  var A = FEC.apercu, R = A.R;
+  if (!A.debut || !A.fin || A.debut > A.fin) { FEC.message = "<b>Dates d’exercice invalides.</b> Le début doit précéder la fin."; return fecRedessiner(p); }
+  bouton.disabled = true; bouton.textContent = "Dépôt en cours…";
+  var octets = new Uint8Array(A.buf);
+  Promise.all([crypto.subtle.digest("SHA-256", octets), new Response(new Blob([octets]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()]).then(function (r) {
+    var emp = Array.prototype.map.call(new Uint8Array(r[0]), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    var b64 = fecBase64(new Uint8Array(r[1])), morceaux = [];
+    for (var i = 0; i < b64.length; i += 900000) morceaux.push(b64.slice(i, i + 900000));
+    var resume = { lignes: R.lignes, ecritures: R.ecritures, comptes: R.comptes, equilibre: R.equilibre, lignes_rejetees: R.lignes_rejetees, premiere_date: R.premiere_date, derniere_date: R.derniere_date, lignes_a_nouveaux: R.lignes_a_nouveaux };
+    return lireBase(ZCLIENT.rpc("fec_deposer", { p_residence: fecResId(A.d), p_debut: A.debut, p_fin: A.fin, p_nom: A.nom.slice(0, 200), p_empreinte: emp, p_taille: octets.length, p_resume: resume, p_morceaux: morceaux, p_remplacer: !!A.remplacer }));
+  }).then(function () {
+    FEC.apercu = null; FEC.liste = null;
+    FEC.message = "<b>Historique déposé.</b> Il sera repris à la prochaine synchronisation : lancez-la ci-dessus pour recalculer maintenant.";
+    fecRedessiner(p);
+  }).catch(function (e) { FEC.message = "<b>Dépôt refusé.</b> " + esc((e && e.message) || String(e)); fecRedessiner(p); });
+}
+
 PAGES.plan = function () {
   var t = enTete("Plan comptable", perimetre(etat.perim), "Comptes présents dans les écritures et leur classement") +
     '<div class="bloc"><div class="defile"><table class="tab"><thead><tr><th>Compte</th><th>Classe</th><th>Rubrique</th><th>Agrégat de base</th><th>Ligne EBITDA</th><th>Ligne SIG</th><th class="num">Lignes d’écritures</th></tr></thead><tbody>';
@@ -2947,13 +3219,13 @@ function socExercicesHtml(d) {
   if (!rangs.length) rangs = exercicesDe(d).map(function (x) { return { rang: x.rang, debut: x.debut, fin: x.fin, periode_importee: null, ecritures: null }; });
   var par = {}; rangs.forEach(function (x) { par[x.rang] = x; });
   var proches = ["N-2", "N-1", "N", "N+1", "N+2"], autres = rangs.filter(function (x) { return proches.indexOf(x.rang) < 0; }).sort(function (a, b) { return a.debut < b.debut ? -1 : 1; });
-  var ligne = function (x) { return "<tr" + (x.rang === "N" ? ' class="soc-courant"' : "") + "><td><b>" + esc(x.rang) + "</b>" + (x.rang === "N" ? ' <span class="puce">en cours</span>' : "") + "</td><td>Du " + dateFr(x.debut) + " au " + dateFr(x.fin) + '</td><td class="num">' + socDuree(x) + " mois</td><td>" +
+  var ligne = function (x) { return "<tr" + (x.rang === "N" ? ' class="soc-courant"' : "") + "><td><b>" + esc(x.rang) + "</b>" + (x.rang === "N" ? ' <span class="puce">en cours</span>' : "") + "</td><td>Du " + dateFr(x.debut) + " au " + dateFr(x.fin) + (x.cloture ? ' <span class="puce">clôturé</span>' : "") + '</td><td class="num">' + socDuree(x) + " mois</td><td>" + esc(libOrigineEx(x.origine)) + "</td><td>" +
     (x.periode_importee ? dateFr(x.periode_importee[0]) + " au " + dateFr(x.periode_importee[1]) : '<span class="mut">aucune</span>') + '</td><td class="num">' + (x.ecritures === null || x.ecritures === undefined ? "" : nb(x.ecritures)) + "</td></tr>"; };
-  var vide = function (rang) { var futur = proches.indexOf(rang) > 2; return '<tr class="soc-absent"><td><b>' + esc(rang) + '</b></td><td colspan="4"><span class="mut">' + (futur ? "Pas encore ouvert dans Pennylane" : "Non disponible (non importé ou antérieur à la société)") + "</span></td></tr>"; };
+  var vide = function (rang) { var futur = proches.indexOf(rang) > 2; return '<tr class="soc-absent"><td><b>' + esc(rang) + '</b></td><td colspan="5"><span class="mut">' + (futur ? "Pas encore ouvert dans Pennylane" : "Non disponible : à reprendre par fichier FEC (Import comptable) s’il existe") + "</span></td></tr>"; };
   var avant = autres.filter(function (x) { return par.N && x.debut < par.N.debut; }), apres = autres.filter(function (x) { return avant.indexOf(x) < 0; });
   var corps = (SOC_VUE.exTous ? avant.map(ligne).join("") : "") + proches.map(function (r) { return par[r] ? ligne(par[r]) : vide(r); }).join("") + (SOC_VUE.exTous ? apres.map(ligne).join("") : "");
   return '<div class="bloc"><div class="bloc-tete"><h2>Exercices comptables</h2>' + (autres.length ? '<button class="btn-petit" id="soc-ex-tous">' + (SOC_VUE.exTous ? "Voir moins" : "Voir plus (" + autres.length + ")") + "</button>" : "") + "</div>" +
-    '<div class="defile"><table class="tab"><thead><tr><th>Rang</th><th>Exercice</th><th class="num">Durée</th><th>Période importée</th><th class="num">Écritures</th></tr></thead><tbody>' + corps + "</tbody></table></div></div>";
+    '<div class="defile"><table class="tab"><thead><tr><th>Rang</th><th>Exercice</th><th class="num">Durée</th><th>Origine</th><th>Période importée</th><th class="num">Écritures</th></tr></thead><tbody>' + corps + "</tbody></table></div></div>";
 }
 
 /* ---------- Ajustements : les cinq dernières modifications ---------- */
@@ -3054,10 +3326,10 @@ PAGES.residence = function (p) {
     ligneFiche("Date d’ouverture", r.ouverture ? dateFr(r.ouverture) : "") + ligneFiche("Rattachée depuis", r.date_effet ? dateFr(r.date_effet) : "") + ligneFiche("Statut", r.archivee ? "archivée" : r.statut) + "</dl>" +
     socIdentHtml(resId, socEditeur()) + "</div>";
   /* Indicateurs du dernier mois importé */
-  var fw = fenetre(), kp = resultatFen([d], fw, ajuste()); /* lot 43 : période de la réglette */
-  h += '<div class="bloc"><div class="bloc-tete"><h2>Indicateurs, ' + esc(libFenetre()) + (ajuste() ? " (ajusté)" : " (réel)") + '</h2><span class="legende">Période de la réglette</span></div><div class="kpi-mini">' +
+  var kp = resultatFen([d], [dm], ajuste());
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Indicateurs, ' + esc(moisLong(dm)) + (ajuste() ? " (ajusté)" : " (réel)") + '</h2><span class="legende">Dernier mois importé</span></div><div class="kpi-mini">' +
     principaux.map(function (k) { var v = kp[k.code];
-      var sp = xa({ t: "kpi", k: k.code, d: [d], m: fw, a: ajuste() });
+      var sp = xa({ t: "kpi", k: k.code, d: [d], m: [dm], a: ajuste() });
       return v && v.statut === "calculé" ? '<div' + sp + '><span class="n">' + esc(k.nom) + '</span><span class="v">' + esc(v.affichage) + "</span></div>"
         : '<div class="nc"' + sp + '><span class="n">' + esc(k.nom) + '</span><span class="v" title="' + esc(v ? v.motif : "") + '">Non calculable</span></div>'; }).join("") + "</div></div>";
   h += socExercicesHtml(d);
@@ -3070,7 +3342,7 @@ PAGES.residence = function (p) {
   h += socGroupesHtml(d, resId);
   h += socAjustementsHtml(d);
   /* Couverture des données */
-  h += '<div class="bloc large"><div class="bloc-tete"><h2>Données disponibles, ' + esc(libFenetre()) + '</h2><span class="legende">Comptabilité et exploitation, mois par mois</span></div>' + grilleCouverture(p, true) + "</div>";
+  h += '<div class="bloc large"><div class="bloc-tete"><h2>Données disponibles, ' + D.meta.annee + '</h2><span class="legende">Comptabilité et exploitation, mois par mois</span></div>' + grilleCouverture(p, true) + "</div>";
   if (socEditeur()) h += '<div class="bloc large"><div class="bloc-tete"><h2>Historique de la fiche</h2><span class="legende">Dix dernières modifications</span></div>' + socJournalHtml(SOC.journal.filter(function (j) { return j.residence_id === resId; }).slice(0, 10), false) + "</div>";
   el("contenu").innerHTML = h + "</div>";
   socBrancherIdent(el("soc-identite"));
@@ -4971,7 +5243,7 @@ document.addEventListener("keydown", function (e) {
    écritures : chaque écriture peut être lissée sur une période de son choix, exercice suivant compris.
    ====================================================================================== */
 function exercicesDe(d) {
-  var rangs = (D.imports[d] || []).map(function (x) { return { rang: x.rang, debut: x.debut, fin: x.fin }; });
+  var rangs = (D.imports[d] || []).map(function (x) { return { rang: x.rang, debut: x.debut, fin: x.fin, cloture: !!x.cloture, origine: x.origine || "" }; });
   if (!rangs.length) { var r = residence(d); if (r && r.exercice) rangs = [{ rang: "N", debut: r.exercice[0], fin: r.exercice[1] }]; }
   return rangs;
 }
@@ -5275,10 +5547,10 @@ PAGES.tr_analyse = function (p) {
     (function () { var av = serieTreso(ds, cpt, TR.mois[TR.mois.indexOf(ms[0]) - 1]);
       return carte("Variation sur la période", av ? eurC(N[N.length - 1][0] - av[0]) : "n.d.", av ? "Du " + dateFinMois(TR.mois[TR.mois.indexOf(ms[0]) - 1]) + " au " + dateFinMois(A) : "Solde de départ non disponible"); })()].join("") + "</div>";
   h += '<div class="graphes" style="grid-template-columns:repeat(2,minmax(0,1fr))">' +
-    barres("Solde de fin de mois : N et N-1", cats, [serie("N", BLEU, N, 0), serie("N-1", "#A9B4BD", N1, 0)], { specs: specN("solde"), legende: true }) +
-    barres("Flux net du mois : N et N-1", cats, [{ nom: "N", couleur: BLEU, valeurs: ms.map(function (m, i) { return N[i] ? (N[i][1] - N[i][2]) / 100 : null; }) }, { nom: "N-1", couleur: "#A9B4BD", valeurs: ms.map(function (m, i) { return N1[i] ? (N1[i][1] - N1[i][2]) / 100 : null; }) }], { specs: specN("flux"), legende: true }) +
-    barres("Encaissements : N et N-1", cats, [serie("N", BLEU, N, 1), serie("N-1", "#A9B4BD", N1, 1)], { specs: specN("enc"), legende: true }) +
-    barres("Décaissements : N et N-1", cats, [serie("N", ORANGE, N, 2), serie("N-1", "#E8B99A", N1, 2)], { specs: specN("dec"), legende: true }) + "</div>";
+    barres("Solde de fin de mois : N et N-1", cats, [serie("N", BLEU, N, 0), serie("N-1", "#A9B4BD", N1, 0)], { mois: ms, agg: "fin", specs: specN("solde"), legende: true }) +
+    barres("Flux net du mois : N et N-1", cats, [{ nom: "N", couleur: BLEU, valeurs: ms.map(function (m, i) { return N[i] ? (N[i][1] - N[i][2]) / 100 : null; }) }, { nom: "N-1", couleur: "#A9B4BD", valeurs: ms.map(function (m, i) { return N1[i] ? (N1[i][1] - N1[i][2]) / 100 : null; }) }], { mois: ms, specs: specN("flux"), legende: true }) +
+    barres("Encaissements : N et N-1", cats, [serie("N", BLEU, N, 1), serie("N-1", "#A9B4BD", N1, 1)], { mois: ms, specs: specN("enc"), legende: true }) +
+    barres("Décaissements : N et N-1", cats, [serie("N", ORANGE, N, 2), serie("N-1", "#E8B99A", N1, 2)], { mois: ms, specs: specN("dec"), legende: true }) + "</div>";
   if (nd) h += '<p class="legende" style="margin:-16px 0 20px">N-1 absent pour ' + nd + " mois : les écritures antérieures à " + moisLong(TR.mois[0]) + " ne sont pas importées (non disponible, jamais zéro).</p>";
   var f = function (v) { return v === null ? '<span class="mut">n.d.</span>' : eurC(v); }, pct = function (a, b) { return a === null || b === null || !b ? "–" : ((a - b) / Math.abs(b) * 100).toFixed(1).replace(".", ",") + " %"; };
   h += '<div class="bloc"><div class="bloc-tete"><h2>Mois par mois</h2><span class="legende">Virements internes exclus des encaissements et décaissements</span></div><div class="defile"><table class="tab"><thead><tr><th>Mois</th><th class="num">Solde N</th><th class="num">Solde N-1</th><th class="num">Écart</th><th class="num">Écart %</th><th class="num">Encaissements N</th><th class="num">N-1</th><th class="num">Décaissements N</th><th class="num">N-1</th></tr></thead><tbody>';
@@ -6394,9 +6666,9 @@ PAGES.so_synthese = function (p) {
   var couv = 0; ds.forEach(function (d) { ms.forEach(function (m) { if (dsnCouple(d, m)) couv++; }); });
   if (couv < ds.length * ms.length) h += '<p class="legende" style="margin:0 0 12px">DSN importées pour ' + couv + " mois-résidence sur " + ds.length * ms.length + " de la période : les mois manquants ne sont jamais comptés comme zéro.</p>";
   h += '<div class="graphes">' + barres("Effectif et ETP fin de mois", ms.map(moisCourt), [{ nom: "Effectif", couleur: BLEU, valeurs: dsnSerie("effectif", ds, ms) }, { nom: "ETP", couleur: ORANGE, valeurs: dsnSerie("etp", ds, ms, 1000) }],
-    { specs: function (i, j) { return { t: "dsn", k: j ? "etp" : "effectif", d: ds, m: [ms[i]] }; }, unite: "nb" }) +
+    { mois: ms, agg: "fin", specs: function (i, j) { return { t: "dsn", k: j ? "etp" : "effectif", d: ds, m: [ms[i]] }; }, unite: "nb" }) +
     barres("Masse salariale brute et charges de personnel", ms.map(moisCourt), [{ nom: "Brut DSN", couleur: BLEU, valeurs: dsnSerie("brut", ds, ms, 100) }, { nom: "Charges de personnel (64)", couleur: ORANGE, valeurs: ms.map(function (m) { var v = dsnSomme("ms64", ds, [m]); return v === null ? null : v / 100; }) }],
-    { specs: function (i, j) { return { t: "dsn", k: j ? "ms64" : "brut", d: ds, m: [ms[i]] }; } }) + "</div>";
+    { mois: ms, specs: function (i, j) { return { t: "dsn", k: j ? "ms64" : "brut", d: ds, m: [ms[i]] }; } }) + "</div>";
   h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence</h2><span class="legende">' + (der ? "Effectif et ETP : fin " + esc(moisLong(der)) : "") + '</span></div><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th class="num">Mois DSN</th><th class="num">Effectif</th><th class="num">ETP</th><th class="num">Entrées</th><th class="num">Sorties</th><th class="num">Turnover</th><th class="num">Absentéisme</th><th class="num">Brut DSN</th><th class="num">Charges de personnel</th><th class="num">Charges / CA</th><th class="num">Coût par ETP</th><th class="num">Coût par nuitée</th></tr></thead><tbody>';
   var ligne = function (lib, dd, total) {
     var n = 0; dd.forEach(function (d) { ms.forEach(function (m) { if (dsnCouple(d, m)) n++; }); });
@@ -6450,7 +6722,7 @@ PAGES.so_absences = function (p) {
   h += '<div class="ruban">' + [dsnCarteRatio("absenteisme", ds, ms), dsnCarte("Jours d’arrêt de la période", "jours", ds, ms),
     carte("dont maladie", nb(periode.MALADIE) + " j", "Arrêts pour maladie (motif 01)"), carte("dont accidents et maladies pro.", nb(periode.AT_MP) + " j", "Accident du travail, de trajet, maladie professionnelle")].join("") + "</div>";
   h += '<div class="graphes" style="grid-template-columns:minmax(0,1fr)">' + barres("Jours d’arrêt par motif", ms.map(moisCourt), DSN_MOTIFS_ARRET.map(function (k, j) {
-    return { nom: DSN_LIB[k], couleur: [BLEU, ORANGE, "#7A9A01", "#8C8C8C"][j], valeurs: ms.map(function (m) { var t = jm(ds, m); return t ? t[k] : null; }) }; }), { empile: true, unite: "nb", specs: function (i) { return { t: "dsn", k: "jours", d: ds, m: [ms[i]] }; } }) + "</div>";
+    return { nom: DSN_LIB[k], couleur: [BLEU, ORANGE, "#7A9A01", "#8C8C8C"][j], valeurs: ms.map(function (m) { var t = jm(ds, m); return t ? t[k] : null; }) }; }), { mois: ms, empile: true, unite: "nb", specs: function (i) { return { t: "dsn", k: "jours", d: ds, m: [ms[i]] }; } }) + "</div>";
   h += '<div class="bloc"><div class="bloc-tete"><h2>Par mois</h2></div><div class="defile"><table class="tab"><thead><tr><th>Mois</th><th class="num">Effectif</th><th class="num">Jours × effectif</th>' +
     DSN_MOTIFS_ARRET.map(function (k) { return '<th class="num">' + esc(DSN_LIB[k]) + "</th>"; }).join("") + '<th class="num">Total</th><th class="num">Taux</th></tr></thead><tbody>';
   ms.forEach(function (m) { var t = jm(ds, m);
@@ -7113,7 +7385,7 @@ PAGES.cp_ca = function (p) {
     carte("Résidences", String(ds.length), lignes.filter(function (l) { return regleCa(l.d).source === "résidence"; }).length + " avec une règle de CA propre"),
     carte("Mois non calculables", String(nc), "Résidence-mois sans écriture : jamais comptés comme zéro")].join("") + "</div>";
   h += '<div class="graphes" style="grid-template-columns:minmax(0,1fr)">' + barres("CA mensuel du périmètre", ms.map(moisCourt), [{ nom: "CA", couleur: BLEU, valeurs: totM.map(function (v) { return v === null ? null : v / 100; }) }],
-    { specs: function (i) { return { t: "ca", d: ds, m: [ms[i]] }; }, hors: ms.map(estProj) }) + "</div>";
+    { mois: ms, specs: function (i) { return { t: "ca", d: ds, m: [ms[i]] }; }, hors: ms.map(estProj) }) + "</div>";
   h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence</h2><span class="legende">Mois estompés : écritures postérieures au dernier mois importé (projection)</span></div><div class="defile"><table class="tab cp-tab"><thead><tr><th>Résidence</th><th>Comptes retenus</th>' +
     ms.map(function (m) { return '<th class="num' + (estProj(m) ? " mut" : "") + '">' + esc(moisCourt(m)) + "</th>"; }).join("") + '<th class="num">Total</th></tr></thead><tbody>';
   lignes.forEach(function (l) { var rc = regleCa(l.d);
@@ -8867,7 +9139,7 @@ PAGES.lo_suivi = function (p) {
   var serie = function (c) { return ms.map(function (m, i) { var v = null; As.forEach(function (A) { var x = A.lignes[i][c]; if (x !== null && (c !== "echeances" || A.lignes[i].realise)) v = (v || 0) + x; }); return v === null ? null : v / 100; }); };
   h += '<div class="graphes" style="grid-template-columns:minmax(0,1fr)">' + barres("Loyers par mois", ms.map(moisCourt), [{ nom: "Officiel attendu (HT)", couleur: "#9AA5B1", valeurs: serie("attendu") },
     { nom: "Comptabilisé", couleur: BLEU, valeurs: serie("compta") }, { nom: "Payé", couleur: ORANGE, valeurs: serie("paye") }],
-    { hors: ms.map(estProj), specs: function (i, j) { return { t: "loy", k: ["att", "cpt", "pay"][j], d: ds, m: [ms[i]] }; } }) + "</div>";
+    { mois: ms, hors: ms.map(estProj), specs: function (i, j) { return { t: "loy", k: ["att", "cpt", "pay"][j], d: ds, m: [ms[i]] }; } }) + "</div>";
   var entete = '<th class="num">Officiel attendu (HT)</th><th class="num">Comptabilisé</th><th class="num">Écart</th><th class="num">Échéances (TTC)</th><th class="num">Payé</th>';
   if (ds.length > 1) {
     h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence</h2><span class="legende">Reste à payer et retard : depuis le début du suivi de chaque résidence, à l’arrêté. Cliquez un montant pour son détail.</span></div><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th>Loyer officiel en vigueur</th><th class="num">Annuel HT</th>' + entete +
@@ -10901,7 +11173,7 @@ buCharger();
      Les pages gardent leur identifiant : allerA(ancienne section, page) reste valable.
    - Pages retirées du menu (doublons, section 5 du cahier) : J0_RETIREES. Leur code reste, sans entrée de menu.
    - Accueil (U1), Mes saisies (U4), recherche globale Ctrl+K (U3), renvois cliquables (U5),
-     raccourci « Cumul de l'exercice » (U6), cartes KPI comparées à N-1 (U9), fil d'Ariane et date des données (U15).
+     période repliée (U6), cartes KPI comparées à N-1 (U9), fil d'Ariane et date des données (U15).
    Aucun calcul officiel nouveau : l'accueil reprend les fonctions du rapport mensuel ; Mes saisies lit
    les états déjà chargés (couverture comptable, KPI, DSN, écarts, loyers, budget).
    ====================================================================================== */
@@ -10984,7 +11256,11 @@ dessinerMenu = function () {
 };
 
 /* ---------- Fil d'Ariane et date des données (ruban) ---------- */
-function j0DateDonnees() { return "Données à fin " + moisLong(D.meta.dernier_mois_importe); }
+function j0DateDonnees() {
+  /* Lot 44 : dernier mois arrêté du périmètre (le plus ancien de ses sociétés), et nombre de sociétés plus avancées. */
+  var p = perimetre(etat.perim), n = societesEnRetard(p);
+  return "Données à fin " + moisLong(D.meta.dernier_mois_importe) + (n ? " (" + n + " société" + (n > 1 ? "s" : "") + " déjà plus avancée" + (n > 1 ? "s" : "") + ")" : "");
+}
 function j0Fil() {
   var r = J0_RUBRIQUES.find(function (x) { return x[0] === etat.section; }), cur = (SOUS[etat.section] || []).find(function (x) { return x[0] === etat.page; });
   var t = [];
@@ -11018,8 +11294,6 @@ function j0Renvois(racine) {
   var w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT), n, a = [];
   while ((n = w.nextNode())) a.push(n);
   a.forEach(function (t) { var v = t.nodeValue, x = v; J0_TEXTES.forEach(function (r) { x = x.replace(r[0], r[1]); }); if (x !== v) t.nodeValue = x; });
-  /* Une adresse e-mail seule dans une cellule ne se coupe pas sur deux lignes. */
-  racine.querySelectorAll("td:not(.j0-mail)").forEach(function (td) { if (td.children.length === 0 && /^[^\s@]+@[^\s@]+$/.test(td.textContent.trim())) td.classList.add("j0-mail"); });
   racine.querySelectorAll(".connexion-etat:not([data-j0]), .vide-etat:not([data-j0])").forEach(function (b) {
     b.setAttribute("data-j0", "1");
     if (b.querySelector("[data-aller]")) return;
@@ -11046,7 +11320,7 @@ document.addEventListener("click", function (e) {
 var j0RendreOrigine = rendre;
 rendre = function () { j0RendreOrigine(); j0MajRuban(); j0Renvois(el("contenu")); j0Observer(); };
 
-/* ---------- Période : raccourci « Cumul de l'exercice » (U6) ; réglette toujours ouverte (lot 43) ---------- */
+/* ---------- Période : réglette repliée par défaut, cumul de l'exercice (U6) ---------- */
 var j0RaccourcisOrigine = raccourcis;
 raccourcis = function (p) {
   var r = j0RaccourcisOrigine(p), iD = idxMois(D.meta.dernier_mois_importe), x = exerciceActif(p);
@@ -11054,6 +11328,18 @@ raccourcis = function (p) {
   if (x && x.lo <= iD) r.splice(1, 0, ["Cumul de l’exercice", x.lo, Math.min(iD + 1, x.hi)]);
   return r;
 };
+var j0RegletteOrigine = dessinerReglette;
+dessinerReglette = function (p) {
+  j0RegletteOrigine(p);
+  var rg = document.querySelector("#zone-periode .reglette"); if (!rg) return;
+  var ouverte = !!session("reglette-ouverte");
+  rg.classList.toggle("replie", !ouverte);
+  var b = document.createElement("button"); b.className = "btn-petit j0-perso"; b.id = "j0-perso"; b.setAttribute("aria-expanded", String(ouverte));
+  b.textContent = ouverte ? "Masquer la réglette" : "Personnaliser…"; b.title = "Choisir librement le premier et le dernier mois";
+  var rac = el("reg-rac"); if (rac) rac.appendChild(b);
+  b.addEventListener("click", function () { var o = !rg.classList.toggle("replie"); session("reglette-ouverte", o || null); b.textContent = o ? "Masquer la réglette" : "Personnaliser…"; b.setAttribute("aria-expanded", String(o)); positionnerBulles(); });
+};
+
 /* ---------- Cartes KPI comparées à N-1 (U9) ---------- */
 var J0_SENS = { DMS: 0 }; /* 1 : hausse favorable (défaut) ; 0 : neutre ; -1 : baisse favorable */
 function j0FenetreN1() { var lo = etat.lo - 12, hi = etat.hi - 12; return lo < 0 ? null : MOIS.slice(lo, hi); }
@@ -11071,7 +11357,7 @@ ruban = function (p) {
   return '<div class="ruban">' + principaux.map(function (k) {
     var v = r[k.code] || { statut: "non calculable", motif: "indicateur absent" }, sp = xa({ t: "kpi", k: k.code, d: p.dossiers, m: f, a: ajuste() });
     if (v.statut === "calculé") return '<div class="indic"' + sp + '><div class="nom">' + esc(k.nom) + '</div><div class="val">' + valeurUnite(v.affichage) + "</div>" + j0Comparaison(k, v, rN1[k.code], k.unite === "%") + '<div class="def">' + esc(k.definition) + "</div></div>";
-    return '<div class="indic nc"' + sp + '><div class="nom">' + esc(k.nom) + '</div><div class="val">Non calculable</div><div class="motif">' + esc(v.motif) + "</div></div>";
+    return '<div class="indic nc"' + sp + '><div class="nom">' + esc(k.nom) + '</div><div class="val">Non calculable</div><div class="motif" title="' + esc(v.motif) + '">' + esc(motifCourt(v.motif)) + "</div></div>";
   }).join("") + "</div>";
 };
 
@@ -11082,38 +11368,40 @@ rapFeuxHtml = function (F) {
     return '<div class="rap-feu ' + x.feu + '"><span class="pt ' + x.feu + '" role="img" aria-label="' + l[1] + '">' + l[0] + '</span><div><b>' + esc(x.dom) + '</b> <span class="rap-feu-lib">' + l[1] + "</span><div>" + esc(x.txt) + "</div></div></div>"; }).join("") + "</div>";
 };
 
-/* ---------- Période analysée (accueil, mes saisies) : mois réalisés de la réglette (lot 43) ---------- */
-function j0Periode() {
+/* ---------- Mois analysé (accueil, mes saisies) ---------- */
+function j0MoisAnalyse() {
   var dm = D.meta.dernier_mois_importe, f = fenetre().filter(function (m) { return m <= dm; });
-  return f.length ? f : [];
+  return etat.j0Mois && MOIS.indexOf(etat.j0Mois) >= 0 && etat.j0Mois <= dm ? etat.j0Mois : f.length ? f[f.length - 1] : dm;
 }
-function j0LibPeriode(ms) { return !ms.length ? "aucun mois réalisé" : ms.length === 1 ? moisLong(ms[0]) : moisCourt(ms[0]) + " → " + moisCourt(ms[ms.length - 1]); }
-function j0Manquants(ms, ok) { var x = ms.filter(function (m) { return !ok(m); }); return x; }
+function j0ChoixMois() {
+  var dm = D.meta.dernier_mois_importe, i = idxMois(dm), M = j0MoisAnalyse(), opts = MOIS.slice(Math.max(0, i - 23), i + 1).reverse();
+  return '<label class="j0-mois">Mois analysé <select id="j0-mois">' + opts.map(function (m) { return "<option value=\"" + m + "\"" + (m === M ? " selected" : "") + ">" + esc(moisLong(m)) + "</option>"; }).join("") + "</select></label>";
+}
+function j0BrancherMois() { var s = el("j0-mois"); if (s) s.addEventListener("change", function () { etat.j0Mois = s.value; majContenu(); }); }
 
-/* ---------- Mes saisies (U4), sur les mois réalisés de la réglette ---------- */
+/* ---------- Mes saisies (U4) ---------- */
 function j0Statut(cl, txt) { return '<span class="pastille ' + cl + '">' + esc(txt) + "</span>"; }
-function j0Saisies(p, ms) {
+function j0Saisies(p, M) {
   var admin = !enLigne() || estAdmin(), ds = p.dossiers.filter(function (d) { var r = residence(d); return r && !r.archivee; });
   var ec = {}, okEc = true;
-  try { if (ms.length) anCalculer(ds, ms, anReference(), anSeuils(), ajuste()).constats.forEach(function (c) { var su = anSuiviDe(c.cle), st = su ? su.statut : "a_analyser"; if (st === "a_analyser" || st === "a_corriger") ec[c.dossier] = (ec[c.dossier] || 0) + 1; }); } catch (e) { okEc = false; }
+  try { anCalculer(ds, [M], anReference(), anSeuils(), ajuste()).constats.forEach(function (c) { var su = anSuiviDe(c.cle), st = su ? su.statut : "a_analyser"; if (st === "a_analyser" || st === "a_corriger") ec[c.dossier] = (ec[c.dossier] || 0) + 1; }); } catch (e) { okEc = false; }
   var camp = (BU.camp || []).filter(function (c) { return c.statut === "ouverte"; }).slice(-1)[0] || null;
   var lignes = ds.map(function (d) {
-    var cpt = j0Manquants(ms, function (m) { return !!(COUV[d] && COUV[d][m]); });
-    var kpi = j0Manquants(ms, function (m) {
-      if (MESURES_IMP.some(function (x) { return x.dossier === d && x.mois === m; })) return true;
-      var v = resultatFen([d], [m], ajuste()); return principaux.some(function (k) { return v[k.code] && v[k.code].statut === "calculé"; }); });
-    var dsn = admin ? j0Manquants(ms, function (m) { return (DSN.mois || []).some(function (x) { return x.dossier === d && x.mois === m; }); }) : null;
-    var lo = null; try { if (ms.length && LO && LO.offPar && LO.offPar[d] && LO.offPar[d].length) lo = loAlertesActives(loAnalyser(d, ms)).length; } catch (e) { lo = null; }
+    var cpt = !!(COUV[d] && COUV[d][M]);
+    var kpiImp = MESURES_IMP.some(function (x) { return x.dossier === d && x.mois === M; }), kpiOk = kpiImp;
+    if (!kpiOk) { var v = resultatFen([d], [M], ajuste()); kpiOk = principaux.some(function (k) { return v[k.code] && v[k.code].statut === "calculé"; }); }
+    var dsn = admin ? (DSN.mois || []).some(function (x) { return x.dossier === d && x.mois === M; }) : null;
+    var lo = null; try { if (LO && LO.offPar && LO.offPar[d] && LO.offPar[d].length) lo = loAlertesActives(loAnalyser(d, [M])).length; } catch (e) { lo = null; }
     var bu = null; if (camp) { var vs = buVersionsDe(camp.id, d), v2 = vs[vs.length - 1]; if (v2) bu = (BU.contrib || []).filter(function (c) { return c.version_id === v2.id && ["a_faire", "en_cours", "renvoye"].indexOf(c.statut) >= 0; }).length; }
-    return { d: d, cpt: cpt, kpi: kpi, dsn: dsn, ec: okEc ? ec[d] || 0 : null, lo: lo, bu: bu };
+    return { d: d, cpt: cpt, kpi: kpiOk, dsn: dsn, ec: okEc ? ec[d] || 0 : null, lo: lo, bu: bu };
   });
-  var n = function (f) { return lignes.filter(f).length; }, somme = function (k) { return lignes.reduce(function (s, l) { return s + (l[k] ? l[k].length : 0); }, 0); };
-  return { lignes: lignes, admin: admin, camp: camp, okEc: okEc, ms: ms,
-    aFaire: somme("cpt") + somme("kpi") + (admin ? somme("dsn") : 0) + n(function (l) { return l.ec > 0; }) + n(function (l) { return l.lo > 0; }) + n(function (l) { return l.bu > 0; }),
+  var n = function (f) { return lignes.filter(f).length; };
+  return { lignes: lignes, admin: admin, camp: camp, okEc: okEc,
+    aFaire: n(function (l) { return !l.cpt; }) + n(function (l) { return !l.kpi; }) + (admin ? n(function (l) { return l.dsn === false; }) : 0) + n(function (l) { return l.ec > 0; }) + n(function (l) { return l.lo > 0; }) + n(function (l) { return l.bu > 0; }),
     resume: [
-      ["Comptabilité complète", n(function (l) { return !l.cpt.length; }), lignes.length, "administrer|pennylane", "Import comptable"],
-      ["KPI complets", n(function (l) { return !l.kpi.length; }), lignes.length, "administrer|externes", "Déposer les KPI"],
-      admin ? ["DSN complètes", n(function (l) { return !l.dsn.length; }), lignes.length, "administrer|so_import", "Déposer les DSN"] : null,
+      ["Comptabilité importée", n(function (l) { return l.cpt; }), lignes.length, "administrer|pennylane", "Import comptable"],
+      ["KPI du mois disponibles", n(function (l) { return l.kpi; }), lignes.length, "administrer|externes", "Déposer les KPI"],
+      admin ? ["DSN déposées", n(function (l) { return l.dsn; }), lignes.length, "administrer|so_import", "Déposer les DSN"] : null,
       ["Sans écart à analyser", okEc ? n(function (l) { return !l.ec; }) : null, lignes.length, "analyser|an_constats", "Commenter les écarts"],
       ["Loyers sans alerte", n(function (l) { return l.lo === 0; }), n(function (l) { return l.lo !== null; }), "prevoir|lo_alertes", "Traiter les alertes"],
       camp ? ["Budgets déposés", n(function (l) { return l.bu === 0; }), n(function (l) { return l.bu !== null; }), "prevoir|bu_saisie", "Saisir le budget"] : null
@@ -11121,59 +11409,51 @@ function j0Saisies(p, ms) {
 }
 function j0MajCompteSaisies() {
   var b = el("j0-nb-saisies"), p = perimetre(etat.perim); if (!b || !p) return;
-  try { var n = j0Saisies(p, j0Periode()).aFaire; b.textContent = n ? String(n) : ""; b.title = n ? n + " saisie(s) ou contrôle(s) en attente sur la période" : ""; } catch (e) { b.textContent = ""; }
+  try { var n = j0Saisies(p, j0MoisAnalyse()).aFaire; b.textContent = n ? String(n) : ""; b.title = n ? n + " saisie(s) ou contrôle(s) en attente" : ""; } catch (e) { b.textContent = ""; }
 }
 PAGES.saisies = function (p) {
-  var ms = j0Periode(), S = j0Saisies(p, ms), nm = ms.length;
-  var h = enTete("Mes saisies", p, "Ce qui reste à déposer, saisir ou commenter, " + j0LibPeriode(ms) + " (mois réalisés de la période)");
-  if (!nm) { el("contenu").innerHTML = h + '<div class="bloc vide-etat"><h2>Aucun mois réalisé dans la période</h2><p>Choisissez avec la réglette des mois déjà importés.</p></div>'; return; }
+  var M = j0MoisAnalyse(), S = j0Saisies(p, M);
+  var h = enTete("Mes saisies", p, "Ce qui reste à déposer, saisir ou commenter pour " + moisLong(M), j0ChoixMois());
   h += '<div class="j0-resume">' + S.resume.map(function (x) {
     var tot = x[2], fait = x[1], ok = tot && fait === tot, cl = fait === null || !tot ? "neutre" : ok ? "ok" : "ko";
     return '<div class="j0-res-carte ' + cl + '"><div class="nom">' + esc(x[0]) + '</div><div class="val">' + (fait === null || !tot ? "–" : nb(fait) + " / " + nb(tot)) + "</div>" +
       (cl === "ko" ? '<button class="btn-petit" data-aller="' + x[3] + '">' + esc(x[4]) + " →</button>" : '<div class="j0-ok">' + (cl === "ok" ? "✓ À jour" : "Sans objet") + "</div>") + "</div>";
   }).join("") + "</div>";
-  var lien = function (aller, d) { return ' <button class="lien-mini" data-aller="' + aller + '" data-aller-d="' + esc(d) + '">Ouvrir</button>'; };
-  var mois = function (manq, aller, d) {
-    if (manq === null || manq === undefined) return '<td class="mut">–</td>';
-    if (!manq.length) return "<td>" + j0Statut("ok", nm === 1 ? "Complet" : nm + " / " + nm + " mois") + "</td>";
-    return '<td title="Mois manquants : ' + esc(manq.map(moisLong).join(", ")) + '">' + j0Statut("ko", (nm - manq.length) + " / " + nm + " mois") + '<div class="j0-manq">manque ' + esc(manq.slice(0, 3).map(moisCourt).join(", ") + (manq.length > 3 ? "…" : "")) + "</div>" + lien(aller, d) + "</td>";
-  };
-  var nombre = function (val, okTxt, koTxt, aller, d) {
+  var cellule = function (val, okTxt, koTxt, aller, d) {
     if (val === null || val === undefined) return '<td class="mut">–</td>';
-    return "<td>" + (val === 0 ? j0Statut("ok", okTxt) : j0Statut("ko", val + " " + koTxt) + lien(aller, d)) + "</td>";
+    var ok = val === true || val === 0;
+    return "<td>" + j0Statut(ok ? "ok" : "ko", ok ? okTxt : (typeof val === "number" ? val + " " : "") + koTxt) + (ok ? "" : ' <button class="lien-mini" data-aller="' + aller + '" data-aller-d="' + esc(d) + '">Ouvrir</button>') + "</td>";
   };
-  h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence, ' + esc(j0LibPeriode(ms)) + '</h2><span class="legende">« Ouvrir » change de résidence et ouvre l’écran où corriger. Survolez un statut pour la liste des mois manquants.</span></div><div class="defile"><table class="tab j0-saisies"><thead><tr><th>Résidence</th><th>Comptabilité</th><th>KPI</th>' +
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence, ' + esc(moisLong(M)) + '</h2><span class="legende">« Ouvrir » change de résidence et ouvre l’écran où corriger.</span></div><div class="defile"><table class="tab j0-saisies"><thead><tr><th>Résidence</th><th>Comptabilité</th><th>KPI du mois</th>' +
     (S.admin ? "<th>DSN</th>" : "") + "<th>Écarts</th><th>Loyers</th>" + (S.camp ? "<th>Budget</th>" : "") + "</tr></thead><tbody>" +
     S.lignes.map(function (l) {
-      return "<tr><td><b>" + esc(nomResidence(l.d)) + "</b></td>" + mois(l.cpt, "administrer|pennylane", l.d) + mois(l.kpi, "administrer|externes", l.d) +
-        (S.admin ? mois(l.dsn, "administrer|so_import", l.d) : "") + nombre(l.ec, "Aucun", "à analyser", "analyser|an_constats", l.d) + nombre(l.lo, "Aucune alerte", "alerte(s)", "prevoir|lo_alertes", l.d) +
-        (S.camp ? nombre(l.bu, "Déposé", "contribution(s) attendue(s)", "prevoir|bu_saisie", l.d) : "") + "</tr>";
+      return "<tr><td><b>" + esc(nomResidence(l.d)) + "</b></td>" + cellule(l.cpt, "Importée", "Manquante", "administrer|pennylane", l.d) + cellule(l.kpi, "Disponibles", "À déposer", "administrer|externes", l.d) +
+        (S.admin ? cellule(l.dsn, "Déposée", "À déposer", "administrer|so_import", l.d) : "") + cellule(l.ec, "Aucun", "à analyser", "analyser|an_constats", l.d) + cellule(l.lo, "Aucune alerte", "alerte(s)", "prevoir|lo_alertes", l.d) +
+        (S.camp ? cellule(l.bu, "Déposé", "contribution(s) attendue(s)", "prevoir|bu_saisie", l.d) : "") + "</tr>";
     }).join("") + "</tbody></table></div></div>";
-  el("contenu").innerHTML = h;
+  el("contenu").innerHTML = h; j0BrancherMois();
 };
 
-/* ---------- Accueil (U1), sur la période de la réglette (mêmes règles que le rapport mensuel) ---------- */
-var J0_TUILES = [["piloter|rapport_activite", "Rapport mensuel", "Le document de pilotage, en PDF"], ["piloter|resultat", "Compte de résultat", "Réel, ajusté, N-1"],
+/* ---------- Accueil (U1) ---------- */
+var J0_TUILES = [["piloter|rapport_activite", "Rapport mensuel", "Le document de pilotage du mois, en PDF"], ["piloter|resultat", "Compte de résultat", "Réel, ajusté, N-1"],
   ["analyser|an_constats", "Écarts à expliquer", "Les écarts à commenter"], ["prevoir|tr_position", "Trésorerie", "Position et prévisions"], ["prevoir|bu_pilotage", "Budget", "Campagne en cours"], ["piloter|suivi", "Indicateurs suivis", "Tous les KPI du catalogue"]];
 PAGES.accueil = function (p) {
-  var ms = j0Periode(), u = etat.utilisateur ? String(etat.utilisateur.nom || "").split(" ")[0] : "";
-  var h = enTete((u ? "Bonjour " + u : "Accueil"), p, "Situation " + (ms.length === 1 ? "de " : "sur ") + j0LibPeriode(ms) + ". " + j0DateDonnees());
-  var S = null; try { S = j0Saisies(p, ms); } catch (e) { S = null; }
-  if (S && ms.length) h += '<div class="j0-afaire ' + (S.aFaire ? "ko" : "ok") + '"><div><b>' + (S.aFaire ? S.aFaire + " saisie" + (S.aFaire > 1 ? "s" : "") + " ou contrôle" + (S.aFaire > 1 ? "s" : "") + " en attente sur " + esc(j0LibPeriode(ms)) : "Tout est à jour sur " + esc(j0LibPeriode(ms))) + "</b><span>" +
+  var M = j0MoisAnalyse(), u = etat.utilisateur ? String(etat.utilisateur.nom || "").split(" ")[0] : "";
+  var h = enTete((u ? "Bonjour " + u : "Accueil"), p, "Situation de " + moisLong(M) + ". " + j0DateDonnees(), j0ChoixMois());
+  var S = null; try { S = j0Saisies(p, M); } catch (e) { S = null; }
+  if (S) h += '<div class="j0-afaire ' + (S.aFaire ? "ko" : "ok") + '"><div><b>' + (S.aFaire ? S.aFaire + " saisie" + (S.aFaire > 1 ? "s" : "") + " ou contrôle" + (S.aFaire > 1 ? "s" : "") + " en attente pour " + esc(moisLong(M)) : "Tout est à jour pour " + esc(moisLong(M))) + "</b><span>" +
     S.resume.map(function (x) { return esc(x[0]) + " " + (x[1] === null || !x[2] ? "–" : x[1] + "/" + x[2]); }).join(" · ") + '</span></div><button class="btn ' + (S.aFaire ? "btn-principal" : "btn-ligne") + '" data-aller="saisies|saisies">Voir mes saisies</button></div>';
-  if (!ms.length) h += '<div class="bloc vide-etat"><h2>Aucun mois réalisé dans la période</h2><p>Choisissez avec la réglette des mois déjà importés (raccourci « Dernier mois »).</p></div>';
-  else try {
-    RAP.mode = typeof l43ModeRapport === "function" ? l43ModeRapport(p) : (ms.length === 1 ? "mois" : "periode");
-    var A = rapAnalyse(p, ms, ajuste()), T = rapTreso(A), F = rapFeux(A, T), Mg = rapMessages(A);
+  try {
+    var A = rapAnalyse(p, [M], ajuste()), T = rapTreso(A), F = rapFeux(A, T), Mg = rapMessages(A);
     Mg.surveiller = rapObjectifs(A).concat(Mg.surveiller).slice(0, 5);
-    h += '<div class="bloc j0-bloc-rap"><div class="bloc-tete"><h2>Où en est-on ?</h2><span class="legende">Comparaison à N-1, à défaut à la moyenne des mois précédents. Mêmes règles que le rapport mensuel.</span></div>' + rapFeuxHtml(F) + rapCartesHtml(A) +
+    h += '<div class="bloc j0-bloc-rap"><div class="bloc-tete"><h2>Où en est-on ?</h2><span class="legende">Comparaison à N-1, à défaut à la moyenne des 12 mois précédents. Mêmes règles que le rapport mensuel.</span></div>' + rapFeuxHtml(F) + rapCartesHtml(A) +
       '<div class="rap-deux"><div class="rap-msg ok"><b>Ce qui progresse</b>' + (Mg.bien.length ? "<ul>" + Mg.bien.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucune progression marquée.</p>') + "</div>" +
       '<div class="rap-msg ko"><b>À surveiller</b>' + (Mg.surveiller.length ? "<ul>" + Mg.surveiller.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucun recul marqué.</p>') + "</div></div></div>";
-  } catch (e) { h += '<div class="bloc vide-etat"><h2>Indicateurs indisponibles sur cette période</h2><p>' + esc(e.message || String(e)) + "</p></div>"; }
+  } catch (e) { h += '<div class="bloc vide-etat"><h2>Indicateurs indisponibles pour ce mois</h2><p>' + esc(e.message || String(e)) + "</p></div>"; }
   h += '<div class="bloc"><div class="bloc-tete"><h2>Accès rapides</h2><span class="legende">Ctrl + K pour chercher une page, un indicateur ou une résidence.</span></div><div class="j0-tuiles">' +
     J0_TUILES.filter(function (t) { var pg = t[0].split("|")[1]; return PAGES_ADMIN.indexOf(pg) < 0 || !enLigne() || estAdmin(); }).map(function (t) {
       return '<button class="j0-tuile" data-aller="' + t[0] + '"><b>' + esc(t[1]) + "</b><span>" + esc(t[2]) + "</span></button>"; }).join("") + "</div></div>";
-  el("contenu").innerHTML = h;
+  el("contenu").innerHTML = h; j0BrancherMois();
 };
 
 /* ---------- Recherche globale (U3) ---------- */
@@ -11233,362 +11513,6 @@ document.addEventListener("keydown", function (e) {
 });
 if (el("btn-recherche")) el("btn-recherche").addEventListener("click", function (e) { e.stopPropagation(); j0OuvrirRecherche(); });
 
-/* ======================================================================================
-   Lot 43 : une seule période (la réglette) et lots des résidences.
-   Décision : docs/decisions/0035-periode-unique-et-lots.md. Règles : docs/lots.md. Mise en route : docs/lot43_mise_en_route.md.
-   - La réglette est sur toutes les pages qui affichent des chiffres (L43_SANS_REGLETTE : imports, référentiels,
-     paramètres et saisie du budget) ; les choix de période propres à une page sont retirés : rapport mensuel
-     (mois, cumul ou période déduits de la réglette), écarts au budget, FEES à refacturer (dernier mois réalisé de
-     la réglette), modèle KPI, lissage (exercice du dernier mois), compte de résultat, contrôle des données,
-     négociations de loyers (date d'effet dans la période).
-   - Lots : situations datées par résidence (typologie, statut, motif, nombre), série mensuelle, graphique,
-     contrôle de capacité avec les KPI importés. Calcul identique à zenitude/lots/calcul.py.
-   ====================================================================================== */
-var L43_SANS_REGLETTE = ["pennylane", "so_import", "plan", "journaux", "parametres", "cp_parametrage", "lo_parametres", "bu_parametres", "an_parametres", "so_postes", "analytique",
-  "bu_pilotage", "bu_saisie", "bu_hypotheses", "bu_cr", "bu_controles", "bu_arbitrages"];
-J0_RUBRIQUES.forEach(function (r) { SOUS[r[0]].forEach(function (x) { if (L43_SANS_REGLETTE.indexOf(x[0]) < 0 && PAGES_PERIODE.indexOf(x[0]) < 0) PAGES_PERIODE.push(x[0]); }); });
-["saisies", "residence", "lo_negociations", "controle"].forEach(function (x) { if (PAGES_SANS_VUE.indexOf(x) < 0) PAGES_SANS_VUE.push(x); });
-
-/* Les choix faits dans une page cèdent à la réglette dès qu'elle bouge. */
-var l43ReglerOrigine = reglerFenetre;
-reglerFenetre = function (lo, hi) {
-  etat.cpMois = null; etat.modDebut = null; etat.modFin = null;
-  /* Un clic (raccourci) redessine la page tout de suite ; le glissement de la réglette reste regroupé par image. */
-  var ev = window.event;
-  if (ev && ev.type === "click") { etat.lo = lo; etat.hi = hi; majReglette(); majRuban(); majContenu(); return; }
-  l43ReglerOrigine(lo, hi);
-};
-var l43ExerciceOrigine = choisirExercice;
-choisirExercice = function (rang) { etat.cpMois = null; etat.modDebut = null; etat.modFin = null; l43ExerciceOrigine(rang); };
-function l43Realises() { var dm = D.meta.dernier_mois_importe; return fenetre().filter(function (m) { return m <= dm; }); }
-
-/* Rapport mensuel : mois, cumul de l'exercice ou période, selon la réglette. */
-function l43ModeRapport(p) {
-  var f = l43Realises(); if (f.length <= 1) return "mois";
-  var ex = rapExercice(p, idxMois(f[f.length - 1]));
-  return ex && MOIS[ex.lo] === f[0] ? "cumul" : "periode";
-}
-var l43RapPeriode = rapPeriode;
-rapPeriode = function (p) { RAP.mode = l43ModeRapport(p); return l43RapPeriode(p); };
-var l43Rapport = PAGES.rapport_activite;
-PAGES.rapport_activite = function (p) { RAP.mode = l43ModeRapport(p); l43Rapport(p); };
-var l43AnBudget = PAGES.an_budget;
-PAGES.an_budget = function (p) { etat.anBuMode = "periode"; l43AnBudget(p); };
-var l43Externes = PAGES.externes;
-PAGES.externes = function (p) { etat.modDebut = null; etat.modFin = null; l43Externes(p); };
-/* FEES : le mois de refacturation est le dernier mois réalisé de la réglette (un mois imposé par le code reste prioritaire). */
-var l43CpMoisRef = cpMoisRef;
-cpMoisRef = function () { if (etat.cpMois) return l43CpMoisRef(); var f = l43Realises(), w = fenetre(); return f.length ? f[f.length - 1] : w[w.length - 1]; };
-/* Lissage : l'exercice est celui du dernier mois de la réglette. */
-var l43Lissage = PAGES.lissage;
-PAGES.lissage = function (p) {
-  if (p.type === "residence") { var w = fenetre(), fin = w[w.length - 1], ex = exercicesDe(p.dossiers[0]).find(function (x) { return x.debut.slice(0, 7) <= fin && fin <= x.fin.slice(0, 7); }); if (ex && ex.rang) etat.lisEx = ex.rang; }
-  l43Lissage(p);
-};
-/* Compte de résultat : le compte de résultat de gestion de la période en tête, les comptes publiés par exercice ensuite. */
-var l43Resultat = PAGES.resultat;
-PAGES.resultat = function (p) {
-  l43Resultat(p);
-  var t = document.querySelector("#contenu .titre-page");
-  if (t) { t.insertAdjacentHTML("afterend", bandeauAjuste() + blocFinancier(p) + '<div class="section-tete"><h2>Comptes publiés, par exercice comptable</h2><span class="legende">Instantané figé de chaque exercice : il ne dépend pas de la réglette.</span></div>'); brancherVueFin(); }
-};
-/* Contrôle des données et fiche : grille de couverture sur les mois de la réglette. */
-grilleCouverture = function (p, compta) {
-  var ms = fenetre();
-  var t = '<div class="defile"><table class="tab"><thead><tr><th>Résidence</th>' + (compta ? "<th>Source</th>" : "") + ms.map(function (m) { return '<th class="c">' + moisCourt(m) + "</th>"; }).join("") + "</tr></thead><tbody>";
-  var nd = '<td class="c"><span class="case nd" title="non publié pour ce mois">·</span></td>';
-  p.dossiers.forEach(function (d) { var r = residence(d), c = D.couverture[d] || {};
-    if (compta) t += '<tr><td rowspan="2"><b>' + esc(r.nom) + "</b></td><td>Comptabilité</td>" + ms.map(function (m) { var ok = COUV[d] && COUV[d][m] && !estProj(m);
-      return '<td class="c"><span class="case ' + (ok ? "pleine" : "vide") + '" title="' + moisLong(m) + (ok ? " : importé" : estProj(m) ? " : non importé (projection)" : " : absent") + '"></span></td>'; }).join("") + "</tr><tr><td>Exploitation</td>";
-    else t += "<tr><td><b>" + esc(r.nom) + "</b></td>";
-    t += ms.map(function (m) { var x = c[m]; if (!x) return nd; var cl = x.exploitation === x.attendu ? "pleine" : x.exploitation ? "partielle" : "vide";
-      return '<td class="c"><span class="case ' + cl + '" title="' + moisLong(m) + " : " + x.exploitation + " mesure(s) sur " + x.attendu + '"></span></td>'; }).join("") + "</tr>"; });
-  return t + '</tbody></table></div><p class="legende"><span class="case pleine"></span> complet &nbsp; <span class="case partielle"></span> partiel &nbsp; <span class="case vide"></span> absent</p>';
-};
-PAGES.controle = function (p) {
-  el("contenu").innerHTML = enTete("Contrôle des données", p, "Présence des données par mois, " + libFenetre()) + '<div class="bloc">' + grilleCouverture(p, true) +
-    '<p class="legende">Seuils de fraîcheur : 45 jours pour la comptabilité, 2 jours pour l’exploitation. Une donnée absente rend l’indicateur « non calculable », jamais égal à zéro.</p></div>';
-};
-/* Négociations de loyers : les négociations en cours, et les décidées dont la date d'effet tombe dans la période (toutes sur demande). */
-var l43Negociations = PAGES.lo_negociations;
-PAGES.lo_negociations = function (p) {
-  var garde = LO.neg, w = fenetre();
-  if (!etat.loNegTout) LO.neg = garde.filter(function (n) { return n.statut === "en_cours" || w.indexOf(n.mois_effet) >= 0; }); /* en cours : toujours visibles */
-  try { l43Negociations(p); } finally { LO.neg = garde; }
-  var o = document.querySelector("#contenu .titre-page .outils");
-  if (o) { o.insertAdjacentHTML("afterbegin", '<label class="pr-coche"><input type="checkbox" id="l43-neg-tout"' + (etat.loNegTout ? " checked" : "") + "> Toutes les négociations décidées</label>");
-    el("l43-neg-tout").addEventListener("change", function () { etat.loNegTout = this.checked; majContenu(); }); }
-};
-
-/* ======================================================================================
-   Lots des résidences
-   ====================================================================================== */
-var LOTS = { typ: [], mot: [], sit: [], journal: [] };
-var LOTS_LOCAL = "zen-lots";
-var LOTS_STATUTS = [["gestion", "En gestion"], ["ferme", "Fermé"], ["hors_gestion", "Hors gestion"]];
-var LOTS_COULEURS = { gestion: "#007298", ferme: "#DE7233", hors_gestion: "#8C99A4" };
-function lotsMigration() { return !enLigne() || !!D.lot43; }
-function lotsCharger() {
-  var x = null;
-  if (enLigne()) x = { typ: D.lots_typologies, mot: D.lots_motifs, sit: D.lots_situations, journal: D.lots_journal };
-  else { try { x = JSON.parse(localStorage.getItem(LOTS_LOCAL)); } catch (e) { x = null; }
-    if (!x || !Array.isArray(x.sit)) { var dp = D.lots_depart || {}; x = { typ: dp.typologies, mot: dp.motifs, sit: (dp.situations || []).map(function (s, i) { return Object.assign({ id: i + 1, cree_par: "démonstration", cree_le: "" }, s); }), journal: [] }; } }
-  LOTS.typ = (x.typ || []).slice().sort(function (a, b) { return a.ordre - b.ordre || (a.code < b.code ? -1 : 1); });
-  LOTS.mot = (x.mot || []).slice().sort(function (a, b) { return a.ordre - b.ordre || (a.code < b.code ? -1 : 1); });
-  LOTS.sit = (x.sit || []).map(function (s) { return Object.assign({}, s, { lignes: (s.lignes || []).map(function (l) { return { typologie: l.typologie, statut: l.statut, motif: l.motif || null, nombre: +l.nombre }; }) }); });
-  LOTS.journal = x.journal || [];
-}
-function lotsSauverLocal() { try { localStorage.setItem(LOTS_LOCAL, JSON.stringify({ typ: LOTS.typ, mot: LOTS.mot, sit: LOTS.sit, journal: LOTS.journal.slice(0, 300) })); } catch (e) { throw new Error("Stockage du navigateur plein."); } }
-function lotsRecharger() {
-  if (!enLigne()) { lotsSauverLocal(); return Promise.resolve(); }
-  return Promise.all([lireOuNull(ZCLIENT.from("lots_typologies").select("*")), lireOuNull(ZCLIENT.from("lots_motifs").select("*")),
-    lireTout(function () { return ZCLIENT.from("lots_situations").select("*").order("id"); }, true), lireFacultatif(ZCLIENT.from("lots_journal").select("*").order("id", { ascending: false }).limit(300))])
-    .then(function (r) { D.lots_typologies = r[0] || []; D.lots_motifs = r[1] || []; D.lots_situations = r[2] || []; D.lots_journal = r[3] || []; lotsCharger(); });
-}
-function lotsLibTyp(c) { var t = LOTS.typ.find(function (x) { return x.code === c; }); return t ? t.libelle : c; }
-function lotsLibMot(c) { var t = LOTS.mot.find(function (x) { return x.code === c; }); return t ? t.libelle : c; }
-function lotsLibStatut(s) { var x = LOTS_STATUTS.find(function (y) { return y[0] === s; }); return x ? x[1] : s; }
-function lotsSaisit() { return !enLigne() || ["administrateur", "collaborateur"].indexOf(roleEnLigne()) >= 0; }
-function lotsDe(d) { return LOTS.sit.filter(function (s) { return s.dossier === d; }).sort(function (a, b) { return a.mois_effet < b.mois_effet ? -1 : 1; }); }
-
-/* --- Calcul : même règles que zenitude/lots/calcul.py --- */
-function lotsControler(s, typologies, motifs) {
-  var err = [], vus = {};
-  if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(s.mois_effet || "")) err.push("Mois d’effet invalide (AAAA-MM).");
-  if (!Array.isArray(s.lignes)) return err.concat(["Lignes absentes."]);
-  if (s.lignes.length > 200) err.push("Au plus 200 lignes.");
-  s.lignes.forEach(function (l, k) { var i = k + 1, t = l.typologie, st = l.statut, m = l.motif || null, n = l.nombre;
-    if (typologies.indexOf(t) < 0) err.push("Ligne " + i + " : typologie inconnue ou inactive (" + t + ").");
-    if (["gestion", "ferme", "hors_gestion"].indexOf(st) < 0) err.push("Ligne " + i + " : statut inconnu (" + st + ").");
-    if (m !== null) { if (st === "gestion") err.push("Ligne " + i + " : pas de motif pour des lots en gestion.");
-      else if (!motifs[m] || motifs[m].indexOf(st) < 0) err.push("Ligne " + i + " : motif inconnu ou non prévu pour ce statut (" + m + ")."); }
-    if (typeof n !== "number" || !isFinite(n) || Math.floor(n) !== n || n < 1 || n > 100000) err.push("Ligne " + i + " : nombre de lots entier entre 1 et 100000.");
-    var cle = t + "|" + st + "|" + (m || "");
-    if (vus[cle]) err.push("Ligne " + i + " : même typologie, statut et motif qu’une ligne précédente.");
-    vus[cle] = 1; });
-  return err;
-}
-function lotsEtatMois(situations, mois) {
-  var s = null; situations.slice().sort(function (a, b) { return a.mois_effet < b.mois_effet ? -1 : 1; }).forEach(function (x) { if (x.mois_effet <= mois) s = x; });
-  if (!s) return null;
-  var r = { mois_effet: s.mois_effet, total: 0, gestion: 0, ferme: 0, hors_gestion: 0, typologies: {}, motifs: {} };
-  s.lignes.forEach(function (l) { var n = l.nombre, st = l.statut; r.total += n; r[st] += n;
-    var t = r.typologies[l.typologie] = r.typologies[l.typologie] || { gestion: 0, ferme: 0, hors_gestion: 0 }; t[st] += n;
-    if (l.motif) { var k = st + "|" + l.motif; r.motifs[k] = (r.motifs[k] || 0) + n; } });
-  return r;
-}
-function lotsSerie(situations, mois) { var o = {}; mois.forEach(function (m) { o[m] = lotsEtatMois(situations, m); }); return o; }
-function lotsJours(m) { return new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(); }
-function lotsCumuler(series) {
-  var out = {};
-  series.forEach(function (s) { Object.keys(s).forEach(function (m) { var e = s[m], o = out[m] = out[m] || { total: 0, gestion: 0, ferme: 0, hors_gestion: 0, renseignees: 0, non_renseignees: 0 };
-    if (!e) { o.non_renseignees++; return; } o.renseignees++; ["total", "gestion", "ferme", "hors_gestion"].forEach(function (k) { o[k] += e[k]; }); }); });
-  return out;
-}
-function lotsMesure(d, m, code) { var e = (EXPL[d] || {})[m]; return e && e[code] !== undefined && e[code] !== null ? +e[code] : null; }
-
-/* --- Bloc de la page Résidences et sociétés --- */
-function lotsBarres(ms, S) {
-  var W = 760, H = 220, g = 44, dr = 8, h = 12, b = 26, n = ms.length, pas = (W - g - dr) / Math.max(n, 1), lb = Math.min(38, pas * 0.68);
-  var max = 0; ms.forEach(function (m) { var e = S[m]; if (e && e.total > max) max = e.total; }); if (!max) max = 1;
-  var y = function (v) { return h + (H - h - b) * (1 - v / max); };
-  var s = '<svg viewBox="0 0 ' + W + " " + H + '" class="lots-graphe" role="img" aria-label="Lots par mois et par statut">';
-  [0, 0.5, 1].forEach(function (t) { var v = Math.round(max * t); s += '<line x1="' + g + '" x2="' + (W - dr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--bord)"' + (t ? ' stroke-dasharray="2 3"' : "") + "/>" +
-    '<text x="' + (g - 6) + '" y="' + (y(v) + 4) + '" font-size="11" text-anchor="end" fill="var(--faible)">' + nb(v) + "</text>"; });
-  var saut = Math.max(1, Math.ceil(n / 12));
-  ms.forEach(function (m, i) { var e = S[m], x = g + pas * i + (pas - lb) / 2, base = 0;
-    if (!e) s += '<rect x="' + x + '" y="' + y(max) + '" width="' + lb + '" height="' + (y(0) - y(max)) + '" fill="none" stroke="var(--bord-fort)" stroke-dasharray="3 3"><title>' + esc(moisLong(m)) + " : non renseigné</title></rect>";
-    else ["gestion", "ferme", "hors_gestion"].forEach(function (k) { var v = e[k]; if (!v) return;
-      s += '<rect x="' + x + '" y="' + y(base + v) + '" width="' + lb + '" height="' + (y(base) - y(base + v)) + '" fill="' + LOTS_COULEURS[k] + '"><title>' + esc(moisLong(m) + " : " + lotsLibStatut(k) + " " + v + " lot(s) sur " + e.total) + "</title></rect>"; base += v; });
-    if (i % saut === 0 || i === n - 1) s += '<text x="' + (x + lb / 2) + '" y="' + (H - 8) + '" font-size="11" text-anchor="middle" fill="var(--faible)">' + moisCourt(m) + "</text>"; });
-  return s + "</svg>" + '<div class="lots-legende">' + LOTS_STATUTS.map(function (x) { return '<span><i style="background:' + LOTS_COULEURS[x[0]] + '"></i>' + x[1] + "</span>"; }).join("") + '<span><i class="nr"></i>Non renseigné</span></div>';
-}
-function lotsCarte(nom, val, sous, cl) { return '<div class="indic' + (cl ? " " + cl : "") + '"><div class="nom">' + esc(nom) + '</div><div class="val">' + val + '</div><div class="def">' + esc(sous || "") + "</div></div>"; }
-function lotsBlocHtml(p) {
-  var ms = fenetre(), fin = ms[ms.length - 1], ds = p.dossiers, seul = p.type === "residence", d = seul ? ds[0] : null;
-  var peut = lotsSaisit() && lotsMigration();
-  var outils = (seul && peut ? '<button class="btn btn-principal" id="lots-nouvelle">Nouvelle situation</button>' : "") + ((!enLigne() || estAdmin()) && lotsMigration() ? ' <button class="btn-petit" id="lots-listes">Typologies et motifs</button>' : "");
-  var h = '<div class="bloc large" id="lots-bloc"><div class="bloc-tete"><h2>Lots, ' + esc(libFenetre()) + "</h2>" + '<div class="outils">' + outils + "</div></div>";
-  if (!lotsMigration()) return h + '<p class="legende">Le suivi des lots n’est pas encore installé sur la base (migration 025).</p></div>';
-  var series = {}; ds.forEach(function (x) { series[x] = lotsSerie(lotsDe(x), ms); });
-  var C = lotsCumuler(ds.map(function (x) { return series[x]; })), cf = C[fin] || { total: 0, gestion: 0, ferme: 0, hors_gestion: 0, renseignees: 0, non_renseignees: ds.length };
-  if (!ds.some(function (x) { return lotsDe(x).length; })) {
-    return h + '<div class="vide-etat" style="padding:18px 0"><h2>Aucune situation de lots</h2><p>' + (seul ? "Saisissez le nombre de lots de la résidence (par typologie : en gestion, fermés, hors gestion) à partir d’un mois. Vous ne ressaisirez qu’en cas de changement." :
-      "Aucune résidence du périmètre n’a encore de situation de lots. Ouvrez une résidence pour la saisir.") + "</p></div></div>";
-  }
-  var S = {}; ms.forEach(function (m) { var c = C[m]; S[m] = c && c.renseignees ? c : null; });
-  var taux = cf.total ? (cf.gestion / cf.total * 100).toFixed(1).replace(".", ",") + " %" : "–";
-  h += '<div class="ruban lots-cartes">' + lotsCarte("Lots au total", nb(cf.total), "Fin " + moisLong(fin) + (cf.non_renseignees ? ", " + cf.non_renseignees + " résidence(s) non renseignée(s)" : "")) +
-    lotsCarte("En gestion", nb(cf.gestion), taux + " du total", "lots-gestion") + lotsCarte("Fermés", nb(cf.ferme), lotsMotifsTexte(ds, fin, "ferme"), "lots-ferme") +
-    lotsCarte("Hors gestion", nb(cf.hors_gestion), lotsMotifsTexte(ds, fin, "hors_gestion"), "lots-hors") + "</div>";
-  h += '<div class="lots-zone">' + lotsBarres(ms, S) + "</div>";
-  /* Tableau mensuel et contrôle de capacité (lots en gestion x jours comparés à la capacité des KPI) */
-  var cap = function (m) { var t = 0, ok = false; ds.forEach(function (x) { var v = lotsMesure(x, m, "LN_DISPONIBLES"); if (v !== null && series[x][m]) { t += v; ok = true; } }); return ok ? t : null; };
-  var theo = function (m) { var t = 0, ok = false; ds.forEach(function (x) { var e = series[x][m]; if (e && lotsMesure(x, m, "LN_DISPONIBLES") !== null) { t += e.gestion * lotsJours(m); ok = true; } }); return ok ? t : null; };
-  var ligne = function (lib, f, cl) { return '<tr class="' + (cl || "") + '"><td class="ind">' + lib + "</td>" + ms.map(function (m) { var v = f(m); return '<td class="num' + (estProj(m) ? " proj" : "") + '">' + (v === null || v === undefined ? '<span class="vide-val">–</span>' : v) + "</td>"; }).join("") + "</tr>"; };
-  var val = function (k) { return function (m) { return S[m] ? nb(S[m][k]) : null; }; };
-  h += '<div class="defile"><table class="fin lots-tab"><thead><tr><th class="ind"></th>' + ms.map(function (m) { return '<th class="' + (estProj(m) ? "proj" : "") + '">' + moisCourt(m) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-    ligne("En gestion", val("gestion")) + ligne("Fermés", val("ferme")) + ligne("Hors gestion", val("hors_gestion")) + ligne("<b>Total</b>", val("total"), "st") +
-    ligne("Capacité théorique (lots en gestion × jours)", function (m) { var v = theo(m); return v === null ? null : nb(v); }) +
-    ligne("Capacité des KPI importés", function (m) { var v = cap(m); return v === null ? null : nb(v); }) +
-    ligne("Écart", function (m) { var a = theo(m), c = cap(m); if (a === null || c === null) return null; var e = c - a, pc = a ? Math.abs(e) / a : 0;
-      return '<span class="' + (pc > 0.01 ? "lots-ecart" : "lots-ok") + '" title="' + (pc > 0.01 ? "Écart de plus de 1 % : vérifier la situation des lots ou les KPI importés" : "Cohérent") + '">' + (e > 0 ? "+" : "") + nb(e) + (pc > 0.01 ? " ⚠" : " ✓") + "</span>"; }) +
-    "</tbody></table></div><p class=\"legende\">Capacité théorique = lots en gestion × jours du mois, comparée à la donnée « Capacité totale » des KPI importés. Un écart de plus de 1 % est signalé. « – » : non renseigné, jamais zéro.</p>";
-  if (seul) h += lotsDetailResidence(d, fin) + lotsHistoriqueHtml(d, peut);
-  else h += lotsParResidenceHtml(ds, series, fin);
-  return h + "</div>";
-}
-function lotsMotifsTexte(ds, m, st) {
-  var o = {}; ds.forEach(function (d) { var e = lotsEtatMois(lotsDe(d), m); if (!e) return; Object.keys(e.motifs).forEach(function (k) { var p = k.split("|"); if (p[0] === st) o[p[1]] = (o[p[1]] || 0) + e.motifs[k]; }); });
-  var t = Object.keys(o).map(function (k) { return lotsLibMot(k) + " " + o[k]; }).join(", ");
-  return t || "Aucun motif";
-}
-function lotsDetailResidence(d, m) {
-  var e = lotsEtatMois(lotsDe(d), m); if (!e) return '<p class="legende">Pas de situation en vigueur fin ' + esc(moisLong(m)) + ".</p>";
-  var typs = Object.keys(e.typologies).sort(function (a, b) { var ia = LOTS.typ.findIndex(function (x) { return x.code === a; }), ib = LOTS.typ.findIndex(function (x) { return x.code === b; }); return ia - ib; });
-  return '<h3 class="lots-h3">Par typologie, fin ' + esc(moisLong(m)) + ' <span class="mut">(situation du ' + esc(moisLong(e.mois_effet)) + ')</span></h3><div class="defile"><table class="tab"><thead><tr><th>Typologie</th><th class="num">En gestion</th><th class="num">Fermés</th><th class="num">Hors gestion</th><th class="num">Total</th></tr></thead><tbody>' +
-    typs.map(function (t) { var x = e.typologies[t]; return "<tr><td>" + esc(lotsLibTyp(t)) + '</td><td class="num">' + nb(x.gestion) + '</td><td class="num">' + nb(x.ferme) + '</td><td class="num">' + nb(x.hors_gestion) + '</td><td class="num"><b>' + nb(x.gestion + x.ferme + x.hors_gestion) + "</b></td></tr>"; }).join("") +
-    '<tr class="st"><td><b>Total</b></td><td class="num"><b>' + nb(e.gestion) + '</b></td><td class="num"><b>' + nb(e.ferme) + '</b></td><td class="num"><b>' + nb(e.hors_gestion) + '</b></td><td class="num"><b>' + nb(e.total) + "</b></td></tr></tbody></table></div>";
-}
-function lotsParResidenceHtml(ds, series, m) {
-  return '<h3 class="lots-h3">Par résidence, fin ' + esc(moisLong(m)) + '</h3><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th class="num">Total</th><th class="num">En gestion</th><th class="num">Fermés</th><th class="num">Hors gestion</th><th class="num">En gestion / total</th><th>Situation du</th></tr></thead><tbody>' +
-    ds.slice().sort(function (a, b) { return nomResidence(a) < nomResidence(b) ? -1 : 1; }).map(function (d) { var e = series[d][m];
-      if (!e) return '<tr class="cliquable" data-lots-d="' + esc(d) + '"><td><b>' + esc(nomResidence(d)) + '</b></td><td colspan="6" class="mut">Non renseigné</td></tr>';
-      return '<tr class="cliquable" data-lots-d="' + esc(d) + '"><td><b>' + esc(nomResidence(d)) + '</b></td><td class="num">' + nb(e.total) + '</td><td class="num">' + nb(e.gestion) + '</td><td class="num">' + nb(e.ferme) + '</td><td class="num">' + nb(e.hors_gestion) +
-        '</td><td class="num">' + (e.total ? (e.gestion / e.total * 100).toFixed(1).replace(".", ",") + " %" : "–") + "</td><td>" + esc(moisLong(e.mois_effet)) + "</td></tr>"; }).join("") + "</tbody></table></div>";
-}
-function lotsResume(s) {
-  var e = lotsEtatMois([s], s.mois_effet), mt = function (st) { return Object.keys(e.motifs).filter(function (k) { return k.split("|")[0] === st; }).map(function (k) { return lotsLibMot(k.split("|")[1]) + " " + e.motifs[k]; }).join(", "); };
-  return "<b>" + nb(e.total) + " lots</b> : " + nb(e.gestion) + " en gestion, " + nb(e.ferme) + " fermé(s)" + (mt("ferme") ? " (" + esc(mt("ferme")) + ")" : "") + ", " + nb(e.hors_gestion) + " hors gestion" + (mt("hors_gestion") ? " (" + esc(mt("hors_gestion")) + ")" : "");
-}
-function lotsHistoriqueHtml(d, peut) {
-  var L = lotsDe(d).slice().reverse(), adm = !enLigne() || estAdmin();
-  return '<h3 class="lots-h3">Situations saisies</h3><div class="defile"><table class="tab"><thead><tr><th>À partir de</th><th>Lots</th><th>Commentaire</th><th>Saisie</th><th></th></tr></thead><tbody>' +
-    L.map(function (s) { return "<tr><td><b>" + esc(moisLong(s.mois_effet)) + "</b></td><td>" + lotsResume(s) + "</td><td>" + esc(s.commentaire || "") + '</td><td class="mut">' + esc(s.modifie_par || s.cree_par || "") + (s.modifie_le ? ", " + esc(dateHeure(s.modifie_le)) : "") + "</td><td>" +
-      (peut ? '<button class="btn-petit" data-lots-mod="' + esc(String(s.id)) + '">Modifier</button>' : "") + (adm && peut ? ' <button class="btn-petit" data-lots-suppr="' + esc(String(s.id)) + '">Supprimer</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div>";
-}
-function lotsBrancher(p) {
-  var b = el("lots-nouvelle"); if (b) b.addEventListener("click", function () { lotsModale(p.dossiers[0], null); });
-  var t = el("lots-listes"); if (t) t.addEventListener("click", lotsModaleListes);
-  document.querySelectorAll("[data-lots-mod]").forEach(function (x) { x.addEventListener("click", function () { lotsModale(p.dossiers[0], LOTS.sit.find(function (s) { return String(s.id) === x.dataset.lotsMod; })); }); });
-  document.querySelectorAll("[data-lots-suppr]").forEach(function (x) { x.addEventListener("click", function () {
-    var s = LOTS.sit.find(function (y) { return String(y.id) === x.dataset.lotsSuppr; }); if (!s || !confirm("Supprimer la situation à partir de " + moisLong(s.mois_effet) + " ?")) return;
-    lotsAgir(function () { return sb(ZCLIENT.from("lots_situations").delete().eq("id", s.id).select("id")).then(verifierTouche); },
-      function () { LOTS.sit = LOTS.sit.filter(function (y) { return y !== s; }); lotsJournalLocal("lots_situations", s, "delete", s); }).catch(function (e) { alert(lotsTexteErreur(e)); }); }); });
-  document.querySelectorAll("[data-lots-d]").forEach(function (tr) { tr.addEventListener("click", function () { choisir(tr.dataset.lotsD); }); });
-}
-function lotsTexteErreur(e) { var m = (e && (e.message || e.details)) || String(e); return /permission|row-level|policy/i.test(m) ? "Vous n’avez pas les droits pour cette résidence." : m; }
-function lotsJournalLocal(objet, x, action, avant) { LOTS.journal.unshift({ id: Date.now(), objet: objet, cle: String(x.id || x.code || ""), dossier: x.dossier || null, action: action, avant: avant || null, apres: action === "delete" ? null : x, par: socQui(), le: new Date().toISOString() }); }
-function lotsAgir(enBase, enLocal) {
-  var pr = enLigne() ? Promise.resolve().then(enBase) : Promise.resolve().then(enLocal);
-  return pr.then(lotsRecharger).then(function () { majContenu(); });
-}
-
-/* --- Saisie d'une situation --- */
-function lotsModale(d, s) {
-  var nouveau = !s, w = fenetre(), defaut = nouveau ? (w[w.length - 1] <= D.meta.dernier_mois_importe ? w[w.length - 1] : D.meta.dernier_mois_importe) : s.mois_effet;
-  var base = nouveau ? lotsEtatSource(d, defaut) : s.lignes;
-  var L = (base || []).map(function (l) { return Object.assign({}, l); });
-  if (!L.length) L.push({ typologie: (LOTS.typ.find(function (t) { return t.actif !== false; }) || {}).code || "", statut: "gestion", motif: null, nombre: 1 });
-  var m = document.createElement("div"); m.className = "modale"; m.id = "lots-modale";
-  m.innerHTML = '<div class="modale-boite" style="width:min(820px,96vw)" role="dialog" aria-modal="true" aria-labelledby="lots-mod-titre"><div class="modale-tete"><div><h2 id="lots-mod-titre">' + (nouveau ? "Nouvelle situation des lots" : "Modifier la situation") + " · " + esc(nomResidence(d)) +
-    '</h2><p>Décrivez tout le parc de lots à partir du mois choisi : il s’applique jusqu’à la situation suivante. Les lignes reprennent la situation en vigueur ; ne changez que ce qui a bougé.</p></div><button class="btn-petit" id="lots-mod-x" aria-label="Fermer">×</button></div>' +
-    '<div class="aj-actions" style="margin:12px 0"><label class="champ-aj"><span>À partir de</span><input type="month" id="lots-mois" value="' + esc(defaut) + '"' + (nouveau ? "" : " disabled") + '></label>' +
-    '<label class="champ-aj" style="flex:1"><span>Commentaire</span><input id="lots-com" maxlength="1000" value="' + esc(nouveau ? "" : s.commentaire || "") + '" placeholder="Ex. : rénovation de 6 T1"></label></div>' +
-    '<div class="defile"><table class="tab lots-saisie"><thead><tr><th>Typologie</th><th>Statut</th><th>Motif</th><th class="num">Nombre de lots</th><th></th></tr></thead><tbody id="lots-lignes"></tbody></table></div>' +
-    '<div class="aj-actions" style="margin-top:8px"><button class="btn-petit" id="lots-ajout">+ Ajouter une ligne</button><span class="legende" id="lots-total"></span></div>' +
-    '<div id="lots-err" class="lots-err" role="alert"></div><div class="aj-actions" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-ligne" id="lots-annuler">Annuler</button><button class="btn btn-principal" id="lots-ok">Enregistrer</button></div></div>';
-  document.body.appendChild(m);
-  var fermer = function () { m.remove(); };
-  var typOpts = function (v) { return LOTS.typ.filter(function (t) { return t.actif !== false || t.code === v; }).map(function (t) { return '<option value="' + esc(t.code) + '"' + (t.code === v ? " selected" : "") + ">" + esc(t.libelle) + "</option>"; }).join(""); };
-  var motOpts = function (st, v) { return '<option value="">—</option>' + LOTS.mot.filter(function (x) { return (x.actif !== false || x.code === v) && (x.statuts || []).indexOf(st) >= 0; }).map(function (x) { return '<option value="' + esc(x.code) + '"' + (x.code === v ? " selected" : "") + ">" + esc(x.libelle) + "</option>"; }).join(""); };
-  var dessiner = function () {
-    el("lots-lignes").innerHTML = L.map(function (l, i) {
-      return '<tr><td><select data-i="' + i + '" data-k="typologie" aria-label="Typologie">' + typOpts(l.typologie) + '</select></td><td><select data-i="' + i + '" data-k="statut" aria-label="Statut">' + LOTS_STATUTS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === l.statut ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") +
-        '</select></td><td><select data-i="' + i + '" data-k="motif" aria-label="Motif"' + (l.statut === "gestion" ? " disabled" : "") + ">" + (l.statut === "gestion" ? '<option value="">—</option>' : motOpts(l.statut, l.motif)) + '</select></td><td class="num"><input type="number" min="1" max="100000" step="1" data-i="' + i + '" data-k="nombre" value="' + esc(String(l.nombre)) + '" aria-label="Nombre de lots" style="width:110px;text-align:right"></td>' +
-        '<td><button class="btn-petit" data-suppr="' + i + '" aria-label="Retirer la ligne">×</button></td></tr>'; }).join("");
-    var t = { gestion: 0, ferme: 0, hors_gestion: 0 }; L.forEach(function (l) { if (t[l.statut] !== undefined && +l.nombre > 0) t[l.statut] += +l.nombre; });
-    el("lots-total").textContent = "Total " + (t.gestion + t.ferme + t.hors_gestion) + " lots : " + t.gestion + " en gestion, " + t.ferme + " fermé(s), " + t.hors_gestion + " hors gestion";
-    el("lots-lignes").querySelectorAll("[data-k]").forEach(function (x) { x.addEventListener("change", function () { var l = L[+x.dataset.i], k = x.dataset.k;
-      if (k === "nombre") l.nombre = x.value === "" ? NaN : +x.value; else if (k === "motif") l.motif = x.value || null; else { l[k] = x.value; if (k === "statut") { if (l.statut === "gestion") l.motif = null; else if (l.motif && !(LOTS.mot.find(function (y) { return y.code === l.motif; }) || { statuts: [] }).statuts.includes(l.statut)) l.motif = null; } }
-      dessiner(); }); });
-    el("lots-lignes").querySelectorAll("[data-suppr]").forEach(function (x) { x.addEventListener("click", function () { L.splice(+x.dataset.suppr, 1); dessiner(); }); });
-  };
-  dessiner();
-  el("lots-mod-x").addEventListener("click", fermer); el("lots-annuler").addEventListener("click", fermer);
-  el("lots-ajout").addEventListener("click", function () { L.push({ typologie: (LOTS.typ.find(function (t) { return t.actif !== false; }) || {}).code || "", statut: "ferme", motif: null, nombre: 1 }); dessiner(); });
-  if (nouveau) el("lots-mois").addEventListener("change", function () { var src = lotsEtatSource(d, el("lots-mois").value); if (src && src.length) { L = src.map(function (l) { return Object.assign({}, l); }); dessiner(); } });
-  el("lots-ok").addEventListener("click", function () {
-    var row = { dossier: d, mois_effet: nouveau ? el("lots-mois").value : s.mois_effet, commentaire: el("lots-com").value.trim(), lignes: L.map(function (l) { return { typologie: l.typologie, statut: l.statut, motif: l.statut === "gestion" ? null : l.motif || null, nombre: l.nombre }; }) };
-    var mot = {}; LOTS.mot.filter(function (x) { return x.actif !== false; }).forEach(function (x) { mot[x.code] = x.statuts || []; });
-    var err = lotsControler(row, LOTS.typ.filter(function (t) { return t.actif !== false; }).map(function (t) { return t.code; }), mot);
-    if (nouveau && LOTS.sit.some(function (x) { return x.dossier === d && x.mois_effet === row.mois_effet; })) err.push("Une situation existe déjà à partir de " + moisLong(row.mois_effet) + " : modifiez-la.");
-    if (err.length) { el("lots-err").innerHTML = err.map(esc).join("<br>"); return; }
-    el("lots-ok").disabled = true;
-    lotsAgir(function () { return nouveau ? sb(ZCLIENT.from("lots_situations").insert(row).select("id")).then(verifierTouche) : sb(ZCLIENT.from("lots_situations").update({ lignes: row.lignes, commentaire: row.commentaire }).eq("id", s.id).select("id")).then(verifierTouche); },
-      function () { var q = socQui(), le = new Date().toISOString();
-        if (nouveau) { var x = Object.assign({ id: LOTS.sit.reduce(function (a, y) { return Math.max(a, +y.id || 0); }, 0) + 1, cree_par: q, cree_le: le, modifie_par: q, modifie_le: le }, row); LOTS.sit.push(x); lotsJournalLocal("lots_situations", x, "insert"); }
-        else { var av = JSON.parse(JSON.stringify(s)); s.lignes = row.lignes; s.commentaire = row.commentaire; s.modifie_par = q; s.modifie_le = le; lotsJournalLocal("lots_situations", s, "update", av); } })
-      .then(fermer).catch(function (e) { el("lots-ok").disabled = false; el("lots-err").textContent = lotsTexteErreur(e); });
-  });
-}
-function lotsEtatSource(d, mois) { var s = null; lotsDe(d).forEach(function (x) { if (x.mois_effet <= mois) s = x; }); if (!s) { var a = lotsDe(d); s = a.length ? a[a.length - 1] : null; } return s ? s.lignes : null; }
-
-/* --- Typologies et motifs (administrateurs) --- */
-function lotsModaleListes() {
-  var T = LOTS.typ.map(function (x) { return Object.assign({}, x); }), M = LOTS.mot.map(function (x) { return Object.assign({}, x, { statuts: (x.statuts || []).slice() }); });
-  var m = document.createElement("div"); m.className = "modale"; m.id = "lots-listes-modale";
-  m.innerHTML = '<div class="modale-boite" style="width:min(820px,96vw)" role="dialog" aria-modal="true" aria-labelledby="lots-l-titre"><div class="modale-tete"><div><h2 id="lots-l-titre">Typologies et motifs</h2><p>Listes communes à toutes les résidences. Un code ne change plus une fois créé ; désactivez ce qui ne sert plus.</p></div><button class="btn-petit" id="lots-l-x" aria-label="Fermer">×</button></div>' +
-    '<h3 class="lots-h3">Typologies</h3><div class="defile"><table class="tab"><thead><tr><th>Code</th><th>Libellé</th><th class="num">Ordre</th><th>Active</th></tr></thead><tbody id="lots-l-typ"></tbody></table></div><button class="btn-petit" id="lots-l-typ-plus" style="margin-top:6px">+ Typologie</button>' +
-    '<h3 class="lots-h3">Motifs</h3><div class="defile"><table class="tab"><thead><tr><th>Code</th><th>Libellé</th><th>Pour les lots</th><th class="num">Ordre</th><th>Actif</th></tr></thead><tbody id="lots-l-mot"></tbody></table></div><button class="btn-petit" id="lots-l-mot-plus" style="margin-top:6px">+ Motif</button>' +
-    '<div id="lots-l-err" class="lots-err" role="alert"></div><div class="aj-actions" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-ligne" id="lots-l-annuler">Annuler</button><button class="btn btn-principal" id="lots-l-ok">Enregistrer</button></div></div>';
-  document.body.appendChild(m);
-  var fermer = function () { m.remove(); };
-  var champ = function (liste, i, k, v, attr) { return '<input data-l="' + liste + '" data-i="' + i + '" data-k="' + k + '" value="' + esc(v === undefined || v === null ? "" : String(v)) + '"' + (attr || "") + ">"; };
-  var dessiner = function () {
-    el("lots-l-typ").innerHTML = T.map(function (x, i) { return "<tr><td>" + (x._nouveau ? champ("T", i, "code", x.code, ' maxlength="20" style="width:110px" placeholder="T5"') : "<code>" + esc(x.code) + "</code>") + "</td><td>" + champ("T", i, "libelle", x.libelle, ' maxlength="60"') + '</td><td class="num">' + champ("T", i, "ordre", x.ordre, ' type="number" style="width:70px"') +
-      '</td><td><input type="checkbox" data-l="T" data-i="' + i + '" data-k="actif"' + (x.actif !== false ? " checked" : "") + ' aria-label="Active"></td></tr>'; }).join("");
-    el("lots-l-mot").innerHTML = M.map(function (x, i) { return "<tr><td>" + (x._nouveau ? champ("M", i, "code", x.code, ' maxlength="20" style="width:110px" placeholder="SINISTRE"') : "<code>" + esc(x.code) + "</code>") + "</td><td>" + champ("M", i, "libelle", x.libelle, ' maxlength="60"') + "</td><td>" +
-      [["ferme", "Fermés"], ["hors_gestion", "Hors gestion"]].map(function (s) { return '<label class="pr-coche"><input type="checkbox" data-l="M" data-i="' + i + '" data-st="' + s[0] + '"' + (x.statuts.indexOf(s[0]) >= 0 ? " checked" : "") + "> " + s[1] + "</label>"; }).join(" ") +
-      '</td><td class="num">' + champ("M", i, "ordre", x.ordre, ' type="number" style="width:70px"') + '</td><td><input type="checkbox" data-l="M" data-i="' + i + '" data-k="actif"' + (x.actif !== false ? " checked" : "") + ' aria-label="Actif"></td></tr>'; }).join("");
-    m.querySelectorAll("[data-l]").forEach(function (x) { x.addEventListener("change", function () { var o = (x.dataset.l === "T" ? T : M)[+x.dataset.i];
-      if (x.dataset.st) { o.statuts = o.statuts.filter(function (s) { return s !== x.dataset.st; }); if (x.checked) o.statuts.push(x.dataset.st); }
-      else if (x.dataset.k === "actif") o.actif = x.checked; else if (x.dataset.k === "ordre") o.ordre = +x.value; else if (x.dataset.k === "code") o.code = x.value.trim().toUpperCase(); else o[x.dataset.k] = x.value; }); });
-  };
-  dessiner();
-  el("lots-l-x").addEventListener("click", fermer); el("lots-l-annuler").addEventListener("click", fermer);
-  el("lots-l-typ-plus").addEventListener("click", function () { T.push({ code: "", libelle: "", ordre: (T.length + 1), actif: true, _nouveau: true }); dessiner(); });
-  el("lots-l-mot-plus").addEventListener("click", function () { M.push({ code: "", libelle: "", statuts: ["ferme"], ordre: (M.length + 1), actif: true, _nouveau: true }); dessiner(); });
-  el("lots-l-ok").addEventListener("click", function () {
-    var err = [], codesT = {}, codesM = {};
-    T.forEach(function (x, i) { if (!/^[A-Z0-9_-]{1,20}$/.test(x.code)) err.push("Typologie " + (i + 1) + " : code en lettres majuscules, chiffres, - ou _ (20 caractères au plus)."); if (!String(x.libelle || "").trim()) err.push("Typologie " + (i + 1) + " : libellé obligatoire."); if (codesT[x.code]) err.push("Typologie " + (i + 1) + " : code déjà utilisé."); codesT[x.code] = 1; });
-    M.forEach(function (x, i) { if (!/^[A-Z0-9_-]{1,20}$/.test(x.code)) err.push("Motif " + (i + 1) + " : code en lettres majuscules, chiffres, - ou _ (20 caractères au plus)."); if (!String(x.libelle || "").trim()) err.push("Motif " + (i + 1) + " : libellé obligatoire."); if (!x.statuts.length) err.push("Motif " + (i + 1) + " : cochez Fermés ou Hors gestion."); if (codesM[x.code]) err.push("Motif " + (i + 1) + " : code déjà utilisé."); codesM[x.code] = 1; });
-    if (err.length) { el("lots-l-err").innerHTML = err.map(esc).join("<br>"); return; }
-    var net = function (x, cles) { var o = {}; cles.forEach(function (k) { o[k] = k === "libelle" ? String(x[k]).trim() : x[k]; }); return o; };
-    var ops = [];
-    T.forEach(function (x) { var a = LOTS.typ.find(function (y) { return y.code === x.code; }), r = net(x, ["code", "libelle", "ordre", "actif"]);
-      if (!a) ops.push(["lots_typologies", "insert", r]); else if (a.libelle !== r.libelle || a.ordre !== r.ordre || (a.actif !== false) !== r.actif) ops.push(["lots_typologies", "update", r]); });
-    M.forEach(function (x) { var a = LOTS.mot.find(function (y) { return y.code === x.code; }), r = net(x, ["code", "libelle", "statuts", "ordre", "actif"]);
-      if (!a) ops.push(["lots_motifs", "insert", r]); else if (a.libelle !== r.libelle || a.ordre !== r.ordre || (a.actif !== false) !== r.actif || a.statuts.slice().sort().join() !== r.statuts.slice().sort().join()) ops.push(["lots_motifs", "update", r]); });
-    if (!ops.length) { fermer(); return; }
-    el("lots-l-ok").disabled = true;
-    lotsAgir(function () { return ops.reduce(function (pr, o) { return pr.then(function () { var q = ZCLIENT.from(o[0]); return sb(o[1] === "insert" ? q.insert(o[2]).select("code") : q.update(o[2]).eq("code", o[2].code).select("code")).then(verifierTouche); }); }, Promise.resolve()); },
-      function () { ops.forEach(function (o) { var liste = o[0] === "lots_typologies" ? LOTS.typ : LOTS.mot, a = liste.find(function (y) { return y.code === o[2].code; });
-        if (a) Object.assign(a, o[2]); else liste.push(Object.assign({}, o[2])); lotsJournalLocal(o[0], o[2], o[1]); }); })
-      .then(fermer).catch(function (e) { el("lots-l-ok").disabled = false; el("lots-l-err").textContent = lotsTexteErreur(e); });
-  });
-}
-
-/* --- Page Résidences et sociétés : le bloc des lots vient en tête --- */
-var l43Residence = PAGES.residence;
-PAGES.residence = function (p) {
-  l43Residence(p);
-  var t = document.querySelector("#contenu .titre-page");
-  if (t) { t.insertAdjacentHTML("afterend", lotsBlocHtml(p)); lotsBrancher(p); }
-};
-J0_MOTS.residence = "lots typologie chambres capacité fermés hors gestion fiche société";
-lotsCharger();
-
 appliquerMenu(menuReduit());
 
 demarrer();
@@ -11623,7 +11547,7 @@ function assemblerDonnees(commun, lignes, groupes, liens, profil) {
   ch.sort(function (a, b) { return a.residence.nom < b.residence.nom ? -1 : a.residence.nom > b.residence.nom ? 1 : 0; });
   X.residences = ch.map(function (c) { return c.residence; });
   X.finance = ch.filter(function (c) { return c.finance; }).map(function (c) { return c.finance; });
-  X.couverture = {}; X.imports = {}; X.sources = {}; X.tresorerie.dossiers = {};
+  X.couverture = {}; X.imports = {}; X.sources = {}; X.historiques = {}; X.tresorerie.dossiers = {};
   X.calcul.compta = {}; X.calcul.couverts = {}; X.calcul.exploitation = {}; X.ecritures = {};
   var comptes = {}, journaux = {}, nbEcr = 0, nbMes = 0;
   ch.forEach(function (c) {
@@ -11631,6 +11555,7 @@ function assemblerDonnees(commun, lignes, groupes, liens, profil) {
     X.couverture[d] = c.couverture;
     if (c.imports) X.imports[d] = c.imports;
     if (c.source) X.sources[d] = c.source;
+    if (c.historique) X.historiques[d] = c.historique; /* lot 44 : historique FEC repris (nombres de lignes) */
     X.tresorerie.dossiers[d] = c.tresorerie;
     X.ecritures[d] = c.ecritures || [];
     if (Object.keys(c.compta || {}).length) X.calcul.compta[d] = c.compta;
@@ -11761,22 +11686,11 @@ function appliquerBudget(X, r) {
   X.budget_parametres = r[10] || []; X.budget_notifications = r[11] || []; X.budget_journal = r[12] || [];
   X.lot41 = r[1] !== null && r[3] !== null && r[10] !== null;
 }
-/* Lot 43 : lots des résidences (null quand la migration 025 manque). */
-function lireLots(client) {
-  return Promise.all([lireOuNull(client.from("lots_typologies").select("*")), lireOuNull(client.from("lots_motifs").select("*")),
-    lireTout(function () { return client.from("lots_situations").select("*").order("id"); }, true),
-    lireFacultatif(client.from("lots_journal").select("*").order("id", { ascending: false }).limit(300))]);
-}
-function appliquerLots(X, r) {
-  r = r || [null, null, null, []];
-  X.lot43 = r[0] !== null && r[1] !== null && r[2] !== null;
-  X.lots_typologies = r[0] || []; X.lots_motifs = r[1] || []; X.lots_situations = r[2] || []; X.lots_journal = r[3] || [];
-}
 /* Démarrage avec un client de base déjà connecté et le profil de la personne. Appelé par demarrerEnLigne ;
    les tests l'appellent avec un client simulé. */
 function demarrerAvecClient(client, profil) {
   ecranDemarrage("Chargement des données…", "Lecture des résidences de votre parc.");
-  return Promise.all([chargerDonnees(client), lireBudget(client).catch(function () { return null; }), lireLots(client).catch(function () { return null; })]).then(function (rr) {
+  return Promise.all([chargerDonnees(client), lireBudget(client).catch(function () { return null; })]).then(function (rr) {
     var x = rr[0];
     if (!x.commun) return ecranDemarrage("Données pas encore publiées", "Les chiffres sont calculés et publiés automatiquement par GitHub Actions (onglet Actions du dépôt, « Tests et publication »). Relancez la publication, puis rechargez cette page.", ["espace.html", "Mon espace"]);
     if (!x.lignes.length) return ecranDemarrage("Aucune résidence dans votre parc", "Aucune résidence n’est encore attribuée à votre compte, ou ses chiffres n’ont pas été publiés. Un administrateur peut vous attribuer des résidences ou un groupe dans Administration.", ["espace.html", "Mon espace"]);
@@ -11799,7 +11713,6 @@ function demarrerAvecClient(client, profil) {
     D.loyers_parametres = L39.parametres || []; D.loyers_hypotheses = L39.hypotheses || []; D.loyers_paliers = L39.paliers || []; D.loyers_officiel = L39.officiel || [];
     D.loyers_residences = L39.residences || []; D.loyers_negociations = L39.negociations || []; D.loyers_suivi = L39.suivi || []; D.loyers_habilitations = L39.habilitations || []; D.loyers_journal = L39.journal || [];
     if (rr[1]) appliquerBudget(D, rr[1]); else D.lot41 = false;
-    appliquerLots(D, rr[2]);
     lancerApplication();
     ZCLIENT = client;
     var e = document.getElementById("ecran-demarrage"); if (e) e.classList.remove("visible");

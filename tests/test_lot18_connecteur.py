@@ -242,7 +242,8 @@ def test_residence_de_test_publiee(avec_et_sans):
     (commun, par), _ = avec_et_sans
     assert "PENNY-TEST" in par
     c = par["PENNY-TEST"]
-    assert c["residence"]["code"] == "RES-TEST" and c["nb_ecritures"] == 10
+    # Lot 44 : plus de coupure au premier mois de la démonstration : les 2 lignes antérieures à octobre 2025 sont reprises
+    assert c["residence"]["code"] == "RES-TEST" and c["nb_ecritures"] == 12
     assert c["source"]["mode"] == "tous" and c["source"]["libelle_mode"] == "Écritures validées et brouillard"
     assert c["source"]["comptes_provisoires"] == ["622"]  # 6226000 : seul compte de charge non couvert
     assert c["finance"]["statut"] == "publié"
@@ -256,6 +257,22 @@ def test_residences_de_demonstration_inchangees(avec_et_sans):
         sans = json.loads(json.dumps(contenu))
         for x in (avec, sans):
             x["finance"].pop("publication", None)
+        # Lot 44 : la frise commune commence plus tôt avec l'historique du dossier de test ; les mois ajoutés sont
+        # vides pour la démonstration (couverture absente, soldes inconnus : None, jamais zéro).
+        ajoutes = set(avec["couverture"]) - set(sans["couverture"])
+        assert ajoutes and all(m < min(sans["couverture"]) for m in ajoutes)
+        assert all(not avec["couverture"][m]["compta"] for m in ajoutes)
+        for m in ajoutes:
+            del avec["couverture"][m]
+        t = avec["tresorerie"]
+        for cle in ("position", "bilan", "creances", "dettes"):
+            assert all(t[cle].pop(m) is None for m in ajoutes if m in t[cle])
+        for serie in t["banques"].values():
+            assert all(serie.pop(m) is None for m in ajoutes if m in serie)
+        for cle in ("creances", "dettes"):
+            for v in t[cle].values():
+                for m in ajoutes:
+                    (v or {}).get("hist", {}).pop(m, None)
         assert avec == sans, d
 
 

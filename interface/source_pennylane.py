@@ -1,4 +1,5 @@
 """Lot 18 (décision 0011) : jeu de données = démonstration + dossier Pennylane de test.
+Lot 44 (décision 0035) : + historique repris par FEC, + liste complète des exercices (exercices_tous.csv).
 
 Le moteur lit un dossier de fichiers (configuration.xlsx, ecritures.csv, exercices.csv, mesures.csv).
 Ce module en fabrique une copie TEMPORAIRE (jamais dans le dépôt) : les fichiers de démonstration
@@ -10,19 +11,22 @@ Garde-fous :
 - les huit résidences de démonstration gardent leurs écritures et leur classement : une rubrique
   provisoire ne couvre qu'un préfixe qu'aucune rubrique existante ne couvre déjà pour ces comptes, donc
   aucun compte de démonstration ne change de rubrique (règle du préfixe le plus long) ;
-- les écritures du dossier de test antérieures au premier mois de la démonstration ne sont pas reprises
-  (la frise du site, la trésorerie et les dates d'effet des rubriques commencent là) ; elles sont comptées
-  dans le rapport ;
+- lot 44 : tout l'historique lu est repris (plus de coupure au premier mois de la démonstration) ; les
+  rubriques provisoires sont en vigueur depuis 2000, comme celles de la démonstration ;
+- lot 44 : l'historique FEC passe après la source principale (zenitude/connecteurs/historique.py) ;
 - rien n'est écrit hors du dossier temporaire.
 """
 import csv
 import os
 import shutil
+import sys
 from datetime import date, datetime
 
 import openpyxl
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if RACINE not in sys.path:
+    sys.path.insert(0, RACINE)
 PCG_REFERENCE = os.path.join(RACINE, "config_modele", "pcg_reference.csv")
 
 DOSSIER_TEST = "PENNY-TEST"
@@ -40,7 +44,8 @@ FICHE_TEST = {
     "Statut": "actif",
     "Dossier à créer (oui / non)": "oui",
 }
-DATE_EFFET_PROVISOIRE = datetime(2025, 1, 1)
+DATE_EFFET_PROVISOIRE = datetime(2000, 1, 1)
+COLONNES_EXERCICES_TOUS = ["dossier", "debut", "fin", "duree_mois", "cloture", "origine"]
 
 
 def _lire_csv(chemin):
@@ -157,27 +162,74 @@ def _ecrire_ligne(ws, ligne, col, valeurs):
             ws.cell(row=ligne, column=col[nom], value=v)
 
 
-def assembler(demo, dest, lignes_test, exercice_test):
-    """Écrit dans dest la démonstration + le dossier de test. Renvoie la liste des préfixes provisoires."""
+def _duree(debut, fin):
+    a, b = str(debut), str(fin)
+    return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7]) + 1
+
+
+def lire_exercices_tous(demo):
+    """{dossier: [{debut, fin, cloture, origine}]} : exercices_tous.csv, sinon exercices.csv (un par dossier)."""
+    chemin = os.path.join(demo, "exercices_tous.csv")
+    out = {}
+    if os.path.exists(chemin):
+        for r in _lire_csv(chemin):
+            out.setdefault(r["dossier"], []).append({"debut": r["debut"], "fin": r["fin"],
+                                                     "cloture": str(r.get("cloture") or "").strip().lower() in ("oui", "true", "1"),
+                                                     "origine": (r.get("origine") or "demonstration").strip()})
+        return out
+    for r in _lire_csv(os.path.join(demo, "exercices.csv")):
+        out.setdefault(r["dossier"], []).append({"debut": r["debut"], "fin": r["fin"], "cloture": False, "origine": "demonstration"})
+    return out
+
+
+def ecrire_exercices_tous(chemin, exercices):
+    lignes = [{"dossier": d, "debut": e["debut"], "fin": e["fin"], "duree_mois": _duree(e["debut"], e["fin"]),
+               "cloture": "oui" if e.get("cloture") else "non", "origine": e.get("origine") or ""}
+              for d in sorted(exercices) for e in sorted(exercices[d], key=lambda x: str(x["debut"]))]
+    _ecrire_csv(chemin, COLONNES_EXERCICES_TOUS, lignes)
+
+
+def assembler(demo, dest, lignes_test=(), exercice_test=None, exercices_test=None, historiques=(), rapport=None):
+    """Écrit dans dest la démonstration + le dossier de test + l'historique FEC. Renvoie la liste des préfixes
+    provisoires.
+
+    exercices_test : tous les exercices Pennylane du dossier de test [{debut, fin, cloture}] (lot 44) ;
+    historiques : [{dossier, debut, fin, lignes, ref}] repris par FEC (lot 44) ; rapport : dict complété avec le
+    résultat de la fusion par dossier (lignes reprises et écartées, sans montant).
+    """
+    from zenitude.connecteurs import historique
     os.makedirs(dest, exist_ok=True)
     for nom in ("mesures.csv",):
         shutil.copyfile(os.path.join(demo, nom), os.path.join(dest, nom))
+    if os.path.exists(os.path.join(demo, "arretes.csv")):
+        shutil.copyfile(os.path.join(demo, "arretes.csv"), os.path.join(dest, "arretes.csv"))
 
     ecritures = _lire_csv(os.path.join(demo, "ecritures.csv"))
     colonnes = list(ecritures[0].keys()) if ecritures else []
-    _ecrire_csv(os.path.join(dest, "ecritures.csv"), colonnes, ecritures + list(lignes_test))
     exercices = _lire_csv(os.path.join(demo, "exercices.csv"))
-    _ecrire_csv(os.path.join(dest, "exercices.csv"), ["dossier", "debut", "fin", "duree_mois"],
-                exercices + [exercice_test])
+    tous = lire_exercices_tous(demo)
+    if exercice_test:
+        exercices = exercices + [exercice_test]
+        liste = exercices_test or [{"debut": exercice_test["debut"], "fin": exercice_test["fin"], "cloture": False}]
+        tous[DOSSIER_TEST] = [dict(e, origine="pennylane") for e in liste]
+    lignes, tous, fusion = historique.fusionner(ecritures + list(lignes_test), tous, list(historiques))
+    if rapport is not None:
+        rapport.update(fusion)
+    _ecrire_csv(os.path.join(dest, "ecritures.csv"), colonnes, lignes)
+    _ecrire_csv(os.path.join(dest, "exercices.csv"), ["dossier", "debut", "fin", "duree_mois"], exercices)
+    ecrire_exercices_tous(os.path.join(dest, "exercices_tous.csv"), tous)
 
     wb = openpyxl.load_workbook(os.path.join(demo, "configuration.xlsx"))
-    ws = wb["Referentiel"]
-    l0, col = _entetes(ws)
-    _ecrire_ligne(ws, _premiere_ligne_libre(ws, l0), col, FICHE_TEST)
+    if exercice_test:
+        ws = wb["Referentiel"]
+        l0, col = _entetes(ws)
+        _ecrire_ligne(ws, _premiere_ligne_libre(ws, l0), col, FICHE_TEST)
 
     ws = wb["Rubriques"]
     l0, col = _entetes(ws)
     comptes = {x["compte"] for x in lignes_test}
+    for h in historiques:
+        comptes |= {x["compte"] for x in h["lignes"]}
     nouvelles = classement_provisoire(comptes, _prefixes_existants(ws, l0, col))
     for rub in nouvelles:
         _ecrire_ligne(ws, _premiere_ligne_libre(ws, l0), col, rub)

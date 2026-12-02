@@ -20,19 +20,24 @@ def ex(*couples):
 
 
 def test_regle_exercices_civils_decales_et_premier_exercice():
+    """Lot 44 (décision 0035) : début de N-1, SANS date de fin (exercices suivants repris dès leur ouverture)."""
+    S = pl.SANS_LIMITE
     civils = ex(("2024-01-01", "2024-12-31"), ("2025-01-01", "2025-12-31"), ("2026-01-01", "2026-12-31"))
     p, e = pl.periode_regle(civils, date(2026, 11, 25))
-    assert p == (date(2025, 1, 1), date(2026, 12, 31)) and e == {"N-1": ["2025-01-01", "2025-12-31"], "N": ["2026-01-01", "2026-12-31"]}
+    assert p == (date(2025, 1, 1), S) and e == {"N-1": ["2025-01-01", "2025-12-31"], "N": ["2026-01-01", "2026-12-31"]}
     decales = ex(("2024-10-01", "2025-09-30"), ("2025-10-01", "2026-09-30"), ("2026-10-01", "2027-09-30"))
-    assert pl.periode_regle(decales, date(2026, 11, 25))[0] == (date(2025, 10, 1), date(2027, 9, 30))
+    assert pl.periode_regle(decales, date(2026, 11, 25))[0] == (date(2025, 10, 1), S)
     # Exercice de neuf mois avant N : repris tel quel (jamais supposé de douze mois)
     court = ex(("2025-04-01", "2025-12-31"), ("2026-01-01", "2026-12-31"))
-    assert pl.periode_regle(court, date(2026, 6, 1))[0] == (date(2025, 4, 1), date(2026, 12, 31))
+    assert pl.periode_regle(court, date(2026, 6, 1))[0] == (date(2025, 4, 1), S)
     # Premier exercice du dossier : N seul
     p, e = pl.periode_regle(ex(("2026-01-01", "2026-12-31")), date(2026, 11, 25))
-    assert p == (date(2026, 1, 1), date(2026, 12, 31)) and e["N-1"] is None
+    assert p == (date(2026, 1, 1), S) and e["N-1"] is None
     # Exercice N pas encore ouvert dans Pennylane : le plus récent commencé fait office de N
-    assert pl.periode_regle(civils, date(2027, 2, 1))[0] == (date(2025, 1, 1), date(2026, 12, 31))
+    assert pl.periode_regle(civils, date(2027, 2, 1))[0] == (date(2025, 1, 1), S)
+    # 2029 : rien à changer dans le logiciel, l'exercice suivant est repris dès que Pennylane l'ouvre
+    futurs = ex(("2027-10-01", "2028-09-30"), ("2028-10-01", "2029-09-30"), ("2029-10-01", "2030-09-30"))
+    assert pl.periode_regle(futurs, date(2029, 3, 1))[0] == (date(2027, 10, 1), S)
 
 
 def serveur():
@@ -56,7 +61,9 @@ def lire(s, **kw):
 
 def test_extraction_avec_la_regle():
     lignes, _, r = lire(serveur(), regle=pl.REGLE_N1_N)
-    assert r["regle"] == "n1_n" and r["periode"] == ["2025-01-01", "2026-12-31"]
+    assert r["regle"] == "n1_n" and r["periode"] == ["2025-01-01", "9999-12-31"]
+    assert [x["debut"] for x in r["exercices_liste"]] == ["2024-01-01", "2025-01-01", "2026-01-01"]  # lot 44 : tous
+    assert r["exercices_liste"][0]["cloture"] is True and r["exercices_liste"][-1]["cloture"] is False
     assert r["exercices_importes"] == {"N-1": ["2025-01-01", "2025-12-31"], "N": ["2026-01-01", "2026-12-31"]}
     dates = {x["date"] for x in lignes}
     assert "2025-03-01" in dates and "2026-12-15" in dates and "2024-06-01" not in dates  # N-1 oui, N-2 non

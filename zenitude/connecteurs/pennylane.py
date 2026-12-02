@@ -293,19 +293,28 @@ def choisir_exercice(exercices, aujourdhui):
     return max(commences or exercices, key=lambda e: e[0])
 
 
-# Lot 22 (décision 0016) : règle de période d'import. Exercice précédent complet (N-1) + exercice en cours (N),
-# jusqu'à la fin de N : les écritures passées d'avance (mois futurs de N) sont reprises et comptées à part.
+# Lot 22 (décision 0016), modifié au lot 44 (décision 0035) : règle de période d'import. Début de l'exercice
+# précédent (N-1), SANS date de fin : les exercices suivants (N+1, N+2...) et les écritures passées d'avance sont
+# repris dès que Pennylane les contient, sans aucune date à changer dans le logiciel (2029, 2030...).
 REGLE_N1_N = "n1_n"
+SANS_LIMITE = date(9999, 12, 31)
 
 
 def periode_regle(exercices, aujourdhui):
-    """(début de N-1, fin de N) d'après les exercices réels du dossier ; sans exercice précédent : (début de N, fin
-    de N). N = exercice qui contient la date du jour (choisir_exercice). Renvoie aussi les exercices retenus."""
+    """(début de N-1, sans limite) d'après les exercices réels du dossier ; sans exercice précédent : (début de N,
+    sans limite). N = exercice qui contient la date du jour (choisir_exercice). Renvoie aussi les exercices retenus."""
     n = choisir_exercice(exercices, aujourdhui)
     precedents = [e for e in exercices if e[1] < n[0]]
     n1 = max(precedents, key=lambda e: e[0]) if precedents else None
-    return (n1[0] if n1 else n[0], n[1]), {"N-1": [n1[0].isoformat(), n1[1].isoformat()] if n1 else None,
-                                            "N": [n[0].isoformat(), n[1].isoformat()]}
+    return (n1[0] if n1 else n[0], SANS_LIMITE), {"N-1": [n1[0].isoformat(), n1[1].isoformat()] if n1 else None,
+                                                  "N": [n[0].isoformat(), n[1].isoformat()]}
+
+
+def _cloture(fy):
+    """Exercice clôturé dans Pennylane (champ closed, ou status closed / locked)."""
+    if isinstance(fy.get("closed"), bool):
+        return fy["closed"]
+    return str(fy.get("status") or "").strip().lower() in ("closed", "locked", "cloture", "clôturé")
 
 
 def _filtres_dates(debut, fin):
@@ -569,15 +578,19 @@ def extraire(client, dossier, mode="valides", depuis=None, aujourdhui=None, peri
     rapport = {"dossier": dossier, "mode": mode, "libelle_mode": LIBELLES_MODES[mode]}
 
     # Exercices réels
-    exercices = []
+    exercices, clotures = [], {}
     for fy in client.lister("/fiscal_years"):
         d, f = _date(fy.get("start")), _date(fy.get("finish"))
         if d and f and d <= f:
             exercices.append((d, f))
+            clotures[(d, f)] = _cloture(fy)
     if not exercices:
         raise ErreurPennylane("aucun exercice lisible dans le dossier")
     exercices.sort()
     rapport["exercices"] = len(exercices)
+    # Lot 44 : tous les exercices du dossier (dates et clôture), pas seulement l'exercice retenu
+    rapport["exercices_liste"] = [{"debut": d.isoformat(), "fin": f.isoformat(), "cloture": clotures.get((d, f), False)}
+                                  for d, f in exercices]
     if periode is None and regle == REGLE_N1_N:
         periode, rapport["exercices_importes"] = periode_regle(exercices, aujourdhui)
         rapport["regle"] = REGLE_N1_N

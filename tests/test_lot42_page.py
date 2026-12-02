@@ -1,7 +1,6 @@
 """Lot 42 (J0 du cahier des charges) dans un vrai navigateur, données fictives : menu par usage, accueil,
 mes saisies, recherche globale, renvois cliquables, période repliée, cartes KPI comparées, feux lisibles
 sans la couleur, contrastes et tailles de texte. Ignorés si Playwright est absent."""
-import os
 import pathlib
 import re
 import sys
@@ -88,7 +87,7 @@ def test_mes_saisies_et_renvois(site):
     pg, err = ouvrir(site, "GROUPE")
     pg.evaluate("allerA('saisies', 'saisies')")
     txt = pg.inner_text("#contenu")
-    assert "Mes saisies" in txt and "Comptabilité complète" in txt and "Par résidence" in txt
+    assert "Mes saisies" in txt and "Comptabilité importée" in txt and "Par résidence" in txt
     assert pg.locator("table.j0-saisies tbody tr").count() == len(pg.evaluate("perimetre('GROUPE').dossiers"))
     # Un bouton « Ouvrir » change de résidence et ouvre l'écran où corriger.
     b = pg.locator("table.j0-saisies [data-aller-d]").first
@@ -97,7 +96,7 @@ def test_mes_saisies_et_renvois(site):
     assert pg.evaluate("etat.perim") == d and pg.evaluate("etat.page") == cible
     # Le compteur du menu reprend le nombre de saisies en attente.
     pg.evaluate("allerA('saisies', 'saisies')")
-    n = pg.evaluate("j0Saisies(perimetre(etat.perim), j0Periode()).aFaire")
+    n = pg.evaluate("j0Saisies(perimetre(etat.perim), j0MoisAnalyse()).aFaire")
     assert pg.inner_text("#j0-nb-saisies") == (str(n) if n else "")
     # Renvoi : le message « Export bloqué » porte un bouton vers Paramètres KPI.
     pg.evaluate("choisir('DEMO-2006'); allerA('administrer', 'externes')")
@@ -126,16 +125,16 @@ def test_recherche_globale(site):
     assert pg.evaluate("etat.page") == "tr_position" and not err
 
 
-def test_raccourci_cumul_de_l_exercice(site):
-    # Lot 43 : la réglette reste toujours ouverte (plus de repli).
+def test_periode_repliee_et_cumul_de_l_exercice(site):
     pg, err = ouvrir(site)
     pg.evaluate("allerA('piloter', 'synthese')")
-    assert pg.is_visible(".reg-piste")
+    assert not pg.is_visible(".reg-piste")
     libs = pg.locator("#reg-rac button[data-r]").all_inner_texts()
     assert libs[0] == "Dernier mois" and "Cumul de l’exercice" in libs
-    pg.click("#reg-rac button:has-text('Cumul de l’exercice')")
-    x = pg.evaluate("exerciceActif(perimetre(etat.perim))")
-    assert pg.evaluate("etat.lo") == x["lo"] and not err
+    pg.click("#j0-perso")
+    assert pg.is_visible(".reg-piste")
+    pg.click("#j0-perso")
+    assert not pg.is_visible(".reg-piste") and not err
 
 
 def test_cartes_kpi_comparees_a_n1(site):
@@ -184,10 +183,10 @@ def test_contrastes_et_tailles_de_texte():
     assert not petites, petites[:3]
 
 
-def test_dernier_mois_parametrable():
-    assert generer_site.dernier_mois_importe({}) == generer_site.DEMO_DERNIER_MOIS
-    assert generer_site.dernier_mois_importe({"ZENITUDE_DERNIER_MOIS": "2027-03"}) == "2027-03"
-    with pytest.raises(ValueError):
-        generer_site.dernier_mois_importe({"ZENITUDE_DERNIER_MOIS": "2027-13"})
-    assert "ANNEE = 2026" not in (RACINE / "interface" / "generer_site.py").read_text(encoding="utf-8")
-    assert os.environ.get("ZENITUDE_DERNIER_MOIS") is None or generer_site.DERNIER_MOIS_IMPORTE == os.environ["ZENITUDE_DERNIER_MOIS"]
+def test_dernier_mois_sans_date_figee():
+    """Lot 44 (décision 0035) : plus de variable ZENITUDE_DERNIER_MOIS ni de date écrite dans le code ; le dernier
+    mois arrêté est calculé par société (tests détaillés : tests/test_lot44.py)."""
+    texte = (RACINE / "interface" / "generer_site.py").read_text(encoding="utf-8")
+    assert "ANNEE = 2026" not in texte and "DEMO_DERNIER_MOIS" not in texte and "ZENITUDE_DERNIER_MOIS" not in texte
+    for wf in (RACINE / ".github" / "workflows").glob("*.yml"):
+        assert "ZENITUDE_DERNIER_MOIS" not in wf.read_text(encoding="utf-8"), wf.name

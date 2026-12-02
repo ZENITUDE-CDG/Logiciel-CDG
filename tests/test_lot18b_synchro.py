@@ -42,6 +42,8 @@ class FausseBase:
             return self.params
         if methode == "GET" and chemin.startswith("lettrages_pennylane"):
             return []
+        if methode == "GET" and chemin.startswith("historique_fec"):
+            return getattr(self, "fec", [])  # lot 44 : historique repris par FEC
         if chemin.startswith("pennylane_"):
             self.magasin = getattr(self, "magasin", []) + [(methode, chemin.split("?")[0])]
             return [] if methode == "GET" else None
@@ -121,8 +123,12 @@ def test_parametres_pour_la_publication_automatique(env):
                                "masquer_brouillard": False}])
     mp.setattr(pub, "requete", base)
     assert pub.main([]) == 0
-    # Lot 22 : les mois enregistrés au lot 18b ne servent plus ; la règle N-1 + N s'applique (le mode reste lu)
-    assert appels == [{"mode": "tous", "periode": None}] and mp.regles == ["n1_n"]
+    # Lot 44 (décision 0035) : sans demande, les mois de la dernière synchronisation enregistrés dans
+    # parametres_import sont repris (jamais un historique déjà importé perdu) ; fin vide = sans limite.
+    from datetime import date
+    assert appels == [{"mode": "tous", "periode": (date(2026, 2, 1), date(9999, 12, 31))}] and mp.regles == [None]
+    base.params = [{"dossier": "PENNY-TEST", "mois_debut": None, "mois_fin": None, "masquer_brouillard": False}]
+    assert pub.main([]) == 0 and appels[-1]["periode"] is None and mp.regles[-1] == "n1_n"  # sans mois : la règle
     mp.setenv("PENNYLANE_MODE", "valides")  # choix au lancement manuel : prime sur la base
     assert pub.main([]) == 0 and appels[-1]["mode"] == "valides"
 

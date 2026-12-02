@@ -5,13 +5,13 @@
 
 -- ===================== scripts/reinitialiser_base_test.sql =====================
 -- Remise à zéro de la BASE DE TEST Supabase (données fictives uniquement).
--- Supprime les tableaux et fonctions des lots 12 à 43, y compris ceux d'une version précédente.
+-- Supprime les tableaux et fonctions des lots 12 à 39, y compris ceux d'une version précédente.
 -- Ne jamais exécuter sur une base contenant des données réelles.
 
-DROP TABLE IF EXISTS lots_journal, lots_situations, lots_motifs, lots_typologies, loyers_journal, loyers_habilitations, loyers_suivi, loyers_negociations, loyers_officiel, loyers_paliers, loyers_hypotheses, loyers_residences, loyers_parametres, prompts_utilisations, societes_journal, residence_identifiants, classements, ecarts_journal, ecarts_suivi, analyse_parametres, dsn_postes, dsn_journal, dsn_mois, dsn_etablissements, paquets_claude, missions_versions, missions_claude, virements_suivis, tresorerie_previsions, compta_journal, fees_clotures, ca_regles, fees_regles, fees_rubriques, residence_modele, kpi_journal, kpi_catalogue, kpi_modeles, connexions_pennylane, cle_jetons, depots_kpi, kpi_mois, pennylane_magasin, pennylane_etat, pennylane_ecritures, pennylane_lignes, lettrages_pennylane, synchronisations, parametres_import, mesures_importees, comptes_bancaires, lissages, ajustements, comptes_simules, donnees_residences, donnees_communes,
+DROP TABLE IF EXISTS historique_fec_morceaux, historique_fec, loyers_journal, loyers_habilitations, loyers_suivi, loyers_negociations, loyers_officiel, loyers_paliers, loyers_hypotheses, loyers_residences, loyers_parametres, prompts_utilisations, societes_journal, residence_identifiants, classements, ecarts_journal, ecarts_suivi, analyse_parametres, dsn_postes, dsn_journal, dsn_mois, dsn_etablissements, paquets_claude, missions_versions, missions_claude, virements_suivis, tresorerie_previsions, compta_journal, fees_clotures, ca_regles, fees_regles, fees_rubriques, residence_modele, kpi_journal, kpi_catalogue, kpi_modeles, connexions_pennylane, cle_jetons, depots_kpi, kpi_mois, pennylane_magasin, pennylane_etat, pennylane_ecritures, pennylane_lignes, lettrages_pennylane, synchronisations, parametres_import, mesures_importees, comptes_bancaires, lissages, ajustements, comptes_simules, donnees_residences, donnees_communes,
   parcs, residence_groupe, groupes, residences, profils CASCADE;
 
-DROP FUNCTION IF EXISTS journal_lots(), trace_lots(), controle_lots_liste(), controle_lots_situation(), loyers_importer(jsonb), loyers_valider_negociation(bigint, bigint, boolean, text), journal_loyers(), controle_loyers_suivi(), controle_loyers_negociation(), controle_loyers_officiel(), controle_loyers_hypothese(), controle_loyers_palier(), trace_loyers(), saisit_loyers(text), negocie_loyers(), trace_societe(), trace_auteur(), garde_groupe_parc(), controle_classement_exclusif(), controle_groupe_classement(), journal_societes(), trace_ecart_suivi(), journal_ecart_suivi(), trace_analyse_parametres(), trace_dsn_poste(), trace_dsn_etablissement(), suivre_dsn_etablissement(), trace_dsn_mois(), journal_dsn_mois(), trace_mission_claude(), trace_paquet_claude(), controle_fees_rubrique(), trace_compta(), garde_cloture(), trace_virement(), journal_compta(), controle_kpi_catalogue(), journal_kpi_catalogue(), trace_residence_modele(), controle_signe_mesure(), trace_connexion_pennylane(), trace_cle_jetons(), trace_kpi(), garde_code_mews(), trace_lettrage(), trace_parametres_import(), trace_import(), gere_ajustement(boolean, text[]), voit_ajustement(boolean, text[]),
+DROP FUNCTION IF EXISTS fec_deposer(text, date, date, text, text, bigint, jsonb, text[], boolean), fec_retirer(bigint), loyers_importer(jsonb), loyers_valider_negociation(bigint, bigint, boolean, text), journal_loyers(), controle_loyers_suivi(), controle_loyers_negociation(), controle_loyers_officiel(), controle_loyers_hypothese(), controle_loyers_palier(), trace_loyers(), saisit_loyers(text), negocie_loyers(), trace_societe(), trace_auteur(), garde_groupe_parc(), controle_classement_exclusif(), controle_groupe_classement(), journal_societes(), trace_ecart_suivi(), journal_ecart_suivi(), trace_analyse_parametres(), trace_dsn_poste(), trace_dsn_etablissement(), suivre_dsn_etablissement(), trace_dsn_mois(), journal_dsn_mois(), trace_mission_claude(), trace_paquet_claude(), controle_fees_rubrique(), trace_compta(), garde_cloture(), trace_virement(), journal_compta(), controle_kpi_catalogue(), journal_kpi_catalogue(), trace_residence_modele(), controle_signe_mesure(), trace_connexion_pennylane(), trace_cle_jetons(), trace_kpi(), garde_code_mews(), trace_lettrage(), trace_parametres_import(), trace_import(), gere_ajustement(boolean, text[]), voit_ajustement(boolean, text[]),
   modifie_dossier(text), voit_dossier(text), ajustements_trace(),
   voit_groupe(text), voit_residence(text), modifie_residence(text),
   est_administrateur(), role_courant(), email_courant(), utilisateur_courant() CASCADE;
@@ -3706,207 +3706,110 @@ GRANT EXECUTE ON FUNCTION budget_ouvrir(bigint, text, text, integer, jsonb, json
 GRANT EXECUTE ON FUNCTION budget_etape(bigint, text, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION budget_blocs_manquants(bigint) TO authenticated;
 
--- ===================== migrations/025_lots.sql =====================
--- Migration 025 : lots des résidences (lot 43, décision 0035, règles docs/lots.md).
--- SQL standard PostgreSQL, rejouable. S'ajoute aux migrations 001 à 024 sans remise à zéro.
+-- ===================== migrations/025_historique_fec.sql =====================
+-- Migration 025 : historique repris par FEC (lot 44, décision 0035). SQL standard PostgreSQL, rejouable.
+-- S'ajoute aux migrations 001 à 024 sans remise à zéro.
 --
--- lots_typologies : liste des typologies (studio, T1…), créée et modifiée par les administrateurs. Un code
---                   ne change jamais ; une typologie se désactive (jamais supprimée si elle a servi).
--- lots_motifs     : motifs de fermeture ou de sortie de gestion (travaux, fin de bail…), statuts autorisés,
---                   gérés par les administrateurs, désactivables.
--- lots_situations : à partir d'un mois (mois d'effet), parc complet de lots d'une résidence : lignes
---                   [typologie, statut (gestion, ferme, hors_gestion), motif, nombre]. Une situation par
---                   résidence et par mois d'effet ; elle vaut jusqu'à la situation suivante.
--- lots_journal    : toute création, modification ou suppression, écrite par la base.
+-- Une société arrivée dans Pennylane en 2025 a souvent des exercices antérieurs dans un autre logiciel. Ils sont
+-- repris par leur fichier des écritures comptables (FEC), le format normalisé que tout logiciel exporte.
 --
--- Droits : lecture selon le parc (voit_dossier) ; listes lisibles par toute personne active.
--- Saisie des situations : administrateur ou collaborateur sur son parc (modifie_dossier). Suppression :
--- administrateur. Listes : administrateurs.
+-- historique_fec          : un dépôt = un exercice d'une société (dates confirmées par l'administrateur), le nom du
+--                           fichier, son empreinte SHA-256 et un résumé sans montant (lignes, écritures, contrôles).
+--                           Lecture selon le parc ; dépôt et retrait : administrateurs, par les fonctions ci-dessous.
+--                           Un dépôt n'est jamais modifié : un nouveau fichier pour le même exercice retire l'ancien
+--                           (statut « retiré », qui et quand), l'historique des dépôts reste lisible.
+-- historique_fec_morceaux : le fichier d'origine, compressé (gzip) puis découpé en morceaux de texte. Aucun accès
+--                           depuis la page en lecture : seul GitHub Actions le lit (clé secrète) pour le calcul.
+-- Phase test (invariant 8) : dépôt refusé sur une société marquée réelle (residences.fictif = false).
 
-CREATE TABLE IF NOT EXISTS lots_typologies (
-    code        text PRIMARY KEY CHECK (code ~ '^[A-Z0-9_-]{1,20}$'),
-    libelle     text NOT NULL CHECK (length(btrim(libelle)) BETWEEN 1 AND 60),
-    ordre       integer NOT NULL DEFAULT 100 CHECK (ordre BETWEEN 0 AND 10000),
-    actif       boolean NOT NULL DEFAULT true,
-    cree_par    text,
-    cree_le     timestamptz NOT NULL DEFAULT now(),
-    modifie_par text,
-    modifie_le  timestamptz NOT NULL DEFAULT now()
+CREATE TABLE IF NOT EXISTS historique_fec (
+    id             bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    residence_id   text NOT NULL REFERENCES residences(id) ON UPDATE CASCADE ON DELETE CASCADE,
+    exercice_debut date NOT NULL,
+    exercice_fin   date NOT NULL,
+    nom_fichier    text NOT NULL CHECK (length(nom_fichier) BETWEEN 1 AND 200),
+    empreinte      text NOT NULL CHECK (empreinte ~ '^[0-9a-f]{64}$'),
+    taille         bigint NOT NULL CHECK (taille > 0),
+    morceaux       integer NOT NULL CHECK (morceaux BETWEEN 1 AND 200),
+    resume         jsonb NOT NULL DEFAULT '{}'::jsonb,
+    statut         text NOT NULL DEFAULT 'actif' CHECK (statut IN ('actif', 'retiré')),
+    depose_par     text,
+    depose_le      timestamptz NOT NULL DEFAULT now(),
+    retire_par     text,
+    retire_le      timestamptz,
+    CHECK (exercice_debut <= exercice_fin),
+    CHECK (exercice_fin < exercice_debut + interval '24 months')
+);
+CREATE INDEX IF NOT EXISTS historique_fec_residence ON historique_fec (residence_id, exercice_debut);
+
+CREATE TABLE IF NOT EXISTS historique_fec_morceaux (
+    fec_id  bigint NOT NULL REFERENCES historique_fec(id) ON DELETE CASCADE,
+    morceau integer NOT NULL CHECK (morceau >= 0),
+    donnees text NOT NULL,
+    PRIMARY KEY (fec_id, morceau)
 );
 
-CREATE TABLE IF NOT EXISTS lots_motifs (
-    code        text PRIMARY KEY CHECK (code ~ '^[A-Z0-9_-]{1,20}$'),
-    libelle     text NOT NULL CHECK (length(btrim(libelle)) BETWEEN 1 AND 60),
-    statuts     text[] NOT NULL DEFAULT '{ferme,hors_gestion}'
-                CHECK (cardinality(statuts) BETWEEN 1 AND 2 AND statuts <@ ARRAY['ferme', 'hors_gestion']::text[]),
-    ordre       integer NOT NULL DEFAULT 100 CHECK (ordre BETWEEN 0 AND 10000),
-    actif       boolean NOT NULL DEFAULT true,
-    cree_par    text,
-    cree_le     timestamptz NOT NULL DEFAULT now(),
-    modifie_par text,
-    modifie_le  timestamptz NOT NULL DEFAULT now()
-);
+ALTER TABLE historique_fec ENABLE ROW LEVEL SECURITY;
+ALTER TABLE historique_fec_morceaux ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON historique_fec, historique_fec_morceaux FROM anon, authenticated;
+GRANT SELECT ON historique_fec TO authenticated;
 
-INSERT INTO lots_typologies (code, libelle, ordre) VALUES
-  ('CHAMBRE', 'Chambre', 1), ('STUDIO', 'Studio', 2), ('T1', 'T1', 3), ('T2', 'T2', 4), ('T3', 'T3', 5), ('T4P', 'T4 et plus', 6)
-ON CONFLICT (code) DO NOTHING;
-INSERT INTO lots_motifs (code, libelle, statuts, ordre) VALUES
-  ('TRAVAUX', 'Travaux', '{ferme,hors_gestion}', 1), ('FIN_BAIL', 'Fin de bail', '{ferme,hors_gestion}', 2)
-ON CONFLICT (code) DO NOTHING;
+DROP POLICY IF EXISTS historique_fec_lecture ON historique_fec;
+CREATE POLICY historique_fec_lecture ON historique_fec FOR SELECT TO authenticated
+  USING (voit_residence(residence_id));
 
-CREATE TABLE IF NOT EXISTS lots_situations (
-    id          bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    dossier     text NOT NULL CHECK (dossier ~ '^[A-Z0-9_-]+$'),
-    mois_effet  text NOT NULL CHECK (mois_effet ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
-    lignes      jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(lignes) = 'array' AND jsonb_array_length(lignes) <= 200),
-    commentaire text NOT NULL DEFAULT '' CHECK (length(commentaire) <= 1000),
-    cree_par    text,
-    cree_le     timestamptz NOT NULL DEFAULT now(),
-    modifie_par text,
-    modifie_le  timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (dossier, mois_effet)
-);
-CREATE INDEX IF NOT EXISTS lots_situations_dossier ON lots_situations (dossier);
-
-CREATE TABLE IF NOT EXISTS lots_journal (
-    id      bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    objet   text NOT NULL,
-    cle     text,
-    dossier text,
-    action  text NOT NULL,
-    avant   jsonb,
-    apres   jsonb,
-    par     text,
-    le      timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS lots_journal_dossier ON lots_journal (dossier);
-
--- ---------------------------------------------------------------------------------------------- contrôles
--- Mêmes règles que zenitude/lots/calcul.py (controler) : typologie active, statut connu, motif autorisé pour
--- le statut (jamais pour « en gestion »), nombre entier de 1 à 100 000, pas deux lignes identiques.
-CREATE OR REPLACE FUNCTION controle_lots_situation() RETURNS trigger
+-- Dépôt : tout ou rien. Les exercices déjà déposés qui chevauchent le nouveau sont retirés si p_remplacer, sinon
+-- le dépôt est refusé.
+CREATE OR REPLACE FUNCTION fec_deposer(p_residence text, p_debut date, p_fin date, p_nom text, p_empreinte text,
+                                       p_taille bigint, p_resume jsonb, p_morceaux text[], p_remplacer boolean DEFAULT false)
+RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE l jsonb; t text; s text; m text; n jsonb; vus text[] := '{}'; cle text; i int := 0;
+DECLARE v_id bigint; i integer; v_fictif boolean;
 BEGIN
-  FOR l IN SELECT * FROM jsonb_array_elements(NEW.lignes) LOOP
-    i := i + 1;
-    IF jsonb_typeof(l) <> 'object' THEN RAISE EXCEPTION 'Ligne % : format invalide.', i USING ERRCODE = 'check_violation'; END IF;
-    t := l ->> 'typologie'; s := l ->> 'statut'; m := nullif(l ->> 'motif', ''); n := l -> 'nombre';
-    IF NOT EXISTS (SELECT 1 FROM lots_typologies x WHERE x.code = t AND x.actif) THEN
-      RAISE EXCEPTION 'Ligne % : typologie inconnue ou inactive (%).', i, t USING ERRCODE = 'check_violation'; END IF;
-    IF s IS NULL OR s NOT IN ('gestion', 'ferme', 'hors_gestion') THEN
-      RAISE EXCEPTION 'Ligne % : statut inconnu (%).', i, s USING ERRCODE = 'check_violation'; END IF;
-    IF m IS NOT NULL AND (s = 'gestion' OR NOT EXISTS (SELECT 1 FROM lots_motifs x WHERE x.code = m AND x.actif AND s = ANY (x.statuts))) THEN
-      RAISE EXCEPTION 'Ligne % : motif inconnu ou non prévu pour ce statut (%).', i, m USING ERRCODE = 'check_violation'; END IF;
-    IF n IS NULL OR jsonb_typeof(n) <> 'number' OR (n::text)::numeric <> trunc((n::text)::numeric)
-       OR (n::text)::numeric < 1 OR (n::text)::numeric > 100000 THEN
-      RAISE EXCEPTION 'Ligne % : nombre de lots entier entre 1 et 100000.', i USING ERRCODE = 'check_violation'; END IF;
-    cle := t || '|' || s || '|' || coalesce(m, '');
-    IF cle = ANY (vus) THEN RAISE EXCEPTION 'Ligne % : ligne en double.', i USING ERRCODE = 'check_violation'; END IF;
-    vus := vus || cle;
-  END LOOP;
-  IF TG_OP = 'UPDATE' AND NEW.dossier <> OLD.dossier THEN
-    RAISE EXCEPTION 'Une situation ne change pas de résidence.' USING ERRCODE = 'check_violation';
+  IF NOT est_administrateur() THEN
+    RAISE EXCEPTION 'Seul un administrateur reprend un historique comptable.' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  RETURN NEW;
-END
-$$;
-
--- Un code de liste ne change jamais (les situations y renvoient).
-CREATE OR REPLACE FUNCTION controle_lots_liste() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  IF NEW.code <> OLD.code THEN RAISE EXCEPTION 'Le code ne se modifie pas : désactivez-le et créez-en un autre.' USING ERRCODE = 'check_violation'; END IF;
-  RETURN NEW;
-END
-$$;
-
--- ---------------------------------------------------------------------------------------------- traces
-CREATE OR REPLACE FUNCTION trace_lots() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE qui text := email_courant();
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    NEW := jsonb_populate_record(NEW, jsonb_build_object('cree_par', coalesce(qui, to_jsonb(NEW) ->> 'cree_par'), 'cree_le', now()));
-  ELSE
-    NEW := jsonb_populate_record(NEW, jsonb_build_object('cree_par', to_jsonb(OLD) -> 'cree_par', 'cree_le', to_jsonb(OLD) -> 'cree_le'));
+  SELECT fictif INTO v_fictif FROM residences WHERE id = p_residence;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Société inconnue : %.', p_residence USING ERRCODE = 'foreign_key_violation'; END IF;
+  IF NOT v_fictif THEN
+    RAISE EXCEPTION 'Phase test : aucun historique réel. La société % est marquée réelle.', p_residence USING ERRCODE = 'check_violation';
   END IF;
-  NEW := jsonb_populate_record(NEW, jsonb_build_object('modifie_par', coalesce(qui, to_jsonb(NEW) ->> 'modifie_par'), 'modifie_le', now()));
-  RETURN NEW;
-END
-$$;
+  IF p_morceaux IS NULL OR cardinality(p_morceaux) = 0 THEN
+    RAISE EXCEPTION 'Fichier vide.' USING ERRCODE = 'check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM historique_fec WHERE residence_id = p_residence AND statut = 'actif'
+             AND exercice_debut <= p_fin AND p_debut <= exercice_fin) THEN
+    IF NOT coalesce(p_remplacer, false) THEN
+      RAISE EXCEPTION 'Un historique est déjà déposé sur cette période. Cochez « Remplacer » pour le retirer.' USING ERRCODE = 'unique_violation';
+    END IF;
+    UPDATE historique_fec SET statut = 'retiré', retire_par = email_courant(), retire_le = now()
+     WHERE residence_id = p_residence AND statut = 'actif' AND exercice_debut <= p_fin AND p_debut <= exercice_fin;
+  END IF;
+  INSERT INTO historique_fec (residence_id, exercice_debut, exercice_fin, nom_fichier, empreinte, taille, morceaux, resume, depose_par)
+  VALUES (p_residence, p_debut, p_fin, p_nom, p_empreinte, p_taille, cardinality(p_morceaux), coalesce(p_resume, '{}'), email_courant())
+  RETURNING id INTO v_id;
+  FOR i IN 1 .. cardinality(p_morceaux) LOOP
+    INSERT INTO historique_fec_morceaux (fec_id, morceau, donnees) VALUES (v_id, i - 1, p_morceaux[i]);
+  END LOOP;
+  RETURN v_id;
+END $$;
 
-CREATE OR REPLACE FUNCTION journal_lots() RETURNS trigger
+CREATE OR REPLACE FUNCTION fec_retirer(p_id bigint)
+RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE o jsonb := CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE to_jsonb(OLD) END;
-        n jsonb := CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE to_jsonb(NEW) END;
-        x jsonb := coalesce(n, o);
 BEGIN
-  IF TG_OP = 'UPDATE' AND (o - 'modifie_le' - 'modifie_par') = (n - 'modifie_le' - 'modifie_par') THEN RETURN NULL; END IF;
-  INSERT INTO lots_journal (objet, cle, dossier, action, avant, apres, par)
-  VALUES (TG_TABLE_NAME, coalesce(x ->> 'id', x ->> 'code'), nullif(x ->> 'dossier', ''), lower(TG_OP), o, n, email_courant());
-  RETURN NULL;
-END
-$$;
+  IF NOT est_administrateur() THEN
+    RAISE EXCEPTION 'Seul un administrateur retire un historique comptable.' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE historique_fec SET statut = 'retiré', retire_par = email_courant(), retire_le = now()
+   WHERE id = p_id AND statut = 'actif';
+  IF NOT FOUND THEN RAISE EXCEPTION 'Historique introuvable ou déjà retiré.' USING ERRCODE = 'no_data_found'; END IF;
+END $$;
 
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['lots_typologies', 'lots_motifs', 'lots_situations'] LOOP
-    EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_trace', t);
-    EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION trace_lots()', t || '_trace', t);
-    EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_journal', t);
-    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION journal_lots()', t || '_journal', t);
-  END LOOP;
-  FOREACH t IN ARRAY ARRAY['lots_typologies', 'lots_motifs'] LOOP
-    EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_code', t);
-    EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION controle_lots_liste()', t || '_code', t);
-  END LOOP;
-END
-$$;
-DROP TRIGGER IF EXISTS lots_situations_controle ON lots_situations;
-CREATE TRIGGER lots_situations_controle BEFORE INSERT OR UPDATE ON lots_situations FOR EACH ROW EXECUTE FUNCTION controle_lots_situation();
-
--- ---------------------------------------------------------------------------------------------- droits
-ALTER TABLE lots_typologies ENABLE ROW LEVEL SECURITY;
-ALTER TABLE lots_motifs     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE lots_situations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE lots_journal    ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS lots_typologies_lecture ON lots_typologies;
-CREATE POLICY lots_typologies_lecture ON lots_typologies FOR SELECT TO authenticated USING (role_courant() IS NOT NULL);
-DROP POLICY IF EXISTS lots_typologies_ajout ON lots_typologies;
-CREATE POLICY lots_typologies_ajout ON lots_typologies FOR INSERT TO authenticated WITH CHECK (est_administrateur());
-DROP POLICY IF EXISTS lots_typologies_modif ON lots_typologies;
-CREATE POLICY lots_typologies_modif ON lots_typologies FOR UPDATE TO authenticated USING (est_administrateur()) WITH CHECK (est_administrateur());
-
-DROP POLICY IF EXISTS lots_motifs_lecture ON lots_motifs;
-CREATE POLICY lots_motifs_lecture ON lots_motifs FOR SELECT TO authenticated USING (role_courant() IS NOT NULL);
-DROP POLICY IF EXISTS lots_motifs_ajout ON lots_motifs;
-CREATE POLICY lots_motifs_ajout ON lots_motifs FOR INSERT TO authenticated WITH CHECK (est_administrateur());
-DROP POLICY IF EXISTS lots_motifs_modif ON lots_motifs;
-CREATE POLICY lots_motifs_modif ON lots_motifs FOR UPDATE TO authenticated USING (est_administrateur()) WITH CHECK (est_administrateur());
-
-DROP POLICY IF EXISTS lots_situations_lecture ON lots_situations;
-CREATE POLICY lots_situations_lecture ON lots_situations FOR SELECT TO authenticated USING (voit_dossier(dossier));
-DROP POLICY IF EXISTS lots_situations_ajout ON lots_situations;
-CREATE POLICY lots_situations_ajout ON lots_situations FOR INSERT TO authenticated
-  WITH CHECK (coalesce(role_courant() IN ('administrateur', 'collaborateur'), false) AND modifie_dossier(dossier));
-DROP POLICY IF EXISTS lots_situations_modif ON lots_situations;
-CREATE POLICY lots_situations_modif ON lots_situations FOR UPDATE TO authenticated
-  USING (coalesce(role_courant() IN ('administrateur', 'collaborateur'), false) AND modifie_dossier(dossier))
-  WITH CHECK (coalesce(role_courant() IN ('administrateur', 'collaborateur'), false) AND modifie_dossier(dossier));
-DROP POLICY IF EXISTS lots_situations_suppr ON lots_situations;
-CREATE POLICY lots_situations_suppr ON lots_situations FOR DELETE TO authenticated USING (est_administrateur());
-
-DROP POLICY IF EXISTS lots_journal_lecture ON lots_journal;
-CREATE POLICY lots_journal_lecture ON lots_journal FOR SELECT TO authenticated
-  USING (CASE WHEN dossier IS NULL THEN role_courant() IS NOT NULL ELSE voit_dossier(dossier) END);
-
-REVOKE ALL ON lots_typologies, lots_motifs, lots_situations, lots_journal FROM anon;
-GRANT SELECT, INSERT, UPDATE ON lots_typologies, lots_motifs TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON lots_situations TO authenticated;
-GRANT SELECT ON lots_journal TO authenticated;
+REVOKE ALL ON FUNCTION fec_deposer(text, date, date, text, text, bigint, jsonb, text[], boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION fec_retirer(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION fec_deposer(text, date, date, text, text, bigint, jsonb, text[], boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION fec_retirer(bigint) TO authenticated;
 
 -- ===================== scripts/donnees_test.sql =====================
 -- Données de départ de la phase test (lots 12 et 13). Tout est fictif sauf les deux adresses

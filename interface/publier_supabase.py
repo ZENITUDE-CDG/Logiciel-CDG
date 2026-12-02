@@ -68,7 +68,7 @@ def decouper(donnees, ecritures, exploitation):
     La page en ligne recompose exactement les données du site à partir de ces morceaux, pour les
     seules résidences visibles (fonction assemblerDonnees de interface/gabarit.html).
     """
-    commun = {k: deepcopy(v) for k, v in donnees.items() if k not in PAR_RESIDENCE and k not in ("loyers_depart", "lots_depart")}
+    commun = {k: deepcopy(v) for k, v in donnees.items() if k not in PAR_RESIDENCE and k != "loyers_depart"}
     # Lot 39 : les loyers de démonstration ne servent qu’à la page locale (en ligne : tables de la migration 022).
     for k in ("nb_ecritures", "nb_mesures"):
         commun["meta"].pop(k, None)
@@ -193,26 +193,33 @@ def publier(base, cle, commune, lignes, envoyer=requete):
                 "resolution=merge-duplicates,return=minimal")
 
 
-def calculer(demo=generer_site.DEMO, pennylane=None):
-    """Calcule et découpe. pennylane = (lignes, exercice, rapport) du dossier de test (lot 18) ou None.
+def calculer(demo=generer_site.DEMO, pennylane=None, historiques=None):
+    """Calcule et découpe. pennylane = (lignes, exercice, rapport) du dossier de test (lot 18) ou None ;
+    historiques = [{dossier, debut, fin, lignes, ref}] repris par FEC (lot 44) ou None.
 
-    Avec le dossier de test, le moteur tourne sur une copie temporaire : démonstration inchangée +
-    dossier de test (interface/source_pennylane.py). Rien n'est écrit dans le dépôt.
+    Avec le dossier de test ou un historique, le moteur tourne sur une copie temporaire : démonstration inchangée
+    + dossier de test + historique (interface/source_pennylane.py). Rien n'est écrit dans le dépôt.
     """
     if not os.path.exists(os.path.join(demo, "configuration.xlsx")):
         import generer_demo
         generer_demo.main(demo)
-    source, provisoires = demo, []
-    if pennylane is not None:
+    source, provisoires, fusion = demo, [], {}
+    if pennylane is not None or historiques:
         import tempfile
         import source_pennylane
-        lignes, exercice, rapport = pennylane
+        lignes, exercice, rapport = pennylane if pennylane is not None else ((), None, {})
         source = os.path.join(tempfile.mkdtemp(prefix="zen-l18-"), "source")
-        provisoires = source_pennylane.assembler(demo, source, lignes, exercice)
+        provisoires = source_pennylane.assembler(demo, source, lignes, exercice,
+                                                 exercices_test=rapport.get("exercices_liste"),
+                                                 historiques=historiques or (), rapport=fusion)
     donnees = generer_site.construire(source)
     ecritures = couverture.charger_ecritures(os.path.join(source, "ecritures.csv"))
     exploitation = charger_exploitation(os.path.join(source, "mesures.csv"))
     commun, par = decouper(donnees, ecritures, exploitation)
+    for d, f in fusion.items():
+        if d in par and f.get("fec"):
+            # Lot 44 : historique repris (nombres de lignes seulement, aucun montant)
+            par[d]["historique"] = {k: f[k] for k in ("fec_reprises", "fec_ecartees", "an_ecartees", "fec")}
     if pennylane is not None:
         import source_pennylane
         d = source_pennylane.DOSSIER_TEST
@@ -222,6 +229,56 @@ def calculer(demo=generer_site.DEMO, pennylane=None):
                                 "exercice_retenu": rapport["exercice_retenu"],
                                 "comptes_provisoires": provisoires}
     return commun, par
+
+
+# ---------------------------------------------------------------- historique FEC (lot 44, décision 0035)
+
+def decoder_fec(morceaux):
+    """Fichier FEC d'origine à partir de ses morceaux (texte base64 d'un gzip, découpé par la page)."""
+    import base64
+    import gzip
+    return gzip.decompress(base64.b64decode("".join(m["donnees"] for m in sorted(morceaux, key=lambda x: x["morceau"]))))
+
+
+def lire_historiques(base, cle, residences, envoyer=None):
+    """Historiques FEC actifs, prêts pour la fusion : [{dossier, debut, fin, lignes, ref}].
+
+    Seules les résidences fictives sont reprises (phase test, invariant 8). Un fichier illisible est signalé
+    et ignoré, jamais à moitié repris. Renvoie (historiques, avertissements). Aucun montant dans les journaux.
+    """
+    from datetime import date
+    from zenitude.connecteurs import fec
+    envoyer = envoyer or requete
+    depots = lire_facultatif(base, cle, "historique_fec?statut=eq.actif&select=id,residence_id,exercice_debut,"
+                             "exercice_fin,nom_fichier,morceaux&order=residence_id,exercice_debut", envoyer, "025")
+    out, avert = [], []
+    if not depots:
+        return out, avert
+    par_id = {r["id"]: r for r in residences}
+    for h in depots:
+        r = par_id.get(h["residence_id"])
+        if not r or not r.get("dossier_pennylane"):
+            avert.append(f"historique FEC {h['id']} : résidence {h['residence_id']} sans dossier, ignoré")
+            continue
+        if not r.get("fictif"):
+            avert.append(f"historique FEC {h['id']} : résidence {h['residence_id']} réelle, ignoré (phase test)")
+            continue
+        morceaux = envoyer("GET", base + f"/rest/v1/historique_fec_morceaux?fec_id=eq.{int(h['id'])}"
+                           "&select=morceau,donnees&order=morceau", cle) or []
+        if len(morceaux) != h.get("morceaux") or [m["morceau"] for m in morceaux] != list(range(len(morceaux))):
+            avert.append(f"historique FEC {h['id']} : fichier incomplet dans la base, ignoré")
+            continue
+        try:
+            lignes, rap = fec.lire(decoder_fec(morceaux), h.get("nom_fichier") or "")
+        except (fec.ErreurFec, OSError, ValueError) as e:
+            avert.append(f"historique FEC {h['id']} : illisible ({str(e)[:120]}), ignoré")
+            continue
+        debut, fin = date.fromisoformat(h["exercice_debut"]), date.fromisoformat(h["exercice_fin"])
+        ecr, hors = fec.vers_ecritures(lignes, r["dossier_pennylane"], debut, fin)
+        print(f"Historique FEC {h['id']} ({h['residence_id']}, {debut} au {fin}) : {len(ecr)} ligne(s) lue(s)"
+              + (f", {hors} hors exercice écartée(s)" if hors else "") + (", déséquilibré" if not rap["equilibre"] else ""))
+        out.append({"dossier": r["dossier_pennylane"], "debut": debut, "fin": fin, "lignes": ecr, "ref": h["id"]})
+    return out, avert
 
 
 def lire_memo_lettrage(base, cle, dossier, envoyer=None):
@@ -370,9 +427,9 @@ def lire_pennylane(demo=generer_site.DEMO, jeton=None, mode="valides", client=No
         import generer_demo
         generer_demo.main(demo)
     client = client or pl.Client(jeton)
-    depuis = source_pennylane.debut_frise(demo)
+    # Lot 44 : plus de date minimale imposée par la démonstration ; tout l'historique demandé est repris.
     if magasin is not None:
-        bas = max([x for x in (depuis, periode[0] if periode else None) if x], default=None)
+        bas = periode[0] if periode else None
         haut = periode[1] if periode else None
         if regle and not periode and (magasin.get("bornes") or [None, None])[0]:
             # Lot 22 : la période de la règle n'est connue qu'après lecture des exercices ; le connecteur vérifie
@@ -380,7 +437,7 @@ def lire_pennylane(demo=generer_site.DEMO, jeton=None, mode="valides", client=No
             b0, b1 = magasin["bornes"]
             bas, haut = date.fromisoformat(b0[:10]), date.fromisoformat(b1[:10]) if b1 else None
         magasin = preparer_magasin(magasin, bas, haut, datetime.now(timezone.utc))
-    lignes, exercice, rapport = pl.extraire(client, source_pennylane.DOSSIER_TEST, mode, depuis=depuis,
+    lignes, exercice, rapport = pl.extraire(client, source_pennylane.DOSSIER_TEST, mode,
                                             periode=periode, lettrage_memo=memo, magasin=magasin, regle=regle)
     rapport["synchronise_le"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     return lignes, exercice, rapport
@@ -508,9 +565,10 @@ def _publier_tout(argv, base, cle, demande):
             mode = os.environ["PENNYLANE_MODE"].strip()  # choix au lancement manuel du workflow
         else:
             mode = "valides" if (param or {}).get("masquer_brouillard", True) else "tous"
-        # Lot 22 : règle N-1 + N par défaut ; une période explicite (demande avec mois) reste possible. Les mois
-        # enregistrés dans parametres_import par le lot 18b ne sont plus utilisés.
-        periode = periode_de(demande) if demande is not None else None
+        # Lot 22 : règle par défaut (début de N-1, sans limite depuis le lot 44) ; une période explicite reste
+        # possible. Lot 44 : sans demande (publication après un dépôt), les mois de la dernière synchronisation
+        # enregistrés dans parametres_import sont repris, pour ne jamais perdre un historique déjà importé.
+        periode = periode_de(demande) if demande is not None else periode_de(param)
         try:
             import time
             t0 = time.monotonic()
@@ -542,7 +600,17 @@ def _publier_tout(argv, base, cle, demande):
             maj_demande(base, cle, demande["id"], {"statut": "échec", "fin": _maintenant(), "message": erreur})
         return 1
 
-    commun, par = calculer() if pennylane is None else calculer(pennylane=pennylane)
+    try:
+        residences = requete("GET", base + "/rest/v1/residences?select=id,dossier_pennylane,fictif", cle) or []
+    except PublicationRefusee as e:
+        print("ERREUR : " + str(e), file=sys.stderr)
+        if demande is not None:
+            maj_demande(base, cle, demande["id"], {"statut": "échec", "fin": _maintenant(), "message": str(e)[:300]})
+        return 1
+    historiques, avert_h = lire_historiques(base, cle, residences)
+    for a in avert_h:
+        print("avertissement : " + a)
+    commun, par = calculer(pennylane=pennylane, historiques=historiques)
     if pennylane is not None:
         src = par.get(source_pennylane.DOSSIER_TEST, {}).get("source")
         if src is not None:
@@ -553,7 +621,6 @@ def _publier_tout(argv, base, cle, demande):
             if src.get("comptes_provisoires"):
                 print("Comptes classés provisoirement (préfixes) : " + ", ".join(src["comptes_provisoires"]))
     try:
-        residences = requete("GET", base + "/rest/v1/residences?select=id,dossier_pennylane,fictif", cle) or []
         commune, lignes, avert = lignes_a_publier(commun, par, residences)
         publier(base, cle, commune, lignes, envoyer=requete)
     except PublicationRefusee as e:

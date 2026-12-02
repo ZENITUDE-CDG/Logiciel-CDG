@@ -20,7 +20,6 @@ sys.path.insert(0, RACINE)
 
 from zenitude.comptabilite import fees  # noqa: E402
 from zenitude.loyers import calcul as loyers_calcul  # noqa: E402  (lot 39)
-from zenitude.lots import calcul as lots_calcul  # noqa: E402  (lot 43)
 from zenitude.comptes import pcg, tresorerie  # noqa: E402
 from zenitude.config import controles as c, couverture, formules, publication  # noqa: E402
 from zenitude.config.versions import Depot  # noqa: E402
@@ -39,23 +38,39 @@ DEMO = os.path.join(RACINE, "interface", "demo")
 GABARIT = os.path.join(RACINE, "interface", "gabarit.html")
 LOGO = os.path.join(RACINE, "interface", "logo_zenitude.png")
 ORDRE_KPI = ["TO-SEN", "PRIX-MOYEN", "REVPAR", "REVPAC", "DMS", "CAPTAGE-PDJ"]
-# Lot 42 (J0, M5) : un seul réglage, plus de date figée dans le code.
-# Dernier mois de comptabilité arrêtée ; les mois suivants sont affichés en projection.
-# - Variable d'environnement ZENITUDE_DERNIER_MOIS (AAAA-MM) : à renseigner pour une publication réelle
-#   (en attendant la clôture mensuelle par résidence, jalon J2 du cahier des charges).
-# - Sinon : calendrier du jeu de démonstration fictif (interface/demo/), arrêté à fin octobre 2026.
-DEMO_DERNIER_MOIS = "2026-10"
+# Lot 44 (décision 0035) : plus aucune date figée ni variable à renseigner. Le dernier mois arrêté est calculé
+# PAR SOCIÉTÉ (residence["dernier_mois"]) : clôture saisie (arretes.csv ; démonstration : fin octobre 2026), sinon
+# dernier mois complet qui a des écritures (zenitude/connecteurs/historique.py). Les mois suivants sont en
+# projection. DERNIER_MOIS_IMPORTE (le plus récent des sociétés) et ANNEE sont recalculés à chaque construction.
+DERNIER_MOIS_IMPORTE = None
+ANNEE = None
 
 
-def dernier_mois_importe(environ=os.environ):
-    m = (environ.get("ZENITUDE_DERNIER_MOIS") or "").strip() or DEMO_DERNIER_MOIS
-    if len(m) != 7 or m[4] != "-" or not (m[:4].isdigit() and m[5:].isdigit()) or not 1 <= int(m[5:]) <= 12:
-        raise ValueError(f"ZENITUDE_DERNIER_MOIS invalide : {m!r} (attendu AAAA-MM)")
-    return m
+def aujourdhui(environ=os.environ):
+    """Date du jour (ZENITUDE_AUJOURDHUI=AAAA-MM-JJ pour rejouer un calcul à une date donnée, tests)."""
+    t = (environ.get("ZENITUDE_AUJOURDHUI") or "").strip()
+    return date.fromisoformat(t) if t else date.today()
 
 
-DERNIER_MOIS_IMPORTE = dernier_mois_importe()
-ANNEE = int(DERNIER_MOIS_IMPORTE[:4])
+def _mois_precedent(jour):
+    return f"{jour.year - (jour.month == 1):04d}-{(jour.month - 2) % 12 + 1:02d}"
+
+
+def lire_arretes(dossier_source):
+    """{dossier: AAAA-MM} lu dans arretes.csv (clôture mensuelle saisie), {} si absent."""
+    chemin = os.path.join(dossier_source, "arretes.csv")
+    if not os.path.exists(chemin):
+        return {}
+    import csv
+    with open(chemin, encoding="utf-8", newline="") as fh:
+        out = {}
+        for r in csv.DictReader(fh, delimiter=";"):
+            m = str(r.get("dernier_mois") or "").strip()
+            if len(m) != 7 or m[4] != "-" or not (m[:4].isdigit() and m[5:].isdigit()) or not 1 <= int(m[5:]) <= 12:
+                raise ValueError(f"arretes.csv : mois invalide pour {r.get('dossier')} : {m!r} (attendu AAAA-MM)")
+            out[str(r["dossier"]).strip()] = m
+        return out
+
 
 # Présentation du tableau EBITDA (lot 15) : modèle du compte de résultat de gestion du groupe (fichier
 # « CR Senior Bailly-Romainvilliers », onglets CR et Mapping ; structure et règles d'affectation seulement,
@@ -447,7 +462,7 @@ def _date_iso(v):
     return v.date().isoformat() if hasattr(v, "date") else (v.isoformat() if hasattr(v, "isoformat") else str(v)[:10])
 
 
-def _donnees_calcul(ecritures, exploitation, rubriques, residences):
+def _donnees_calcul(ecritures, exploitation, rubriques, residences, fin_frise=None):
     """Données de base pour le calculateur d'ajustements de la page (lot 9, décision 0002).
 
     Montants comptables en « crédit - débit » par dossier, mois et compte de classe 6 ou 7 (chaînes
@@ -455,9 +470,10 @@ def _donnees_calcul(ecritures, exploitation, rubriques, residences):
     mêmes règles que le moteur Python ; un test compare les deux (tests/test_site_ajustements.py).
     """
     mois_ecr = sorted({e["date"][:7] for e in ecritures})
-    # Lot 14 : la frise va jusqu'à la fin de l'année suivante, pour les lissages répartis sur l'exercice
-    # suivant (E+1). Les mois sans écriture restent sans donnée : jamais zéro.
-    mois_tous = liste_mois(mois_ecr[0], max(mois_ecr[-1], f"{ANNEE + 1}-12"))
+    # Lot 14 : la frise va jusqu'à la fin de l'exercice suivant, pour les lissages répartis sur l'exercice
+    # suivant (E+1). Lot 44 : fin = fin du dernier exercice N+1 connu ou projeté (fin_frise), jamais une année
+    # écrite dans le code. Les mois sans écriture restent sans donnée : jamais zéro.
+    mois_tous = liste_mois(mois_ecr[0], max(mois_ecr[-1], fin_frise or f"{ANNEE + 1}-12"))
     compta, couverts = {}, {}
     for e in ecritures:
         d, m = e["dossier"], e["date"][:7]
@@ -560,7 +576,19 @@ def _decaler(d, n):
     return _d(d.year + m // 12, m % 12 + 1, d.day)
 
 
+def _exercices_tous(demo, exercices):
+    """Lot 44 : tous les exercices connus par dossier (exercices_tous.csv), sinon l'exercice de exercices.csv."""
+    import source_pennylane
+    tous = source_pennylane.lire_exercices_tous(demo)
+    for d, (debut, fin) in exercices.items():
+        tous.setdefault(d, [{"debut": debut.isoformat(), "fin": fin.isoformat(), "cloture": False, "origine": "demonstration"}])
+    return tous
+
+
 def construire(demo=DEMO):
+    global DERNIER_MOIS_IMPORTE, ANNEE
+    sys.path.insert(0, os.path.join(RACINE, "interface"))
+    from zenitude.connecteurs import historique
     ECR, EXE, MES, CONFIG = (os.path.join(demo, n) for n in
                              ("ecritures.csv", "exercices.csv", "mesures.csv", "configuration.xlsx"))
     depot = _depot(CONFIG)
@@ -572,6 +600,18 @@ def construire(demo=DEMO):
     exploitation = charger_exploitation(MES)
     source = Source(f.get("Rubriques", []), ecritures, exploitation)
     exercices = couverture.charger_exercices(EXE)
+    tous_exercices = _exercices_tous(demo, exercices)
+
+    # Lot 44 : dernier mois arrêté par dossier (clôture saisie, sinon dernier mois complet avec écritures)
+    arretes = lire_arretes(demo)
+    jour = aujourdhui()
+    mois_par_dossier = {}
+    for e in ecritures:
+        mois_par_dossier.setdefault(e["dossier"], set()).add(e["date"][:7])
+    dernier_de = {d: arretes.get(d) or historique.dernier_mois_auto(ms, jour) for d, ms in mois_par_dossier.items()}
+    connus = [m for m in dernier_de.values() if m]
+    DERNIER_MOIS_IMPORTE = max(connus) if connus else _mois_precedent(jour)
+    ANNEE = int(DERNIER_MOIS_IMPORTE[:4])
 
     residences = []
     for r in f.get("Referentiel", []):
@@ -584,7 +624,9 @@ def construire(demo=DEMO):
                            "societe": str(r.get("Société") or "").strip(), "marque": str(r.get("Marque") or "").strip(),
                            "ouverture": _date_iso(r.get("Date d'ouverture")), "date_effet": _date_iso(r.get("Date d'effet")),
                            "statut": str(r.get("Statut") or "").strip(),
-                           "exercice": [debut.isoformat(), fin.isoformat()] if debut else None})
+                           "exercice": [debut.isoformat(), fin.isoformat()] if debut else None,
+                           "dernier_mois": dernier_de.get(dossier),
+                           "arrete": "saisi" if dossier in arretes else "automatique"})
     residences.sort(key=lambda x: x["nom"])
 
     perimetres = [{"id": "GROUPE", "libelle": "Groupe Zenitude", "type": "groupe",
@@ -638,13 +680,33 @@ def construire(demo=DEMO):
              "tranches": [{"code": t, "libelle": tresorerie.LIBELLES_TRANCHES[t]} for t in tresorerie.TRANCHES],
              "dossiers": {r["dossier"]: tresorerie.calculer_dossier(ecritures, r["dossier"], mois_treso)
                           for r in residences}}
+    # Lot 44 : avant la première écriture d'une société (frise commune allongée par l'historique d'une autre), ses
+    # soldes sont inconnus, jamais nuls (invariant 1).
+    for d, t in treso["dossiers"].items():
+        premier = min(mois_par_dossier[d]) if mois_par_dossier.get(d) else None
+        if premier is None or not t:
+            continue
+        for cle in ("position", "bilan", "creances", "dettes"):
+            if isinstance(t.get(cle), dict):
+                for m in [m for m in t[cle] if m < premier]:
+                    t[cle][m] = None
+        for c_, serie in (t.get("banques") or {}).items():
+            for m in [m for m in serie if m < premier]:
+                serie[m] = None
 
-    # Couverture des données par dossier et par mois
+    # Lot 44 : exercices classés par dossier (N-3... N+1) ; fin de la frise = fin du dernier N+1
+    classes = {r["dossier"]: historique.rangs(tous_exercices.get(r["dossier"], []), exercices.get(r["dossier"]))
+               for r in residences}
+    fins = [x["fin"][:7] for l in classes.values() for x in l
+            if x["rang"] in ("N", "N+1")]
+    fin_frise = max(fins) if fins else None
+    calcul = _donnees_calcul(ecritures, exploitation, f.get("Rubriques", []), residences, fin_frise)
+
+    # Couverture des données par dossier et par mois (lot 44 : tous les mois de la frise)
     mois_annee = liste_mois(f"{ANNEE}-01", f"{ANNEE}-12")
+    mois_couv = calcul["mois"]
     mois_ecr = {(e["dossier"], e["date"][:7]) for e in ecritures}
     noms_mesures = sorted({k[2] for k in exploitation})
-    # Lot 43 : tous les mois des écritures et de l'année (la grille suit la réglette)
-    mois_couv = liste_mois(min([m for _, m in mois_ecr] + [mois_annee[0]]), max([m for _, m in mois_ecr] + [mois_annee[-1]]))
     couv = {}
     for r in residences:
         d = r["dossier"]
@@ -657,24 +719,23 @@ def construire(demo=DEMO):
     # Soldes intermédiaires de gestion (lot 8), même découpage réalisé / projection
     sig = {p["id"]: _sig(ecritures, p["dossiers"], mois_annee) for p in perimetres}
 
-    # Import comptable : exercices N-1, N, N+1 de chaque dossier et volume d'écritures
+    # Import comptable : tous les exercices connus de chaque dossier (lot 44), rang, clôture, origine et volume
+    # d'écritures. Seules les écritures jusqu'au dernier mois arrêté du dossier comptent comme importées ; les
+    # mois suivants sont en projection.
     imports = {}
     for r in residences:
         d = r["dossier"]
-        if d not in exercices:
+        if not classes.get(d):
             continue
-        debut, fin = exercices[d]
         lignes_d = [e for e in ecritures if e["dossier"] == d]
+        dm = dernier_de.get(d) or DERNIER_MOIS_IMPORTE
         rangs = []
-        for rang, n in (("N-1", -12), ("N", 0), ("N+1", 12)):
-            db, fn = _decaler(debut, n), _decaler(fin, n)
-            # Seules les écritures jusqu'au dernier mois importé comptent comme importées ;
-            # les mois suivants servent de projection (démonstration)
-            dedans = [e for e in lignes_d if db.isoformat() <= e["date"] <= fn.isoformat()
-                      and e["date"][:7] <= DERNIER_MOIS_IMPORTE]
+        for x in classes[d]:
+            dedans = [e for e in lignes_d if x["debut"] <= e["date"] <= x["fin"] and e["date"][:7] <= dm]
             dates = sorted(e["date"] for e in dedans)
-            rangs.append({"rang": rang, "debut": db.isoformat(), "fin": fn.isoformat(), "ecritures": len(dedans),
-                          "periode_importee": [dates[0], dates[-1]] if dates else None})
+            rangs.append({"rang": x["rang"], "debut": x["debut"], "fin": x["fin"], "ecritures": len(dedans),
+                          "periode_importee": [dates[0], dates[-1]] if dates else None,
+                          "cloture": bool(x.get("cloture")), "origine": x.get("origine") or ""})
         imports[d] = rangs
 
     # Journaux et plan comptable (comptes de classes 6 et 7 présents dans les écritures)
@@ -723,14 +784,10 @@ def construire(demo=DEMO):
         "fees_depart": {"rubriques": fees.RUBRIQUES_DEPART, "regles": fees.REGLES_DEPART},
         # Lot 39 : loyers fictifs de départ (démonstration locale ; en ligne, la page lit la base)
         "loyers_depart": loyers_calcul.donnees_demo(),
-        # Lot 43 : lots fictifs de la démonstration locale (en ligne : tables de la migration 025)
-        "lots_depart": {"typologies": [{"code": c, "libelle": l, "ordre": o, "actif": True} for c, l, o in lots_calcul.TYPOLOGIES_DEPART],
-                        "motifs": [{"code": c, "libelle": l, "statuts": st, "ordre": o, "actif": True} for c, l, st, o in lots_calcul.MOTIFS_DEPART],
-                        "situations": lots_calcul.donnees_demo()},
         "ebitda": ebitda,
         "lignes_sig": _lignes_exportees(LIGNES_SIG),
         "sig": sig, "imports": imports, "journaux": journaux, "plan": plan,
-        "calcul": _donnees_calcul(ecritures, exploitation, f.get("Rubriques", []), residences),
+        "calcul": calcul,
         "ecritures": _ecritures_detail(ecritures, residences),
         "versions": statut["versions"], "journal": statut["journal"],
         # Lot 25 : définition du paquet pour Claude (fichiers, contrôles, modèles de texte), commune à toutes les résidences

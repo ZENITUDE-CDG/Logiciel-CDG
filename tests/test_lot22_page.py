@@ -27,8 +27,9 @@ def test_choix_des_mois_depuis_n_moins_1(site):
     r = _bornes(pg, "PENNY-TEST")
     debut = pg.evaluate("Array.from(document.querySelectorAll('#imp-debut option')).map(o => o.value)")
     fin = pg.evaluate("Array.from(document.querySelectorAll('#imp-fin option')).map(o => o.value)")
-    assert debut[0] == r["b"]["debut"] and pg.input_value("#imp-debut") == r["b"]["debut"]  # défaut : début de N-1
-    assert pg.input_value("#imp-fin") == r["b"]["finN"]  # défaut : fin de N
+    assert debut[0] == r["b"]["debut"] and pg.input_value("#imp-debut") == r["b"]["defaut"]  # défaut : début de N-1
+    assert r["b"]["debut"] <= r["b"]["defaut"]  # lot 44 : au plus tôt, premier exercice connu dans Pennylane
+    assert pg.input_value("#imp-fin") == ""  # lot 44 : défaut « Sans limite » (exercices suivants repris d'office)
     assert fin[-1] == "" and fin[-2] == r["b"]["finMax"]  # fin libre, jusqu'à N+1 ou sans limite
     assert "12 ligne(s) datée(s) après aujourd’hui" in pg.inner_text("#imp-anticipees")
     assert "Dernière synchronisation : du 01/10/2025 au 30/09/2027" in pg.inner_text("#imp-periode")
@@ -36,7 +37,7 @@ def test_choix_des_mois_depuis_n_moins_1(site):
     pg.click("#imp-synchro")
     pg.wait_for_function("appelsFonction.length === 1")
     body = pg.evaluate("appelsFonction[0].body")
-    assert body["mois_debut"] == r["b"]["debut"] and body["mois_fin"] is None
+    assert body["mois_debut"] == r["b"]["defaut"] and body["mois_fin"] is None
     assert erreurs == []
     pg.close()
 
@@ -65,7 +66,7 @@ def test_groupe_meme_choix_pour_toutes(site):
     pg.click("#imp-synchro")
     pg.wait_for_function("appelsFonction.length === 1")
     body = pg.evaluate("appelsFonction[0].body")
-    assert body["mois_debut"] == pg.input_value("#imp-debut") and body["mois_fin"] == pg.input_value("#imp-fin")
+    assert body["mois_debut"] == pg.input_value("#imp-debut") and body["mois_fin"] == (pg.input_value("#imp-fin") or None)
     assert erreurs == []
     pg.close()
 

@@ -6,10 +6,15 @@ Produit dans interface/demo/ :
                      échéance sur les comptes clients et fournisseurs, règlements bancaires fictifs
                      jusqu'à octobre 2026 et à-nouveaux (lot 11) ;
   - exercices.csv  : exercice en cours de chaque dossier (octobre-septembre ou janvier-décembre) ;
+  - exercices_tous.csv : tous les exercices connus de chaque dossier (lot 44 : précédent clôturé, en cours,
+                     suivant), avec la clôture et l'origine ;
+  - arretes.csv    : dernier mois arrêté de chaque dossier (lot 44 : fin octobre 2026 pour la démonstration ;
+                     les mois suivants sont affichés en projection) ;
   - mesures.csv    : mesures d'exploitation mensuelles ; une valeur volontairement absente
                      (Le Belvédère, LN_VENDUES, août 2026) pour montrer « non calculable » ;
   - configuration.xlsx : config_kpi_lot6.xlsx avec ces huit résidences (dossiers déclarés
-                     « à créer », avertissement W6) et des rubriques en vigueur dès 2025.
+                     « à créer », avertissement W6) et des rubriques en vigueur depuis 2000 (lot 44 : un
+                     historique repris par FEC reste classé).
 
 Usage : python interface/generer_demo.py [dossier_sortie]
 """
@@ -30,6 +35,9 @@ SORTIE = os.path.join(RACINE, "interface", "demo")
 GRAINE = 20261113
 DEBUT, FIN = date(2025, 10, 1), date(2026, 12, 31)
 ABSENCE = ("DEMO-2002", "2026-08", "LN_VENDUES")
+# Lot 44 : dernier mois arrêté de la démonstration (clôture mensuelle simulée), par dossier
+DEMO_ARRETE = "2026-10"
+EFFET_RUBRIQUES = date(2000, 1, 1)
 
 # code, nom, dossier, activité, région, logements, prix moyen visé, durée de séjour visée,
 # occupation visée, exercice (oct = octobre-septembre, civil = janvier-décembre)
@@ -192,12 +200,15 @@ def main(SORTIE=SORTIE):
     rng = random.Random(GRAINE)
     # Générateur séparé pour les comptes ajoutés avec le SIG (lot 8) : les montants existants ne changent pas
     rng2 = random.Random(GRAINE + 8)
-    ecr, mes, exe = [], [], []
+    ecr, mes, exe, tous = [], [], [], []
     for code, nom, dossier, act, region, logts, prix, dms, occ, typ in RESIDENCES:
         debut_ex, fin_ex = ((date(2025, 10, 1), date(2026, 9, 30)) if typ == "oct"
                             else (date(2026, 1, 1), date(2026, 12, 31)))
         exe.append([dossier, debut_ex.isoformat(), fin_ex.isoformat(),
                     (fin_ex.year - debut_ex.year) * 12 + fin_ex.month - debut_ex.month + 1])
+        for k, cloture in ((-1, "oui"), (0, "non"), (1, "non")):
+            a, b = date(debut_ex.year + k, debut_ex.month, 1), date(fin_ex.year + k, fin_ex.month, fin_ex.day)
+            tous.append([dossier, a.isoformat(), b.isoformat(), 12, cloture, "demonstration"])
         piece = 0
         for m in mois(DEBUT, FIN):
             jours = calendar.monthrange(m.year, m.month)[1]
@@ -251,6 +262,8 @@ def main(SORTIE=SORTIE):
                 "tiers", "lettrage", "echeance"]
     for nom, entete, lignes in (("ecritures.csv", entete_e, ecr),
                                 ("exercices.csv", ["dossier", "debut", "fin", "duree_mois"], exe),
+                                ("exercices_tous.csv", ["dossier", "debut", "fin", "duree_mois", "cloture", "origine"], tous),
+                                ("arretes.csv", ["dossier", "dernier_mois"], [[x[0], DEMO_ARRETE] for x in exe]),
                                 ("mesures.csv", ["dossier", "mois", "mesure", "valeur", "source"], mes)):
         with open(os.path.join(SORTIE, nom), "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f, delimiter=";")
@@ -264,7 +277,7 @@ def main(SORTIE=SORTIE):
     rub.append(["CA-MARCH", "Ventes de marchandises (exemple)", "produit", "*", "707", "", "CA_SERVICES", 1,
                 date(2026, 1, 1), None, "actif", "Exemple fictif : compte PCG"])
     for r in rub:
-        r[8] = date(2025, 1, 1)
+        r[8] = EFFET_RUBRIQUES
     chemin = os.path.join(SORTIE, "configuration.xlsx")
     ecrire(os.path.join(RACINE, "tests", "fixtures", "config_kpi_lot6.xlsx"), chemin, rub)
     wb = load_workbook(chemin)

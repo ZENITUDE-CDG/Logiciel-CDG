@@ -296,7 +296,8 @@ def test_deux_synchronisations_de_suite(monkeypatch, capsys):
     monkeypatch.setattr(pub, "requete", base)
     assert pub.main([]) == 0
     sortie1 = capsys.readouterr().out
-    assert "Lecture : complète" in sortie1 and len(base.lignes()) == 10
+    # Lot 44 : plus de coupure au premier mois de la démonstration : les 2 lignes antérieures sont conservées
+    assert "Lecture : complète" in sortie1 and len(base.lignes()) == 12
     assert "Contrôle de la balance Pennylane (lecture complète) : identique" in sortie1
     assert list(base.t["pennylane_etat"].values())[0]["derniere_complete"]
     modifier(serveur)
@@ -305,7 +306,7 @@ def test_deux_synchronisations_de_suite(monkeypatch, capsys):
     sortie2 = capsys.readouterr().out
     assert "par modifications" in sortie2 and "(lecture par modifications) : identique" in sortie2
     assert len(serveur.appels) - avant <= 12
-    assert {l["id"] for l in base.lignes()} == {11, 12, 21, 22, 31, 32, 61, 62, 81, 82}
+    assert {l["id"] for l in base.lignes()} == {11, 12, 21, 22, 31, 32, 51, 52, 61, 62, 81, 82}  # lot 44 : 51 et 52 antérieures
     assert "120.00" not in sortie2
 
 

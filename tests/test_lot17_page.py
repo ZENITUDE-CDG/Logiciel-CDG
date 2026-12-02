@@ -59,7 +59,8 @@ def test_ordre_du_menu_lateral(site):
     noms = [t.split("\n")[0] for t in pg.locator(".lat-item").all_inner_texts()]
     # Lot 24 : Comptabilité juste avant Trésorerie ; lot 26 : Social juste après Comptabilité (administrateurs) ;
     # lots 28 à 30 : Analyse des écarts juste après Tableaux de bord ; lot 39 : Loyers juste après Comptabilité
-    assert noms == ["Société", "Import et paramètres", "Tableaux de bord", "Analyse des écarts", "Ajustements", "Comptabilité", "Loyers", "Social", "Trésorerie", "Budgets", "Rapports"]
+    # Lot 42 (J0) : menu par usage, les rubriques précédentes deviennent des groupes des sous-menus.
+    assert noms == ["Accueil", "Mes saisies", "Piloter", "Analyser", "Contrôler", "Prévoir", "Administrer"]
     assert not erreurs
 
 

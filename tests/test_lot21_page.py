@@ -29,8 +29,11 @@ def synchros(n):
 def test_arrivee_sur_import_comptable(site, perim):
     pg, erreurs = demarrer(site, tables_en_plus=tables())
     pg.click(f"#ecran-choix [data-p='{perim}']")
+    # Lot 42 (J0) : l'arrivée se fait sur l'Accueil ; Import comptable est dans Administrer.
+    pg.wait_for_selector("#contenu h1")
+    assert pg.evaluate("etat.section + '/' + etat.page") == "accueil/accueil"
+    pg.evaluate("allerA('administrer', 'pennylane')")
     pg.wait_for_selector("#imp-synchro")
-    assert pg.evaluate("etat.section + '/' + etat.page") == "import/pennylane"
     assert "Import comptable" in pg.inner_text("#contenu h1")
     assert erreurs == []
     pg.close()

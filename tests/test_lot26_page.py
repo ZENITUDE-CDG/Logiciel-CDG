@@ -134,9 +134,11 @@ def test_import_et_pages_sociales(site):
 
 def test_social_reserve_aux_administrateurs(site):
     pg, erreurs = ouvrir(site)
-    menu = lambda: pg.evaluate("dessinerMenu(); Array.from(document.querySelectorAll('#lat-nav [data-section]')).map(b => b.dataset.section)")
-    assert "social" in menu()
+    # Lot 42 : les pages sociales sont un groupe de la rubrique Analyser.
+    menu = lambda: pg.evaluate("sousVisibles('analyser').map(x => x[0])")
+    assert "so_synthese" in menu()
     pg.evaluate("D.enLigne = { email: 'x@exemple.invalid', nom: 'X', role: 'collaborateur' }")
-    assert "social" not in menu()
+    assert "so_synthese" not in menu() and "an_constats" in menu()
+    assert pg.evaluate("sousVisibles('administrer').map(x => x[0])").count("so_import") == 0
     assert pg.evaluate("sousVisibles('import').map(x => x[0])").count("so_import") == 0
     assert erreurs == []

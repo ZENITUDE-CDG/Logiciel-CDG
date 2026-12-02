@@ -41,7 +41,7 @@ def ouvrir(site, perimetre="GROUPE"):
     pg.wait_for_selector("#ecran-choix.visible")
     sel = "#choix-groupes" if perimetre == "GROUPE" else "#choix-res"
     pg.click(f"{sel} button[data-p={perimetre}]")
-    pg.click("#lat-nav [data-section=residence]")
+    pg.evaluate("allerA('administrer', 'residence')")  # lot 42 : Administrer > Résidences et sociétés
     pg.wait_for_selector("#contenu h1")
     return pg, erreurs
 
@@ -51,7 +51,7 @@ def test_sans_modification_les_perimetres_ne_changent_pas(site):
     avant = pg.evaluate("JSON.stringify(D.perimetres)")
     pg.evaluate("socAppliquer()")
     assert pg.evaluate("JSON.stringify(D.perimetres)") == avant
-    assert pg.inner_text("#contenu h1") == "Sociétés" and not err
+    assert pg.inner_text("#contenu h1") == "Résidences et sociétés" and not err
 
 
 def test_creer_une_societe_et_la_retrouver(site):
@@ -70,7 +70,7 @@ def test_creer_une_societe_et_la_retrouver(site):
     ligne = pg.inner_text("tr[data-soc=RES-009]")
     assert "Résidence Nouvelle" in ligne and "En attente de données" in ligne
     pg.reload()
-    pg.click("#lat-nav [data-section=residence]")
+    pg.evaluate("allerA('administrer', 'residence')")  # lot 42 : Administrer > Résidences et sociétés
     pg.wait_for_selector("tr[data-soc]")
     assert pg.locator("tr[data-soc=RES-009]").count() == 1  # gardée dans le navigateur
     assert "création" in pg.inner_text("#contenu") and not err
@@ -165,7 +165,7 @@ def test_modifier_et_archiver(site):
     pg.click("#btn-zenitude")
     assert pg.locator("#choix-res button[data-p=DEMO-2006]").count() == 0
     pg.click("#choix-groupes button[data-p=GROUPE]")
-    pg.click("#lat-nav [data-section=residence]")
+    pg.evaluate("allerA('administrer', 'residence')")  # lot 42 : Administrer > Résidences et sociétés
     assert pg.locator("tr[data-p=DEMO-2006]").count() == 0
     pg.check("#soc-archives")
     assert pg.locator("tr[data-p=DEMO-2006]").count() == 1

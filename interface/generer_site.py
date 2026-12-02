@@ -37,11 +37,24 @@ def date_debut(mois):
 DEMO = os.path.join(RACINE, "interface", "demo")
 GABARIT = os.path.join(RACINE, "interface", "gabarit.html")
 LOGO = os.path.join(RACINE, "interface", "logo_zenitude.png")
-ANNEE = 2026
 ORDRE_KPI = ["TO-SEN", "PRIX-MOYEN", "REVPAR", "REVPAC", "DMS", "CAPTAGE-PDJ"]
-# Dernier mois importé de la comptabilité (démonstration) : les mois suivants sont affichés en projection.
-# Tant que le module Budgets n'existe pas, la projection reprend les écritures fictives de ces mois.
-DERNIER_MOIS_IMPORTE = f"{ANNEE}-10"
+# Lot 42 (J0, M5) : un seul réglage, plus de date figée dans le code.
+# Dernier mois de comptabilité arrêtée ; les mois suivants sont affichés en projection.
+# - Variable d'environnement ZENITUDE_DERNIER_MOIS (AAAA-MM) : à renseigner pour une publication réelle
+#   (en attendant la clôture mensuelle par résidence, jalon J2 du cahier des charges).
+# - Sinon : calendrier du jeu de démonstration fictif (interface/demo/), arrêté à fin octobre 2026.
+DEMO_DERNIER_MOIS = "2026-10"
+
+
+def dernier_mois_importe(environ=os.environ):
+    m = (environ.get("ZENITUDE_DERNIER_MOIS") or "").strip() or DEMO_DERNIER_MOIS
+    if len(m) != 7 or m[4] != "-" or not (m[:4].isdigit() and m[5:].isdigit()) or not 1 <= int(m[5:]) <= 12:
+        raise ValueError(f"ZENITUDE_DERNIER_MOIS invalide : {m!r} (attendu AAAA-MM)")
+    return m
+
+
+DERNIER_MOIS_IMPORTE = dernier_mois_importe()
+ANNEE = int(DERNIER_MOIS_IMPORTE[:4])
 
 # Présentation du tableau EBITDA (lot 15) : modèle du compte de résultat de gestion du groupe (fichier
 # « CR Senior Bailly-Romainvilliers », onglets CR et Mapping ; structure et règles d'affectation seulement,

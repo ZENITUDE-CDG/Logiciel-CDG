@@ -111,7 +111,7 @@ def test_pages_et_detail_des_montants(site):
         pg, erreurs = ouvrir(site, perim)
         periode(pg, "2026-07", 3)
         menu = pg.evaluate("dessinerMenu(); Array.from(document.querySelectorAll('#lat-nav .lat-item')).map(b => b.dataset.section)")
-        assert menu.index("analyse") == menu.index("tableaux") + 1
+        assert menu.index("analyser") == menu.index("piloter") + 1  # lot 42 : menu par usage
         for page in PAGES:
             pg.evaluate(f"allerA('analyse', '{page}')")
             assert pg.inner_text("#contenu").strip(), page

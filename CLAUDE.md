@@ -1,7 +1,16 @@
 # CLAUDE.md - Pilotage Zenitude
 
 ## Statut du projet
-- Cadrage : `ZENITUDE_Cadrage_Claude_Code.md` v0.8. **Ne développe pas tant que le cadrage n'est pas approuvé** par le contrôle de gestion, la DAF et la DSI. Si l'approbation n'est pas tracée dans `docs/decisions/`, demande-la avant tout code applicatif.
+- Cadrage : `ZENITUDE_Cadrage_Claude_Code.md` v0.8, approuvé pour la phase test (`docs/decisions/0001`, `0004`).
+- **Référence depuis le 2 décembre 2026 : le cahier des charges « Logiciel de pilotage Zenitude (V1) »** (état des lieux,
+  exigences, ergonomie, jalons J0 à J4). **Gel fonctionnel** jusqu'au jalon J2 (décision 0034) : pas de nouveau module ;
+  seulement les corrections et les jalons J1 (socle : hébergement, Microsoft 365, secrets, moteur unique) et J2
+  (résidence pilote réelle, clôture mensuelle, mapping du CR de gestion validé). Toute nouvelle demande passe par le
+  cahier des charges.
+- Navigation (lot 42) : menu par usage (Accueil, Mes saisies, Piloter, Analyser, Contrôler, Prévoir, Administrer) ;
+  une nouvelle page s'ajoute dans `SOUS.<rubrique>` du bloc « Lot 42 » du gabarit, avec un groupe, jamais comme
+  nouvelle rubrique. Textes d'écran en langage métier (pas de numéro de décision, de code interne ni de chemin de fichier).
+  Accessibilité : texte ≥ 12 px hors rapport mensuel, contraste ≥ 4,5:1 (vérifié par `tests/test_lot42_page.py`).
 - Configuration : `docs/configuration.md` (format du classeur, grammaire des formules, contrôles B1 à B31).
 - Tests : `tests/attendus.csv` et `tests/fixtures/`, générés par `tests/generer_fixtures.py`.
 - Équipe : deux personnes (porteur du projet et Benjamin), sans développeur dédié. Code simple, documenté, testé.
@@ -15,7 +24,8 @@
 
 ## Périmètre
 - Hôtellerie, seniors, étudiants, résidences mixtes. Un dossier comptable Pennylane par résidence.
-- Pennylane est la seule source externe obligatoire. Les autres sources sont différées : ne pas les implémenter.
+- Sources : Pennylane (comptabilité, lecture seule) ; KPI mensuels par le modèle Excel du catalogue ; DSN Silae ;
+  loyers saisis ou importés. Connexion directe à Mews : différée (cahier des charges, A5).
 - Exercices réels Pennylane, dont un exercice de neuf mois et des exercices décalés. Ne jamais supposer janvier-décembre, ni douze mois par exercice, ni proratiser un exercice court.
 - CA distingué par comptes. Charges non ventilées par analytique. Aucune marge par activité sans coûts attribuables.
 - Prévisions de ventes produites par le revenue management : consommées, jamais recalculées ici. Les simulations du contrôle de gestion sont étiquetées et séparées.
@@ -36,8 +46,8 @@
 
 ## Architecture (proposition à valider avec la DSI)
 - Phase test, lots 12 et 13 (décisions 0004, 0006 et 0007) : écart accepté. Site GitHub Pages + base de test Supabase, droits vérifiés dans PostgreSQL par des règles par ligne (`migrations/003_droits.sql`), sans serveur applicatif. Pour l'invariant 9, la base tient lieu de serveur pendant la phase test ; à réexaminer avant toute mise en production. Les chiffres sont calculés par le moteur Python dans GitHub Actions et publiés dans la base (lot 13) ; la page en ligne ne contient aucune donnée.
-- Backend Python / Django, PostgreSQL, traitements d'import et de calcul en arrière-plan.
-- Frontend React / TypeScript. Metabase possible pour les tableaux de bord (à décider).
+- Cible initiale (Django, React, Metabase) non retenue pendant la phase test ; architecture définitive à arbitrer avec la DSI
+  au jalon J1 (hébergement privé, Microsoft 365, moteur unique côté serveur, secrets hors GitHub).
 - Modules : données certifiées, connecteur Pennylane, configuration, moteur de KPI, clôture, budgets, rapports, administration.
 - Le moteur de KPI est appelé par tous les écrans et exports. Aucune formule officielle recopiée dans le navigateur. Exception phase test : le calculateur d'ajustements et de lissages de la page (lots 9 et 14, `docs/decisions/0002-calcul-ajustements-navigateur.md`), comparé au moteur par `tests/test_site_ajustements.py` ; le détail des calculs (lot 14) refait des sommes d'écritures pour expliquer un montant et affiche le rapprochement avec le moteur, sans le remplacer.
 - Connecteurs séparés du modèle métier : changer de source ne réécrit pas le P&L.
@@ -45,7 +55,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (600 tests au lot 41 ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (528 tests au lot 42, dont 18 ignorés sans base PostgreSQL ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -428,3 +438,24 @@ Décision : `docs/decisions/0033-module-budget.md`. Règles : `docs/budget.md`. 
 - Base : migration 024 (tables `budget_*`, `budget_ouvrir`, `budget_etape`, `budget_saisit`, `budget_ligne_du_compte`, interdits du cahier des charges, journal écrit par la base). Lecture au démarrage : `lireBudget`, `appliquerBudget`.
 - Tests : `tests/test_lot41_budget.py` (5), `tests/test_lot41_page.py` (3), `tests/test_lot41_page_en_ligne.py` (2), `tests/lot41/test_lot41_droits.py` (4, base).
 - Limites : B6 (atterrissage, forecast, N+2 à N+5) à définir ; pièce jointe = lien ; budget du paquet hors empreinte.
+
+## Lot 42 - STATUT : réalisé (J0 du cahier des charges : simplification et ergonomie)
+Décision : `docs/decisions/0034-j0-simplification-et-ergonomie.md`. Mise en route : `docs/lot42_mise_en_route.md`.
+- Bloc « Lot 42 » à la fin du code de l'application (`interface/gabarit.html`, avant le démarrage) : `J0_RUBRIQUES`, `SOUS.accueil` …
+  `SOUS.administrer` ([page, libellé, groupe]) ; `MENU` remplacé ; `allerA` accepte toujours les anciennes sections
+  (`j0SectionDe`) ; page réservée aux administrateurs → première page autorisée du même groupe ; `exportable()` évalué
+  avec la section d'origine (`j0SectionOrigine`). Pages retirées du menu : `J0_RETIREES` (code conservé).
+- Pages : `PAGES.accueil` (fonctions du rapport mensuel : `rapAnalyse`, `rapFeux`, `rapCartesHtml`, `rapMessages`),
+  `PAGES.saisies` (`j0Saisies` : `COUV`, `MESURES_IMP`, KPI calculables, `DSN.mois`, `anCalculer` + `anSuiviDe`,
+  `loAlertesActives`, `BU.contrib`) ; compteur `#j0-nb-saisies` ; mois analysé `j0MoisAnalyse`.
+- Recherche `j0OuvrirRecherche` (Ctrl + K, `#btn-recherche`) ; renvois `j0Renvois` (MutationObserver sur `#contenu`,
+  `[data-aller="rubrique|page"]`, `data-aller-d` change de résidence) ; fil d'Ariane `#j0-fil`, date `#j0-date`.
+- Réglette repliée (`session("reglette-ouverte")`), raccourci « Cumul de l'exercice » ; `ruban()` avec écart N-1
+  (`j0Comparaison`, `J0_SENS`) ; `rapFeuxHtml` avec symbole et mot.
+- CSS : gris `--mut` / `--faible` relevés (≥ 4,5:1), tailles < 12 px portées à 12 px hors règles `rap-` ; bloc CSS « Lot 42 ».
+- `generer_site.py` : `ANNEE` déduite de `DERNIER_MOIS_IMPORTE = dernier_mois_importe()` (variable `ZENITUDE_DERNIER_MOIS`,
+  sinon `DEMO_DERNIER_MOIS = "2026-10"`), lue par les workflows de publication (`vars.ZENITUDE_DERNIER_MOIS`).
+- Tests : `tests/test_lot42_page.py` (9) ; tests des lots 16, 17, 21, 26, 28 et 31 adaptés à la nouvelle navigation.
+- Limites : fusion des présentations du résultat et des KPI dans le moteur (J1) ; colonne « dont ajustements » ;
+  dernier mois arrêté par résidence (J2) ; tests utilisateurs (U17) à mener sur ce J0.
+

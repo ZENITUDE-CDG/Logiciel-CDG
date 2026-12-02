@@ -3,12 +3,16 @@
 Ce fichier résume l'état du projet pour une nouvelle conversation ou un nouveau contributeur.
 À lire avant CLAUDE.md.
 
-## Où en est-on (27 novembre 2026)
+## Où en est-on (2 décembre 2026)
 
 - Phase : **test uniquement**. Données fictives. Pennylane : seul le dossier de test `PENNY-TEST` est lu, en lecture seule (lot 18, décision 0011) ; le jeton (lecture seule) est dans les secrets GitHub (lot 23, décision 0017). Pas d'envoi de mail. Site GitHub Pages et base de test Supabase (décisions 0004, 0006, 0007) ; rien en local. Les chiffres sont calculés par GitHub Actions et publiés dans la base ; la page en ligne ne contient aucune donnée.
 - Cadrage : ZENITUDE v0.8 approuvé pour la phase test (`docs/decisions/0001-approbation-cadrage-test.md`).
   Approbations DAF, contrôle de gestion et DSI : **non tracées**.
 - Équipe : deux personnes (porteur du projet et Benjamin), développement avec Claude Code.
+- **Référence : cahier des charges « Logiciel de pilotage Zenitude (V1) » du 2 décembre 2026** (état des lieux, ce qu'il
+  faut garder, supprimer, modifier, ajouter ; ergonomie ; jalons J0 à J4). J0 livré (lot 42). **Gel fonctionnel** jusqu'à
+  J2 : prochaines étapes J1 (hébergement privé, Microsoft 365, secrets hors GitHub, moteur unique) puis J2 (résidence
+  pilote réelle, clôture mensuelle, mapping du CR de gestion validé).
 
 ## Ce qui est fait
 
@@ -39,11 +43,22 @@ Ce fichier résume l'état du projet pour une nouvelle conversation ou un nouvea
 | 25 | Socle de données pour Claude : paquet standard (résidence ou groupe) de chiffres réels, contrôles C01 à C10, référence et empreinte ; missions versionnées par catégorie ; historique des paquets et documents produits | 21 |
 | 28-30 | Analyse des écarts : écarts à expliquer (statut, commentaire, historique), coûts par nature, cascade de l'EBITDA, volume et prix, fournisseurs, anomalies et cut-off, cohérence compta / KPI / paie, comparaison des résidences, seuils, paquet d'écarts pour Claude | 23 |
 | 18b | Synchronisation lancée depuis la page Import comptable (résidence ou groupe), période d'import, masquage du brouillard, historique | 17 |
+| 31 | Page des résidences et sociétés : création, archivage, codes des autres outils, groupes et classements | 13 |
+| 32-34 | Éditeur de prompt, bibliothèque commune, rapports simplifiés | 14 |
+| 33-38 | Rapport mensuel de pilotage (PDF, feux, cartes, budget) | 15 |
+| 39-40 | Suivi des loyers (hypothèses, loyer officiel, négociations, alertes), import et export Excel, loyers en trésorerie | 15 |
+| 41 | Module Budget (campagne, saisie, hypothèses, CR budgété, contrôles, arbitrages, écarts au budget) | 14 |
+| 42 | J0 du cahier des charges : menu par usage, Accueil, Mes saisies, recherche Ctrl + K, renvois cliquables, période repliée, KPI comparés à N-1, feux lisibles sans couleur, contrastes et tailles de texte, dernier mois paramétrable | 9 |
 | 13 | Chiffres publiés dans la base par GitHub Actions et lus selon le parc (compte de résultat, tableaux de bord, trésorerie) ; ajustements et comptes simulés partagés dans la base, actifs dès leur création ; lissage ; nettoyage des résidences de test (huit résidences de démonstration) | 39 |
 
 Site (`index.html`, lot 7) : application de pilotage affichée par GitHub Pages, sur huit résidences fictives (`interface/demo/`). Charte graphique Zenitude appliquée (lot 8). Depuis le lot 12, on y entre par `connexion.html` (vraie connexion, base de test Supabase).
 
 ## Décisions prises
+
+- Lot 42 (`docs/decisions/0034`) : J0 du cahier des charges ; gel fonctionnel jusqu'à J2 ; menu par usage ; doublons retirés du menu
+  (Indicateurs hôteliers, Écarts Réel → Ajusté, Sections analytiques, Paie et comptabilité du Social, Base budget du Social) ;
+  `ZENITUDE_DERNIER_MOIS` remplace les dates figées.
+- Lots 31 à 41 : décisions 0023 à 0033 (sociétés, prompts, rapport mensuel, loyers, budget).
 
 - Lots 28 à 30 (`docs/decisions/0022`) : écarts recalculés à chaque affichage (référence Python `zenitude/analyse/ecarts.py`, page identique), jamais stockés ; seuls statut, commentaire et seuils sont en base (migration 019) ; résidence retenue seulement si la comptabilité couvre période et référence ; références N-1, période précédente, moyenne 12 mois.
 
@@ -95,7 +110,7 @@ Site (`index.html`, lot 7) : application de pilotage affichée par GitHub Pages,
 
 ```
 pip install -r requirements.txt
-python -m pytest            # 524 tests (les tests de page demandent Playwright, ceux des lots 12 et 13 sur la base une base PostgreSQL)
+python -m pytest            # 528 tests (lot 42) (les tests de page demandent Playwright, ceux des lots 12 et 13 sur la base une base PostgreSQL)
                             # sur GitHub : onglet Actions, lancé automatiquement à chaque dépôt
 sh demo.sh                  # démonstration complète
 python interface/generer_site.py   # régénère index.html (en ligne, sans données)

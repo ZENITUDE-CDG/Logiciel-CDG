@@ -88,7 +88,7 @@ def test_mes_saisies_et_renvois(site):
     pg, err = ouvrir(site, "GROUPE")
     pg.evaluate("allerA('saisies', 'saisies')")
     txt = pg.inner_text("#contenu")
-    assert "Mes saisies" in txt and "Comptabilité importée" in txt and "Par résidence" in txt
+    assert "Mes saisies" in txt and "Comptabilité complète" in txt and "Par résidence" in txt
     assert pg.locator("table.j0-saisies tbody tr").count() == len(pg.evaluate("perimetre('GROUPE').dossiers"))
     # Un bouton « Ouvrir » change de résidence et ouvre l'écran où corriger.
     b = pg.locator("table.j0-saisies [data-aller-d]").first
@@ -97,7 +97,7 @@ def test_mes_saisies_et_renvois(site):
     assert pg.evaluate("etat.perim") == d and pg.evaluate("etat.page") == cible
     # Le compteur du menu reprend le nombre de saisies en attente.
     pg.evaluate("allerA('saisies', 'saisies')")
-    n = pg.evaluate("j0Saisies(perimetre(etat.perim), j0MoisAnalyse()).aFaire")
+    n = pg.evaluate("j0Saisies(perimetre(etat.perim), j0Periode()).aFaire")
     assert pg.inner_text("#j0-nb-saisies") == (str(n) if n else "")
     # Renvoi : le message « Export bloqué » porte un bouton vers Paramètres KPI.
     pg.evaluate("choisir('DEMO-2006'); allerA('administrer', 'externes')")
@@ -126,16 +126,16 @@ def test_recherche_globale(site):
     assert pg.evaluate("etat.page") == "tr_position" and not err
 
 
-def test_periode_repliee_et_cumul_de_l_exercice(site):
+def test_raccourci_cumul_de_l_exercice(site):
+    # Lot 43 : la réglette reste toujours ouverte (plus de repli).
     pg, err = ouvrir(site)
     pg.evaluate("allerA('piloter', 'synthese')")
-    assert not pg.is_visible(".reg-piste")
+    assert pg.is_visible(".reg-piste")
     libs = pg.locator("#reg-rac button[data-r]").all_inner_texts()
     assert libs[0] == "Dernier mois" and "Cumul de l’exercice" in libs
-    pg.click("#j0-perso")
-    assert pg.is_visible(".reg-piste")
-    pg.click("#j0-perso")
-    assert not pg.is_visible(".reg-piste") and not err
+    pg.click("#reg-rac button:has-text('Cumul de l’exercice')")
+    x = pg.evaluate("exerciceActif(perimetre(etat.perim))")
+    assert pg.evaluate("etat.lo") == x["lo"] and not err
 
 
 def test_cartes_kpi_comparees_a_n1(site):

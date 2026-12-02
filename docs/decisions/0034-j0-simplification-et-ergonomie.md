@@ -22,8 +22,8 @@ jalon J0, sections 5, 6 et 8), phase test, données fictives.
 6. **Recherche globale** Ctrl + K (U3) : pages, résidences, groupes, indicateurs, sans accents requis.
 7. **Renvois cliquables** (U5) : un message qui cite un autre écran porte un bouton vers cet écran ; les anciens
    chemins de menu cités dans les textes sont réécrits (« Administrer, Import DSN »).
-8. **Période** (U6) : réglette repliée par défaut (« Personnaliser… »), raccourci « Cumul de l'exercice ».
-   L'exercice du ruban reste le réglage principal.
+8. **Période** (U6) : raccourci « Cumul de l'exercice ». (Le repli de la réglette et le sélecteur « Mois analysé »
+   ont été retirés au lot 43, décision 0035 : la réglette est le seul réglage de période.)
 9. **Lisibilité et accessibilité** (U9, U12 à U15) : cartes KPI de la synthèse comparées à N-1 avec le sens écrit
    (favorable, défavorable, stable) ; feux avec symbole et mot ; textes de 12 px au moins hors rapport mensuel
    (dont la mise en page reste celle du lot 36) ; gris de texte à 4,5:1 au moins (WCAG 2.1 AA) en thème clair et

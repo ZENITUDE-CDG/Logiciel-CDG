@@ -49,12 +49,14 @@ Ce fichier résume l'état du projet pour une nouvelle conversation ou un nouvea
 | 39-40 | Suivi des loyers (hypothèses, loyer officiel, négociations, alertes), import et export Excel, loyers en trésorerie | 15 |
 | 41 | Module Budget (campagne, saisie, hypothèses, CR budgété, contrôles, arbitrages, écarts au budget) | 14 |
 | 42 | J0 du cahier des charges : menu par usage, Accueil, Mes saisies, recherche Ctrl + K, renvois cliquables, période repliée, KPI comparés à N-1, feux lisibles sans couleur, contrastes et tailles de texte, dernier mois paramétrable | 9 |
+| 43 | Une seule période (réglette sur toutes les pages de chiffres, choix propres aux pages retirés) ; lots des résidences (situations datées par typologie, statut et motif, typologies et motifs modifiables, graphique mensuel, contrôle de capacité avec les KPI) | 13 |
 | 13 | Chiffres publiés dans la base par GitHub Actions et lus selon le parc (compte de résultat, tableaux de bord, trésorerie) ; ajustements et comptes simulés partagés dans la base, actifs dès leur création ; lissage ; nettoyage des résidences de test (huit résidences de démonstration) | 39 |
 
 Site (`index.html`, lot 7) : application de pilotage affichée par GitHub Pages, sur huit résidences fictives (`interface/demo/`). Charte graphique Zenitude appliquée (lot 8). Depuis le lot 12, on y entre par `connexion.html` (vraie connexion, base de test Supabase).
 
 ## Décisions prises
 
+- Lot 43 (`docs/decisions/0035`) : la réglette est le seul réglage de période ; lots des résidences (migration 025).
 - Lot 42 (`docs/decisions/0034`) : J0 du cahier des charges ; gel fonctionnel jusqu'à J2 ; menu par usage ; doublons retirés du menu
   (Indicateurs hôteliers, Écarts Réel → Ajusté, Sections analytiques, Paie et comptabilité du Social, Base budget du Social) ;
   `ZENITUDE_DERNIER_MOIS` remplace les dates figées.
@@ -110,7 +112,7 @@ Site (`index.html`, lot 7) : application de pilotage affichée par GitHub Pages,
 
 ```
 pip install -r requirements.txt
-python -m pytest            # 528 tests (lot 42) (les tests de page demandent Playwright, ceux des lots 12 et 13 sur la base une base PostgreSQL)
+python -m pytest            # 623 tests (lot 43, dont 102 sur une base PostgreSQL) (les tests de page demandent Playwright, ceux des lots 12 et 13 sur la base une base PostgreSQL)
                             # sur GitHub : onglet Actions, lancé automatiquement à chaque dépôt
 sh demo.sh                  # démonstration complète
 python interface/generer_site.py   # régénère index.html (en ligne, sans données)

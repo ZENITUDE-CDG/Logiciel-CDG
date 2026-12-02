@@ -17,7 +17,7 @@ Facultatif (nettoyage, section 5 du cahier des charges) : supprimer dans GitHub 
 | Saisies dispersées | **Mes saisies** : tout ce qui manque pour le mois, par résidence, avec un bouton « Ouvrir » |
 | Pas de recherche | **Ctrl + K** ou bouton « Rechercher » : pages, résidences, indicateurs |
 | « Corrigez dans Paramètres KPI » sans lien | Bouton « Ouvrir Paramètres KPI → » |
-| Réglette toujours ouverte | Raccourcis seuls, « Personnaliser… » pour la réglette ; « Cumul de l'exercice » |
+| Réglette sur quelques pages | Réglette sur toutes les pages de chiffres, raccourci « Cumul de l'exercice » (lot 43) |
 | KPI sans comparaison | KPI de la synthèse avec écart à N-1 et sens écrit |
 | Feux de couleur | Feux avec symbole et mot (favorable, à surveiller, défavorable) |
 | Petits textes gris clair | Textes plus grands, contrastes conformes WCAG AA |

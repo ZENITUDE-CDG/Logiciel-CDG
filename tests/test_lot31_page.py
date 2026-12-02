@@ -131,14 +131,14 @@ def test_classement_exclusif_et_groupes(site):
 
 def test_fiche_exercices_et_ajustements(site):
     pg, err = ouvrir(site, "DEMO-2006")
-    lignes = pg.locator("#contenu table").nth(0).locator("tbody tr")
+    lignes = pg.locator("#contenu .bloc:has(h2:has-text('Exercices comptables')) table").locator("tbody tr")  # lot 43 : le bloc Lots vient en tête
     rangs = [lignes.nth(i).locator("td").nth(0).inner_text().split()[0] for i in range(lignes.count())]
     assert rangs == ["N-2", "N-1", "N", "N+1", "N+2"]
     assert pg.locator("#soc-ex-tous").count() == 0
     pg.evaluate("""D.imports['DEMO-2006'].unshift({ rang: 'N-3', debut: '2022-10-01', fin: '2023-06-30', ecritures: 0, periode_importee: null }); majContenu()""")
     assert pg.inner_text("#soc-ex-tous") == "Voir plus (1)"
     pg.click("#soc-ex-tous")
-    assert "9 mois" in pg.inner_text("#contenu table >> nth=0")
+    assert "9 mois" in pg.inner_text("#contenu .bloc:has(h2:has-text('Exercices comptables')) table")
     for i in range(7):
         pg.evaluate(f"""AJ.liste.push({{ id: 'AJ-90{i}', actif: true, type: 'provision', libelle: 'Provision {i}', compte: '681000', mode: 'regle', portee: 'tous',
           termes: [{{ t: 'fixe', montant: '1' }}], du: '', au: '', modifie_le: '2026-11-0{i + 1}T10:00:00Z', modifie_par: 'auteur{i}@exemple.invalid' }})""")

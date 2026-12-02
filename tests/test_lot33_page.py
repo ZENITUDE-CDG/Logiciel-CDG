@@ -19,7 +19,9 @@ from test_lot32_page import ouvrir, site  # noqa: E402,F401
 
 
 def aller(pg):
+    # Lot 43 : le rapport suit la réglette ; « Dernier mois » donne le rapport du mois.
     pg.evaluate("allerA('rapports', 'rapport_activite')")
+    pg.click("#reg-rac button:has-text('Dernier mois')")
     pg.wait_for_selector(".rap-page")
 
 
@@ -39,10 +41,10 @@ def test_montants_egaux_au_tableau_ebitda(site):
               "TRÉSORERIE ET ENCAISSEMENTS", "ÉVOLUTION, ", "DÉFINITIONS", "Ce qui progresse", "À surveiller", "Effort de loyer", "EBITDA par nuitée disponible"):
         assert t in texte.upper() or t in texte, t
     # Cumul de l'exercice et réglette
-    pg.click("[data-rap-mode='cumul']")
+    pg.click("#reg-rac button:has-text('Cumul de l’exercice')")
     ms = pg.evaluate("rapPeriode(perimetre(etat.perim))")
     assert len(ms) > 1 and ms[-1] == dm and "Cumul de l’exercice" in pg.inner_text(".rap-cartouche")
-    pg.click("[data-rap-mode='periode']")
+    pg.click("#reg-rac button:has-text('12 derniers mois')")
     assert pg.evaluate("rapPeriode(perimetre(etat.perim))")[-1] == dm
     assert erreurs == []
     pg.close()
@@ -180,7 +182,7 @@ def test_mise_en_page(site, per, mode):
         pg.evaluate("sessionStorage.setItem('zen-utilisateur', JSON.stringify({ mail: 'demo@exemple.invalid', nom: 'Démo', ini: 'D' })); localStorage.clear()")
         pg.reload()
         pg.wait_for_selector("#ecran-choix.visible")
-        pg.evaluate(f"choisir('{per}'); RAP.mode = '{mode}'; RAP.pages = {'true' if per == 'GROUPE' else 'false'}; allerA('rapports', 'rapport_activite')")
+        pg.evaluate(f"choisir('{per}'); var iD = idxMois(D.meta.dernier_mois_importe), x = exerciceActif(perimetre(etat.perim)); if ('{mode}' === 'mois') {{ etat.lo = iD; etat.hi = iD + 1; }} else if ('{mode}' === 'cumul' && x) {{ etat.lo = x.lo; etat.hi = Math.min(iD + 1, x.hi); }}; RAP.pages = {'true' if per == 'GROUPE' else 'false'}; allerA('rapports', 'rapport_activite')")
         pg.wait_for_selector(".rap-page")
         assert defauts(pg, largeur, imprime) == [], (per, mode, largeur, imprime)
         assert erreurs == []

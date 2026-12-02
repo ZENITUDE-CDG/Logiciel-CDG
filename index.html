@@ -705,8 +705,6 @@ body { font-size:14px; }
 .rub-rech kbd { font:inherit; font-size:12px; padding:1px 5px; border-radius:4px; border:1px solid rgba(255,255,255,.35); opacity:.85; }
 @media (max-width:1100px) { .rub-date, .rub-rech kbd { display:none; } }
 @media (max-width:900px) { .rub-fil, .rub-rech span { display:none; } }
-.reglette.replie .reg-piste { display:none; }
-.reglette.replie .reg-haut { margin-bottom:0; }
 .kpi-cmp { font-size:12.5px; font-weight:600; margin-top:4px; }
 .kpi-cmp.ok { color:var(--ok); } .kpi-cmp.ko { color:var(--erreur); } .kpi-cmp.neutre { color:var(--mut); font-weight:500; }
 .rap-feu .pt { color:#fff; font-size:9px; font-weight:700; line-height:12px; text-align:center; }
@@ -741,6 +739,38 @@ body { font-size:14px; }
 .j0-type { grid-row:span 2; align-self:center; font-size:12px; font-weight:700; text-transform:uppercase; color:var(--bleu-clair); }
 .j0-aide { padding:8px 16px; font-size:12px; color:var(--mut); border-top:1px solid var(--bord); }
 :focus-visible { outline:2px solid var(--bleu-clair); outline-offset:2px; }
+
+/* ---------- Lot 43 : période unique (choix propres aux pages retirés) et lots ---------- */
+.rap-outils .champ-aj:has([data-rap-mode]), .segment:has([data-an-bu]), label[for=cp-mois], label:has(#mod-debut), label:has(#mod-fin) { display:none !important; }
+table.fin td, table.fin th { white-space:nowrap; }
+.case.nd { background:none; border:0; color:var(--faible); }
+.j0-manq { font-size:12px; color:var(--mut); margin-top:2px; }
+.lots-cartes .indic.lots-gestion { border-top:4px solid #007298; } .lots-cartes .indic.lots-ferme { border-top:4px solid #DE7233; } .lots-cartes .indic.lots-hors { border-top:4px solid #8C99A4; }
+.lots-zone { margin:14px 0 6px; }
+.lots-graphe { width:100%; height:auto; max-height:300px; display:block; }
+.lots-legende { display:flex; flex-wrap:wrap; gap:16px; font-size:13px; color:var(--mut); margin:6px 0 10px; }
+.lots-legende i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+.lots-legende i.nr { border:1px dashed var(--bord-fort); }
+.lots-tab td.num, .lots-tab th { white-space:nowrap; }
+.lots-ecart { color:var(--erreur); font-weight:600; } .lots-ok { color:var(--ok); }
+.lots-h3 { font-size:15px; color:var(--titre); margin:18px 0 8px; }
+.lots-err { color:var(--erreur); font-size:13px; margin-top:8px; min-height:1em; }
+.lots-saisie select, .lots-saisie input { padding:5px 8px; border:1px solid var(--bord-fort); border-radius:6px; background:var(--surface); }
+
+/* ---------- Lot 43 : finitions visuelles ---------- */
+td.aj-actions { display:table-cell !important; white-space:nowrap; vertical-align:top; }
+td.aj-actions > * + * { margin-left:6px; }
+td.num, th.num { white-space:nowrap; }
+small { font-size:max(12px, .85em); }
+.j0-mail { white-space:nowrap; }
+.rub-in > .rub-rech { flex-shrink:0; margin-right:4px; }
+.rub-fil { flex:1 1 0; }
+@media (max-width:1320px) { .rub-date { display:none; } }
+.j0-bloc-rap .rap-carte .n, .j0-bloc-rap .rap-feu, .j0-bloc-rap .rap-feu b, .j0-bloc-rap .rap-axe, .j0-bloc-rap .rap-plage, .j0-bloc-rap .rap-mini.vide,
+.j0-bloc-rap .rap-cmp, .j0-bloc-rap .rap-feu-lib, .j0-bloc-rap .rap-note, .j0-bloc-rap .rap-leg { font-size:12px; }
+.j0-bloc-rap .legende, .j0-bloc-rap .mut, .j0-bloc-rap .rap-msg { font-size:12px !important; }
+.btn, .btn-petit { white-space:nowrap; }
+.j0-afaire .btn { flex-shrink:0; }
 </style>
 </head>
 <body>
@@ -2122,7 +2152,7 @@ PAGES.resultat = function (p) {
   if (etat.crPerim !== p.id || !opts.some(function (o) { return o.id === etat.crSel; })) { etat.crPerim = p.id; etat.crSel = opts.length ? opts[0].id : null; }
   var sel = opts.find(function (o) { return o.id === etat.crSel; });
   var lignes = D.finance.filter(function (f) { return p.dossiers.indexOf(f.dossier) >= 0; });
-  var h = enTete("Compte de résultat", p, "Une publication par résidence, sur son exercice comptable") +
+  var h = enTete("Compte de résultat", p, "Compte de résultat de gestion de la période, puis comptes publiés par exercice") +
     '<div class="bloc"><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th>Exercice</th><th class="num">CA hébergement</th><th class="num">CA services</th><th class="num">Charges</th><th class="num">Résultat</th><th>Statut</th></tr></thead><tbody>';
   lignes.forEach(function (f) {
     var actif = sel && !sel.cumul && sel.id === f.dossier, attr = ' data-cr="' + esc(f.dossier) + '" class="' + (actif ? "sel" : "") + '" title="Afficher le compte de résultat détaillé"';
@@ -3024,10 +3054,10 @@ PAGES.residence = function (p) {
     ligneFiche("Date d’ouverture", r.ouverture ? dateFr(r.ouverture) : "") + ligneFiche("Rattachée depuis", r.date_effet ? dateFr(r.date_effet) : "") + ligneFiche("Statut", r.archivee ? "archivée" : r.statut) + "</dl>" +
     socIdentHtml(resId, socEditeur()) + "</div>";
   /* Indicateurs du dernier mois importé */
-  var kp = resultatFen([d], [dm], ajuste());
-  h += '<div class="bloc"><div class="bloc-tete"><h2>Indicateurs, ' + esc(moisLong(dm)) + (ajuste() ? " (ajusté)" : " (réel)") + '</h2><span class="legende">Dernier mois importé</span></div><div class="kpi-mini">' +
+  var fw = fenetre(), kp = resultatFen([d], fw, ajuste()); /* lot 43 : période de la réglette */
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Indicateurs, ' + esc(libFenetre()) + (ajuste() ? " (ajusté)" : " (réel)") + '</h2><span class="legende">Période de la réglette</span></div><div class="kpi-mini">' +
     principaux.map(function (k) { var v = kp[k.code];
-      var sp = xa({ t: "kpi", k: k.code, d: [d], m: [dm], a: ajuste() });
+      var sp = xa({ t: "kpi", k: k.code, d: [d], m: fw, a: ajuste() });
       return v && v.statut === "calculé" ? '<div' + sp + '><span class="n">' + esc(k.nom) + '</span><span class="v">' + esc(v.affichage) + "</span></div>"
         : '<div class="nc"' + sp + '><span class="n">' + esc(k.nom) + '</span><span class="v" title="' + esc(v ? v.motif : "") + '">Non calculable</span></div>'; }).join("") + "</div></div>";
   h += socExercicesHtml(d);
@@ -3040,7 +3070,7 @@ PAGES.residence = function (p) {
   h += socGroupesHtml(d, resId);
   h += socAjustementsHtml(d);
   /* Couverture des données */
-  h += '<div class="bloc large"><div class="bloc-tete"><h2>Données disponibles, ' + D.meta.annee + '</h2><span class="legende">Comptabilité et exploitation, mois par mois</span></div>' + grilleCouverture(p, true) + "</div>";
+  h += '<div class="bloc large"><div class="bloc-tete"><h2>Données disponibles, ' + esc(libFenetre()) + '</h2><span class="legende">Comptabilité et exploitation, mois par mois</span></div>' + grilleCouverture(p, true) + "</div>";
   if (socEditeur()) h += '<div class="bloc large"><div class="bloc-tete"><h2>Historique de la fiche</h2><span class="legende">Dix dernières modifications</span></div>' + socJournalHtml(SOC.journal.filter(function (j) { return j.residence_id === resId; }).slice(0, 10), false) + "</div>";
   el("contenu").innerHTML = h + "</div>";
   socBrancherIdent(el("soc-identite"));
@@ -10871,7 +10901,7 @@ buCharger();
      Les pages gardent leur identifiant : allerA(ancienne section, page) reste valable.
    - Pages retirées du menu (doublons, section 5 du cahier) : J0_RETIREES. Leur code reste, sans entrée de menu.
    - Accueil (U1), Mes saisies (U4), recherche globale Ctrl+K (U3), renvois cliquables (U5),
-     période repliée (U6), cartes KPI comparées à N-1 (U9), fil d'Ariane et date des données (U15).
+     raccourci « Cumul de l'exercice » (U6), cartes KPI comparées à N-1 (U9), fil d'Ariane et date des données (U15).
    Aucun calcul officiel nouveau : l'accueil reprend les fonctions du rapport mensuel ; Mes saisies lit
    les états déjà chargés (couverture comptable, KPI, DSN, écarts, loyers, budget).
    ====================================================================================== */
@@ -10988,6 +11018,8 @@ function j0Renvois(racine) {
   var w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT), n, a = [];
   while ((n = w.nextNode())) a.push(n);
   a.forEach(function (t) { var v = t.nodeValue, x = v; J0_TEXTES.forEach(function (r) { x = x.replace(r[0], r[1]); }); if (x !== v) t.nodeValue = x; });
+  /* Une adresse e-mail seule dans une cellule ne se coupe pas sur deux lignes. */
+  racine.querySelectorAll("td:not(.j0-mail)").forEach(function (td) { if (td.children.length === 0 && /^[^\s@]+@[^\s@]+$/.test(td.textContent.trim())) td.classList.add("j0-mail"); });
   racine.querySelectorAll(".connexion-etat:not([data-j0]), .vide-etat:not([data-j0])").forEach(function (b) {
     b.setAttribute("data-j0", "1");
     if (b.querySelector("[data-aller]")) return;
@@ -11014,7 +11046,7 @@ document.addEventListener("click", function (e) {
 var j0RendreOrigine = rendre;
 rendre = function () { j0RendreOrigine(); j0MajRuban(); j0Renvois(el("contenu")); j0Observer(); };
 
-/* ---------- Période : réglette repliée par défaut, cumul de l'exercice (U6) ---------- */
+/* ---------- Période : raccourci « Cumul de l'exercice » (U6) ; réglette toujours ouverte (lot 43) ---------- */
 var j0RaccourcisOrigine = raccourcis;
 raccourcis = function (p) {
   var r = j0RaccourcisOrigine(p), iD = idxMois(D.meta.dernier_mois_importe), x = exerciceActif(p);
@@ -11022,18 +11054,6 @@ raccourcis = function (p) {
   if (x && x.lo <= iD) r.splice(1, 0, ["Cumul de l’exercice", x.lo, Math.min(iD + 1, x.hi)]);
   return r;
 };
-var j0RegletteOrigine = dessinerReglette;
-dessinerReglette = function (p) {
-  j0RegletteOrigine(p);
-  var rg = document.querySelector("#zone-periode .reglette"); if (!rg) return;
-  var ouverte = !!session("reglette-ouverte");
-  rg.classList.toggle("replie", !ouverte);
-  var b = document.createElement("button"); b.className = "btn-petit j0-perso"; b.id = "j0-perso"; b.setAttribute("aria-expanded", String(ouverte));
-  b.textContent = ouverte ? "Masquer la réglette" : "Personnaliser…"; b.title = "Choisir librement le premier et le dernier mois";
-  var rac = el("reg-rac"); if (rac) rac.appendChild(b);
-  b.addEventListener("click", function () { var o = !rg.classList.toggle("replie"); session("reglette-ouverte", o || null); b.textContent = o ? "Masquer la réglette" : "Personnaliser…"; b.setAttribute("aria-expanded", String(o)); positionnerBulles(); });
-};
-
 /* ---------- Cartes KPI comparées à N-1 (U9) ---------- */
 var J0_SENS = { DMS: 0 }; /* 1 : hausse favorable (défaut) ; 0 : neutre ; -1 : baisse favorable */
 function j0FenetreN1() { var lo = etat.lo - 12, hi = etat.hi - 12; return lo < 0 ? null : MOIS.slice(lo, hi); }
@@ -11062,40 +11082,38 @@ rapFeuxHtml = function (F) {
     return '<div class="rap-feu ' + x.feu + '"><span class="pt ' + x.feu + '" role="img" aria-label="' + l[1] + '">' + l[0] + '</span><div><b>' + esc(x.dom) + '</b> <span class="rap-feu-lib">' + l[1] + "</span><div>" + esc(x.txt) + "</div></div></div>"; }).join("") + "</div>";
 };
 
-/* ---------- Mois analysé (accueil, mes saisies) ---------- */
-function j0MoisAnalyse() {
+/* ---------- Période analysée (accueil, mes saisies) : mois réalisés de la réglette (lot 43) ---------- */
+function j0Periode() {
   var dm = D.meta.dernier_mois_importe, f = fenetre().filter(function (m) { return m <= dm; });
-  return etat.j0Mois && MOIS.indexOf(etat.j0Mois) >= 0 && etat.j0Mois <= dm ? etat.j0Mois : f.length ? f[f.length - 1] : dm;
+  return f.length ? f : [];
 }
-function j0ChoixMois() {
-  var dm = D.meta.dernier_mois_importe, i = idxMois(dm), M = j0MoisAnalyse(), opts = MOIS.slice(Math.max(0, i - 23), i + 1).reverse();
-  return '<label class="j0-mois">Mois analysé <select id="j0-mois">' + opts.map(function (m) { return "<option value=\"" + m + "\"" + (m === M ? " selected" : "") + ">" + esc(moisLong(m)) + "</option>"; }).join("") + "</select></label>";
-}
-function j0BrancherMois() { var s = el("j0-mois"); if (s) s.addEventListener("change", function () { etat.j0Mois = s.value; majContenu(); }); }
+function j0LibPeriode(ms) { return !ms.length ? "aucun mois réalisé" : ms.length === 1 ? moisLong(ms[0]) : moisCourt(ms[0]) + " → " + moisCourt(ms[ms.length - 1]); }
+function j0Manquants(ms, ok) { var x = ms.filter(function (m) { return !ok(m); }); return x; }
 
-/* ---------- Mes saisies (U4) ---------- */
+/* ---------- Mes saisies (U4), sur les mois réalisés de la réglette ---------- */
 function j0Statut(cl, txt) { return '<span class="pastille ' + cl + '">' + esc(txt) + "</span>"; }
-function j0Saisies(p, M) {
+function j0Saisies(p, ms) {
   var admin = !enLigne() || estAdmin(), ds = p.dossiers.filter(function (d) { var r = residence(d); return r && !r.archivee; });
   var ec = {}, okEc = true;
-  try { anCalculer(ds, [M], anReference(), anSeuils(), ajuste()).constats.forEach(function (c) { var su = anSuiviDe(c.cle), st = su ? su.statut : "a_analyser"; if (st === "a_analyser" || st === "a_corriger") ec[c.dossier] = (ec[c.dossier] || 0) + 1; }); } catch (e) { okEc = false; }
+  try { if (ms.length) anCalculer(ds, ms, anReference(), anSeuils(), ajuste()).constats.forEach(function (c) { var su = anSuiviDe(c.cle), st = su ? su.statut : "a_analyser"; if (st === "a_analyser" || st === "a_corriger") ec[c.dossier] = (ec[c.dossier] || 0) + 1; }); } catch (e) { okEc = false; }
   var camp = (BU.camp || []).filter(function (c) { return c.statut === "ouverte"; }).slice(-1)[0] || null;
   var lignes = ds.map(function (d) {
-    var cpt = !!(COUV[d] && COUV[d][M]);
-    var kpiImp = MESURES_IMP.some(function (x) { return x.dossier === d && x.mois === M; }), kpiOk = kpiImp;
-    if (!kpiOk) { var v = resultatFen([d], [M], ajuste()); kpiOk = principaux.some(function (k) { return v[k.code] && v[k.code].statut === "calculé"; }); }
-    var dsn = admin ? (DSN.mois || []).some(function (x) { return x.dossier === d && x.mois === M; }) : null;
-    var lo = null; try { if (LO && LO.offPar && LO.offPar[d] && LO.offPar[d].length) lo = loAlertesActives(loAnalyser(d, [M])).length; } catch (e) { lo = null; }
+    var cpt = j0Manquants(ms, function (m) { return !!(COUV[d] && COUV[d][m]); });
+    var kpi = j0Manquants(ms, function (m) {
+      if (MESURES_IMP.some(function (x) { return x.dossier === d && x.mois === m; })) return true;
+      var v = resultatFen([d], [m], ajuste()); return principaux.some(function (k) { return v[k.code] && v[k.code].statut === "calculé"; }); });
+    var dsn = admin ? j0Manquants(ms, function (m) { return (DSN.mois || []).some(function (x) { return x.dossier === d && x.mois === m; }); }) : null;
+    var lo = null; try { if (ms.length && LO && LO.offPar && LO.offPar[d] && LO.offPar[d].length) lo = loAlertesActives(loAnalyser(d, ms)).length; } catch (e) { lo = null; }
     var bu = null; if (camp) { var vs = buVersionsDe(camp.id, d), v2 = vs[vs.length - 1]; if (v2) bu = (BU.contrib || []).filter(function (c) { return c.version_id === v2.id && ["a_faire", "en_cours", "renvoye"].indexOf(c.statut) >= 0; }).length; }
-    return { d: d, cpt: cpt, kpi: kpiOk, dsn: dsn, ec: okEc ? ec[d] || 0 : null, lo: lo, bu: bu };
+    return { d: d, cpt: cpt, kpi: kpi, dsn: dsn, ec: okEc ? ec[d] || 0 : null, lo: lo, bu: bu };
   });
-  var n = function (f) { return lignes.filter(f).length; };
-  return { lignes: lignes, admin: admin, camp: camp, okEc: okEc,
-    aFaire: n(function (l) { return !l.cpt; }) + n(function (l) { return !l.kpi; }) + (admin ? n(function (l) { return l.dsn === false; }) : 0) + n(function (l) { return l.ec > 0; }) + n(function (l) { return l.lo > 0; }) + n(function (l) { return l.bu > 0; }),
+  var n = function (f) { return lignes.filter(f).length; }, somme = function (k) { return lignes.reduce(function (s, l) { return s + (l[k] ? l[k].length : 0); }, 0); };
+  return { lignes: lignes, admin: admin, camp: camp, okEc: okEc, ms: ms,
+    aFaire: somme("cpt") + somme("kpi") + (admin ? somme("dsn") : 0) + n(function (l) { return l.ec > 0; }) + n(function (l) { return l.lo > 0; }) + n(function (l) { return l.bu > 0; }),
     resume: [
-      ["Comptabilité importée", n(function (l) { return l.cpt; }), lignes.length, "administrer|pennylane", "Import comptable"],
-      ["KPI du mois disponibles", n(function (l) { return l.kpi; }), lignes.length, "administrer|externes", "Déposer les KPI"],
-      admin ? ["DSN déposées", n(function (l) { return l.dsn; }), lignes.length, "administrer|so_import", "Déposer les DSN"] : null,
+      ["Comptabilité complète", n(function (l) { return !l.cpt.length; }), lignes.length, "administrer|pennylane", "Import comptable"],
+      ["KPI complets", n(function (l) { return !l.kpi.length; }), lignes.length, "administrer|externes", "Déposer les KPI"],
+      admin ? ["DSN complètes", n(function (l) { return !l.dsn.length; }), lignes.length, "administrer|so_import", "Déposer les DSN"] : null,
       ["Sans écart à analyser", okEc ? n(function (l) { return !l.ec; }) : null, lignes.length, "analyser|an_constats", "Commenter les écarts"],
       ["Loyers sans alerte", n(function (l) { return l.lo === 0; }), n(function (l) { return l.lo !== null; }), "prevoir|lo_alertes", "Traiter les alertes"],
       camp ? ["Budgets déposés", n(function (l) { return l.bu === 0; }), n(function (l) { return l.bu !== null; }), "prevoir|bu_saisie", "Saisir le budget"] : null
@@ -11103,51 +11121,59 @@ function j0Saisies(p, M) {
 }
 function j0MajCompteSaisies() {
   var b = el("j0-nb-saisies"), p = perimetre(etat.perim); if (!b || !p) return;
-  try { var n = j0Saisies(p, j0MoisAnalyse()).aFaire; b.textContent = n ? String(n) : ""; b.title = n ? n + " saisie(s) ou contrôle(s) en attente" : ""; } catch (e) { b.textContent = ""; }
+  try { var n = j0Saisies(p, j0Periode()).aFaire; b.textContent = n ? String(n) : ""; b.title = n ? n + " saisie(s) ou contrôle(s) en attente sur la période" : ""; } catch (e) { b.textContent = ""; }
 }
 PAGES.saisies = function (p) {
-  var M = j0MoisAnalyse(), S = j0Saisies(p, M);
-  var h = enTete("Mes saisies", p, "Ce qui reste à déposer, saisir ou commenter pour " + moisLong(M), j0ChoixMois());
+  var ms = j0Periode(), S = j0Saisies(p, ms), nm = ms.length;
+  var h = enTete("Mes saisies", p, "Ce qui reste à déposer, saisir ou commenter, " + j0LibPeriode(ms) + " (mois réalisés de la période)");
+  if (!nm) { el("contenu").innerHTML = h + '<div class="bloc vide-etat"><h2>Aucun mois réalisé dans la période</h2><p>Choisissez avec la réglette des mois déjà importés.</p></div>'; return; }
   h += '<div class="j0-resume">' + S.resume.map(function (x) {
     var tot = x[2], fait = x[1], ok = tot && fait === tot, cl = fait === null || !tot ? "neutre" : ok ? "ok" : "ko";
     return '<div class="j0-res-carte ' + cl + '"><div class="nom">' + esc(x[0]) + '</div><div class="val">' + (fait === null || !tot ? "–" : nb(fait) + " / " + nb(tot)) + "</div>" +
       (cl === "ko" ? '<button class="btn-petit" data-aller="' + x[3] + '">' + esc(x[4]) + " →</button>" : '<div class="j0-ok">' + (cl === "ok" ? "✓ À jour" : "Sans objet") + "</div>") + "</div>";
   }).join("") + "</div>";
-  var cellule = function (val, okTxt, koTxt, aller, d) {
-    if (val === null || val === undefined) return '<td class="mut">–</td>';
-    var ok = val === true || val === 0;
-    return "<td>" + j0Statut(ok ? "ok" : "ko", ok ? okTxt : (typeof val === "number" ? val + " " : "") + koTxt) + (ok ? "" : ' <button class="lien-mini" data-aller="' + aller + '" data-aller-d="' + esc(d) + '">Ouvrir</button>') + "</td>";
+  var lien = function (aller, d) { return ' <button class="lien-mini" data-aller="' + aller + '" data-aller-d="' + esc(d) + '">Ouvrir</button>'; };
+  var mois = function (manq, aller, d) {
+    if (manq === null || manq === undefined) return '<td class="mut">–</td>';
+    if (!manq.length) return "<td>" + j0Statut("ok", nm === 1 ? "Complet" : nm + " / " + nm + " mois") + "</td>";
+    return '<td title="Mois manquants : ' + esc(manq.map(moisLong).join(", ")) + '">' + j0Statut("ko", (nm - manq.length) + " / " + nm + " mois") + '<div class="j0-manq">manque ' + esc(manq.slice(0, 3).map(moisCourt).join(", ") + (manq.length > 3 ? "…" : "")) + "</div>" + lien(aller, d) + "</td>";
   };
-  h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence, ' + esc(moisLong(M)) + '</h2><span class="legende">« Ouvrir » change de résidence et ouvre l’écran où corriger.</span></div><div class="defile"><table class="tab j0-saisies"><thead><tr><th>Résidence</th><th>Comptabilité</th><th>KPI du mois</th>' +
+  var nombre = function (val, okTxt, koTxt, aller, d) {
+    if (val === null || val === undefined) return '<td class="mut">–</td>';
+    return "<td>" + (val === 0 ? j0Statut("ok", okTxt) : j0Statut("ko", val + " " + koTxt) + lien(aller, d)) + "</td>";
+  };
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Par résidence, ' + esc(j0LibPeriode(ms)) + '</h2><span class="legende">« Ouvrir » change de résidence et ouvre l’écran où corriger. Survolez un statut pour la liste des mois manquants.</span></div><div class="defile"><table class="tab j0-saisies"><thead><tr><th>Résidence</th><th>Comptabilité</th><th>KPI</th>' +
     (S.admin ? "<th>DSN</th>" : "") + "<th>Écarts</th><th>Loyers</th>" + (S.camp ? "<th>Budget</th>" : "") + "</tr></thead><tbody>" +
     S.lignes.map(function (l) {
-      return "<tr><td><b>" + esc(nomResidence(l.d)) + "</b></td>" + cellule(l.cpt, "Importée", "Manquante", "administrer|pennylane", l.d) + cellule(l.kpi, "Disponibles", "À déposer", "administrer|externes", l.d) +
-        (S.admin ? cellule(l.dsn, "Déposée", "À déposer", "administrer|so_import", l.d) : "") + cellule(l.ec, "Aucun", "à analyser", "analyser|an_constats", l.d) + cellule(l.lo, "Aucune alerte", "alerte(s)", "prevoir|lo_alertes", l.d) +
-        (S.camp ? cellule(l.bu, "Déposé", "contribution(s) attendue(s)", "prevoir|bu_saisie", l.d) : "") + "</tr>";
+      return "<tr><td><b>" + esc(nomResidence(l.d)) + "</b></td>" + mois(l.cpt, "administrer|pennylane", l.d) + mois(l.kpi, "administrer|externes", l.d) +
+        (S.admin ? mois(l.dsn, "administrer|so_import", l.d) : "") + nombre(l.ec, "Aucun", "à analyser", "analyser|an_constats", l.d) + nombre(l.lo, "Aucune alerte", "alerte(s)", "prevoir|lo_alertes", l.d) +
+        (S.camp ? nombre(l.bu, "Déposé", "contribution(s) attendue(s)", "prevoir|bu_saisie", l.d) : "") + "</tr>";
     }).join("") + "</tbody></table></div></div>";
-  el("contenu").innerHTML = h; j0BrancherMois();
+  el("contenu").innerHTML = h;
 };
 
-/* ---------- Accueil (U1) ---------- */
-var J0_TUILES = [["piloter|rapport_activite", "Rapport mensuel", "Le document de pilotage du mois, en PDF"], ["piloter|resultat", "Compte de résultat", "Réel, ajusté, N-1"],
+/* ---------- Accueil (U1), sur la période de la réglette (mêmes règles que le rapport mensuel) ---------- */
+var J0_TUILES = [["piloter|rapport_activite", "Rapport mensuel", "Le document de pilotage, en PDF"], ["piloter|resultat", "Compte de résultat", "Réel, ajusté, N-1"],
   ["analyser|an_constats", "Écarts à expliquer", "Les écarts à commenter"], ["prevoir|tr_position", "Trésorerie", "Position et prévisions"], ["prevoir|bu_pilotage", "Budget", "Campagne en cours"], ["piloter|suivi", "Indicateurs suivis", "Tous les KPI du catalogue"]];
 PAGES.accueil = function (p) {
-  var M = j0MoisAnalyse(), u = etat.utilisateur ? String(etat.utilisateur.nom || "").split(" ")[0] : "";
-  var h = enTete((u ? "Bonjour " + u : "Accueil"), p, "Situation de " + moisLong(M) + ". " + j0DateDonnees(), j0ChoixMois());
-  var S = null; try { S = j0Saisies(p, M); } catch (e) { S = null; }
-  if (S) h += '<div class="j0-afaire ' + (S.aFaire ? "ko" : "ok") + '"><div><b>' + (S.aFaire ? S.aFaire + " saisie" + (S.aFaire > 1 ? "s" : "") + " ou contrôle" + (S.aFaire > 1 ? "s" : "") + " en attente pour " + esc(moisLong(M)) : "Tout est à jour pour " + esc(moisLong(M))) + "</b><span>" +
+  var ms = j0Periode(), u = etat.utilisateur ? String(etat.utilisateur.nom || "").split(" ")[0] : "";
+  var h = enTete((u ? "Bonjour " + u : "Accueil"), p, "Situation " + (ms.length === 1 ? "de " : "sur ") + j0LibPeriode(ms) + ". " + j0DateDonnees());
+  var S = null; try { S = j0Saisies(p, ms); } catch (e) { S = null; }
+  if (S && ms.length) h += '<div class="j0-afaire ' + (S.aFaire ? "ko" : "ok") + '"><div><b>' + (S.aFaire ? S.aFaire + " saisie" + (S.aFaire > 1 ? "s" : "") + " ou contrôle" + (S.aFaire > 1 ? "s" : "") + " en attente sur " + esc(j0LibPeriode(ms)) : "Tout est à jour sur " + esc(j0LibPeriode(ms))) + "</b><span>" +
     S.resume.map(function (x) { return esc(x[0]) + " " + (x[1] === null || !x[2] ? "–" : x[1] + "/" + x[2]); }).join(" · ") + '</span></div><button class="btn ' + (S.aFaire ? "btn-principal" : "btn-ligne") + '" data-aller="saisies|saisies">Voir mes saisies</button></div>';
-  try {
-    var A = rapAnalyse(p, [M], ajuste()), T = rapTreso(A), F = rapFeux(A, T), Mg = rapMessages(A);
+  if (!ms.length) h += '<div class="bloc vide-etat"><h2>Aucun mois réalisé dans la période</h2><p>Choisissez avec la réglette des mois déjà importés (raccourci « Dernier mois »).</p></div>';
+  else try {
+    RAP.mode = typeof l43ModeRapport === "function" ? l43ModeRapport(p) : (ms.length === 1 ? "mois" : "periode");
+    var A = rapAnalyse(p, ms, ajuste()), T = rapTreso(A), F = rapFeux(A, T), Mg = rapMessages(A);
     Mg.surveiller = rapObjectifs(A).concat(Mg.surveiller).slice(0, 5);
-    h += '<div class="bloc j0-bloc-rap"><div class="bloc-tete"><h2>Où en est-on ?</h2><span class="legende">Comparaison à N-1, à défaut à la moyenne des 12 mois précédents. Mêmes règles que le rapport mensuel.</span></div>' + rapFeuxHtml(F) + rapCartesHtml(A) +
+    h += '<div class="bloc j0-bloc-rap"><div class="bloc-tete"><h2>Où en est-on ?</h2><span class="legende">Comparaison à N-1, à défaut à la moyenne des mois précédents. Mêmes règles que le rapport mensuel.</span></div>' + rapFeuxHtml(F) + rapCartesHtml(A) +
       '<div class="rap-deux"><div class="rap-msg ok"><b>Ce qui progresse</b>' + (Mg.bien.length ? "<ul>" + Mg.bien.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucune progression marquée.</p>') + "</div>" +
       '<div class="rap-msg ko"><b>À surveiller</b>' + (Mg.surveiller.length ? "<ul>" + Mg.surveiller.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="mut">Aucun recul marqué.</p>') + "</div></div></div>";
-  } catch (e) { h += '<div class="bloc vide-etat"><h2>Indicateurs indisponibles pour ce mois</h2><p>' + esc(e.message || String(e)) + "</p></div>"; }
+  } catch (e) { h += '<div class="bloc vide-etat"><h2>Indicateurs indisponibles sur cette période</h2><p>' + esc(e.message || String(e)) + "</p></div>"; }
   h += '<div class="bloc"><div class="bloc-tete"><h2>Accès rapides</h2><span class="legende">Ctrl + K pour chercher une page, un indicateur ou une résidence.</span></div><div class="j0-tuiles">' +
     J0_TUILES.filter(function (t) { var pg = t[0].split("|")[1]; return PAGES_ADMIN.indexOf(pg) < 0 || !enLigne() || estAdmin(); }).map(function (t) {
       return '<button class="j0-tuile" data-aller="' + t[0] + '"><b>' + esc(t[1]) + "</b><span>" + esc(t[2]) + "</span></button>"; }).join("") + "</div></div>";
-  el("contenu").innerHTML = h; j0BrancherMois();
+  el("contenu").innerHTML = h;
 };
 
 /* ---------- Recherche globale (U3) ---------- */
@@ -11206,6 +11232,356 @@ document.addEventListener("keydown", function (e) {
   else if (e.key === "Escape") j0FermerRecherche();
 });
 if (el("btn-recherche")) el("btn-recherche").addEventListener("click", function (e) { e.stopPropagation(); j0OuvrirRecherche(); });
+
+/* ======================================================================================
+   Lot 43 : une seule période (la réglette) et lots des résidences.
+   Décision : docs/decisions/0035-periode-unique-et-lots.md. Règles : docs/lots.md. Mise en route : docs/lot43_mise_en_route.md.
+   - La réglette est sur toutes les pages qui affichent des chiffres (L43_SANS_REGLETTE : imports, référentiels,
+     paramètres et saisie du budget) ; les choix de période propres à une page sont retirés : rapport mensuel
+     (mois, cumul ou période déduits de la réglette), écarts au budget, FEES à refacturer (dernier mois réalisé de
+     la réglette), modèle KPI, lissage (exercice du dernier mois), compte de résultat, contrôle des données,
+     négociations de loyers (date d'effet dans la période).
+   - Lots : situations datées par résidence (typologie, statut, motif, nombre), série mensuelle, graphique,
+     contrôle de capacité avec les KPI importés. Calcul identique à zenitude/lots/calcul.py.
+   ====================================================================================== */
+var L43_SANS_REGLETTE = ["pennylane", "so_import", "plan", "journaux", "parametres", "cp_parametrage", "lo_parametres", "bu_parametres", "an_parametres", "so_postes", "analytique",
+  "bu_pilotage", "bu_saisie", "bu_hypotheses", "bu_cr", "bu_controles", "bu_arbitrages"];
+J0_RUBRIQUES.forEach(function (r) { SOUS[r[0]].forEach(function (x) { if (L43_SANS_REGLETTE.indexOf(x[0]) < 0 && PAGES_PERIODE.indexOf(x[0]) < 0) PAGES_PERIODE.push(x[0]); }); });
+["saisies", "residence", "lo_negociations", "controle"].forEach(function (x) { if (PAGES_SANS_VUE.indexOf(x) < 0) PAGES_SANS_VUE.push(x); });
+
+/* Les choix faits dans une page cèdent à la réglette dès qu'elle bouge. */
+var l43ReglerOrigine = reglerFenetre;
+reglerFenetre = function (lo, hi) { etat.cpMois = null; etat.modDebut = null; etat.modFin = null; l43ReglerOrigine(lo, hi); };
+var l43ExerciceOrigine = choisirExercice;
+choisirExercice = function (rang) { etat.cpMois = null; etat.modDebut = null; etat.modFin = null; l43ExerciceOrigine(rang); };
+function l43Realises() { var dm = D.meta.dernier_mois_importe; return fenetre().filter(function (m) { return m <= dm; }); }
+
+/* Rapport mensuel : mois, cumul de l'exercice ou période, selon la réglette. */
+function l43ModeRapport(p) {
+  var f = l43Realises(); if (f.length <= 1) return "mois";
+  var ex = rapExercice(p, idxMois(f[f.length - 1]));
+  return ex && MOIS[ex.lo] === f[0] ? "cumul" : "periode";
+}
+var l43RapPeriode = rapPeriode;
+rapPeriode = function (p) { RAP.mode = l43ModeRapport(p); return l43RapPeriode(p); };
+var l43Rapport = PAGES.rapport_activite;
+PAGES.rapport_activite = function (p) { RAP.mode = l43ModeRapport(p); l43Rapport(p); };
+var l43AnBudget = PAGES.an_budget;
+PAGES.an_budget = function (p) { etat.anBuMode = "periode"; l43AnBudget(p); };
+var l43Externes = PAGES.externes;
+PAGES.externes = function (p) { etat.modDebut = null; etat.modFin = null; l43Externes(p); };
+/* FEES : le mois de refacturation est le dernier mois réalisé de la réglette (un mois imposé par le code reste prioritaire). */
+var l43CpMoisRef = cpMoisRef;
+cpMoisRef = function () { if (etat.cpMois) return l43CpMoisRef(); var f = l43Realises(), w = fenetre(); return f.length ? f[f.length - 1] : w[w.length - 1]; };
+/* Lissage : l'exercice est celui du dernier mois de la réglette. */
+var l43Lissage = PAGES.lissage;
+PAGES.lissage = function (p) {
+  if (p.type === "residence") { var w = fenetre(), fin = w[w.length - 1], ex = exercicesDe(p.dossiers[0]).find(function (x) { return x.debut.slice(0, 7) <= fin && fin <= x.fin.slice(0, 7); }); if (ex && ex.rang) etat.lisEx = ex.rang; }
+  l43Lissage(p);
+};
+/* Compte de résultat : le compte de résultat de gestion de la période en tête, les comptes publiés par exercice ensuite. */
+var l43Resultat = PAGES.resultat;
+PAGES.resultat = function (p) {
+  l43Resultat(p);
+  var t = document.querySelector("#contenu .titre-page");
+  if (t) { t.insertAdjacentHTML("afterend", bandeauAjuste() + blocFinancier(p) + '<div class="section-tete"><h2>Comptes publiés, par exercice comptable</h2><span class="legende">Instantané figé de chaque exercice : il ne dépend pas de la réglette.</span></div>'); brancherVueFin(); }
+};
+/* Contrôle des données et fiche : grille de couverture sur les mois de la réglette. */
+grilleCouverture = function (p, compta) {
+  var ms = fenetre();
+  var t = '<div class="defile"><table class="tab"><thead><tr><th>Résidence</th>' + (compta ? "<th>Source</th>" : "") + ms.map(function (m) { return '<th class="c">' + moisCourt(m) + "</th>"; }).join("") + "</tr></thead><tbody>";
+  var nd = '<td class="c"><span class="case nd" title="non publié pour ce mois">·</span></td>';
+  p.dossiers.forEach(function (d) { var r = residence(d), c = D.couverture[d] || {};
+    if (compta) t += '<tr><td rowspan="2"><b>' + esc(r.nom) + "</b></td><td>Comptabilité</td>" + ms.map(function (m) { var ok = COUV[d] && COUV[d][m] && !estProj(m);
+      return '<td class="c"><span class="case ' + (ok ? "pleine" : "vide") + '" title="' + moisLong(m) + (ok ? " : importé" : estProj(m) ? " : non importé (projection)" : " : absent") + '"></span></td>'; }).join("") + "</tr><tr><td>Exploitation</td>";
+    else t += "<tr><td><b>" + esc(r.nom) + "</b></td>";
+    t += ms.map(function (m) { var x = c[m]; if (!x) return nd; var cl = x.exploitation === x.attendu ? "pleine" : x.exploitation ? "partielle" : "vide";
+      return '<td class="c"><span class="case ' + cl + '" title="' + moisLong(m) + " : " + x.exploitation + " mesure(s) sur " + x.attendu + '"></span></td>'; }).join("") + "</tr>"; });
+  return t + '</tbody></table></div><p class="legende"><span class="case pleine"></span> complet &nbsp; <span class="case partielle"></span> partiel &nbsp; <span class="case vide"></span> absent</p>';
+};
+PAGES.controle = function (p) {
+  el("contenu").innerHTML = enTete("Contrôle des données", p, "Présence des données par mois, " + libFenetre()) + '<div class="bloc">' + grilleCouverture(p, true) +
+    '<p class="legende">Seuils de fraîcheur : 45 jours pour la comptabilité, 2 jours pour l’exploitation. Une donnée absente rend l’indicateur « non calculable », jamais égal à zéro.</p></div>';
+};
+/* Négociations de loyers : les négociations en cours, et les décidées dont la date d'effet tombe dans la période (toutes sur demande). */
+var l43Negociations = PAGES.lo_negociations;
+PAGES.lo_negociations = function (p) {
+  var garde = LO.neg, w = fenetre();
+  if (!etat.loNegTout) LO.neg = garde.filter(function (n) { return n.statut === "en_cours" || w.indexOf(n.mois_effet) >= 0; }); /* en cours : toujours visibles */
+  try { l43Negociations(p); } finally { LO.neg = garde; }
+  var o = document.querySelector("#contenu .titre-page .outils");
+  if (o) { o.insertAdjacentHTML("afterbegin", '<label class="pr-coche"><input type="checkbox" id="l43-neg-tout"' + (etat.loNegTout ? " checked" : "") + "> Toutes les négociations décidées</label>");
+    el("l43-neg-tout").addEventListener("change", function () { etat.loNegTout = this.checked; majContenu(); }); }
+};
+
+/* ======================================================================================
+   Lots des résidences
+   ====================================================================================== */
+var LOTS = { typ: [], mot: [], sit: [], journal: [] };
+var LOTS_LOCAL = "zen-lots";
+var LOTS_STATUTS = [["gestion", "En gestion"], ["ferme", "Fermé"], ["hors_gestion", "Hors gestion"]];
+var LOTS_COULEURS = { gestion: "#007298", ferme: "#DE7233", hors_gestion: "#8C99A4" };
+function lotsMigration() { return !enLigne() || !!D.lot43; }
+function lotsCharger() {
+  var x = null;
+  if (enLigne()) x = { typ: D.lots_typologies, mot: D.lots_motifs, sit: D.lots_situations, journal: D.lots_journal };
+  else { try { x = JSON.parse(localStorage.getItem(LOTS_LOCAL)); } catch (e) { x = null; }
+    if (!x || !Array.isArray(x.sit)) { var dp = D.lots_depart || {}; x = { typ: dp.typologies, mot: dp.motifs, sit: (dp.situations || []).map(function (s, i) { return Object.assign({ id: i + 1, cree_par: "démonstration", cree_le: "" }, s); }), journal: [] }; } }
+  LOTS.typ = (x.typ || []).slice().sort(function (a, b) { return a.ordre - b.ordre || (a.code < b.code ? -1 : 1); });
+  LOTS.mot = (x.mot || []).slice().sort(function (a, b) { return a.ordre - b.ordre || (a.code < b.code ? -1 : 1); });
+  LOTS.sit = (x.sit || []).map(function (s) { return Object.assign({}, s, { lignes: (s.lignes || []).map(function (l) { return { typologie: l.typologie, statut: l.statut, motif: l.motif || null, nombre: +l.nombre }; }) }); });
+  LOTS.journal = x.journal || [];
+}
+function lotsSauverLocal() { try { localStorage.setItem(LOTS_LOCAL, JSON.stringify({ typ: LOTS.typ, mot: LOTS.mot, sit: LOTS.sit, journal: LOTS.journal.slice(0, 300) })); } catch (e) { throw new Error("Stockage du navigateur plein."); } }
+function lotsRecharger() {
+  if (!enLigne()) { lotsSauverLocal(); return Promise.resolve(); }
+  return Promise.all([lireOuNull(ZCLIENT.from("lots_typologies").select("*")), lireOuNull(ZCLIENT.from("lots_motifs").select("*")),
+    lireTout(function () { return ZCLIENT.from("lots_situations").select("*").order("id"); }, true), lireFacultatif(ZCLIENT.from("lots_journal").select("*").order("id", { ascending: false }).limit(300))])
+    .then(function (r) { D.lots_typologies = r[0] || []; D.lots_motifs = r[1] || []; D.lots_situations = r[2] || []; D.lots_journal = r[3] || []; lotsCharger(); });
+}
+function lotsLibTyp(c) { var t = LOTS.typ.find(function (x) { return x.code === c; }); return t ? t.libelle : c; }
+function lotsLibMot(c) { var t = LOTS.mot.find(function (x) { return x.code === c; }); return t ? t.libelle : c; }
+function lotsLibStatut(s) { var x = LOTS_STATUTS.find(function (y) { return y[0] === s; }); return x ? x[1] : s; }
+function lotsSaisit() { return !enLigne() || ["administrateur", "collaborateur"].indexOf(roleEnLigne()) >= 0; }
+function lotsDe(d) { return LOTS.sit.filter(function (s) { return s.dossier === d; }).sort(function (a, b) { return a.mois_effet < b.mois_effet ? -1 : 1; }); }
+
+/* --- Calcul : même règles que zenitude/lots/calcul.py --- */
+function lotsControler(s, typologies, motifs) {
+  var err = [], vus = {};
+  if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(s.mois_effet || "")) err.push("Mois d’effet invalide (AAAA-MM).");
+  if (!Array.isArray(s.lignes)) return err.concat(["Lignes absentes."]);
+  if (s.lignes.length > 200) err.push("Au plus 200 lignes.");
+  s.lignes.forEach(function (l, k) { var i = k + 1, t = l.typologie, st = l.statut, m = l.motif || null, n = l.nombre;
+    if (typologies.indexOf(t) < 0) err.push("Ligne " + i + " : typologie inconnue ou inactive (" + t + ").");
+    if (["gestion", "ferme", "hors_gestion"].indexOf(st) < 0) err.push("Ligne " + i + " : statut inconnu (" + st + ").");
+    if (m !== null) { if (st === "gestion") err.push("Ligne " + i + " : pas de motif pour des lots en gestion.");
+      else if (!motifs[m] || motifs[m].indexOf(st) < 0) err.push("Ligne " + i + " : motif inconnu ou non prévu pour ce statut (" + m + ")."); }
+    if (typeof n !== "number" || !isFinite(n) || Math.floor(n) !== n || n < 1 || n > 100000) err.push("Ligne " + i + " : nombre de lots entier entre 1 et 100000.");
+    var cle = t + "|" + st + "|" + (m || "");
+    if (vus[cle]) err.push("Ligne " + i + " : même typologie, statut et motif qu’une ligne précédente.");
+    vus[cle] = 1; });
+  return err;
+}
+function lotsEtatMois(situations, mois) {
+  var s = null; situations.slice().sort(function (a, b) { return a.mois_effet < b.mois_effet ? -1 : 1; }).forEach(function (x) { if (x.mois_effet <= mois) s = x; });
+  if (!s) return null;
+  var r = { mois_effet: s.mois_effet, total: 0, gestion: 0, ferme: 0, hors_gestion: 0, typologies: {}, motifs: {} };
+  s.lignes.forEach(function (l) { var n = l.nombre, st = l.statut; r.total += n; r[st] += n;
+    var t = r.typologies[l.typologie] = r.typologies[l.typologie] || { gestion: 0, ferme: 0, hors_gestion: 0 }; t[st] += n;
+    if (l.motif) { var k = st + "|" + l.motif; r.motifs[k] = (r.motifs[k] || 0) + n; } });
+  return r;
+}
+function lotsSerie(situations, mois) { var o = {}; mois.forEach(function (m) { o[m] = lotsEtatMois(situations, m); }); return o; }
+function lotsJours(m) { return new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(); }
+function lotsCumuler(series) {
+  var out = {};
+  series.forEach(function (s) { Object.keys(s).forEach(function (m) { var e = s[m], o = out[m] = out[m] || { total: 0, gestion: 0, ferme: 0, hors_gestion: 0, renseignees: 0, non_renseignees: 0 };
+    if (!e) { o.non_renseignees++; return; } o.renseignees++; ["total", "gestion", "ferme", "hors_gestion"].forEach(function (k) { o[k] += e[k]; }); }); });
+  return out;
+}
+function lotsMesure(d, m, code) { var e = (EXPL[d] || {})[m]; return e && e[code] !== undefined && e[code] !== null ? +e[code] : null; }
+
+/* --- Bloc de la page Résidences et sociétés --- */
+function lotsBarres(ms, S) {
+  var W = 760, H = 220, g = 44, dr = 8, h = 12, b = 26, n = ms.length, pas = (W - g - dr) / Math.max(n, 1), lb = Math.min(38, pas * 0.68);
+  var max = 0; ms.forEach(function (m) { var e = S[m]; if (e && e.total > max) max = e.total; }); if (!max) max = 1;
+  var y = function (v) { return h + (H - h - b) * (1 - v / max); };
+  var s = '<svg viewBox="0 0 ' + W + " " + H + '" class="lots-graphe" role="img" aria-label="Lots par mois et par statut">';
+  [0, 0.5, 1].forEach(function (t) { var v = Math.round(max * t); s += '<line x1="' + g + '" x2="' + (W - dr) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--bord)"' + (t ? ' stroke-dasharray="2 3"' : "") + "/>" +
+    '<text x="' + (g - 6) + '" y="' + (y(v) + 4) + '" font-size="11" text-anchor="end" fill="var(--faible)">' + nb(v) + "</text>"; });
+  var saut = Math.max(1, Math.ceil(n / 12));
+  ms.forEach(function (m, i) { var e = S[m], x = g + pas * i + (pas - lb) / 2, base = 0;
+    if (!e) s += '<rect x="' + x + '" y="' + y(max) + '" width="' + lb + '" height="' + (y(0) - y(max)) + '" fill="none" stroke="var(--bord-fort)" stroke-dasharray="3 3"><title>' + esc(moisLong(m)) + " : non renseigné</title></rect>";
+    else ["gestion", "ferme", "hors_gestion"].forEach(function (k) { var v = e[k]; if (!v) return;
+      s += '<rect x="' + x + '" y="' + y(base + v) + '" width="' + lb + '" height="' + (y(base) - y(base + v)) + '" fill="' + LOTS_COULEURS[k] + '"><title>' + esc(moisLong(m) + " : " + lotsLibStatut(k) + " " + v + " lot(s) sur " + e.total) + "</title></rect>"; base += v; });
+    if (i % saut === 0 || i === n - 1) s += '<text x="' + (x + lb / 2) + '" y="' + (H - 8) + '" font-size="11" text-anchor="middle" fill="var(--faible)">' + moisCourt(m) + "</text>"; });
+  return s + "</svg>" + '<div class="lots-legende">' + LOTS_STATUTS.map(function (x) { return '<span><i style="background:' + LOTS_COULEURS[x[0]] + '"></i>' + x[1] + "</span>"; }).join("") + '<span><i class="nr"></i>Non renseigné</span></div>';
+}
+function lotsCarte(nom, val, sous, cl) { return '<div class="indic' + (cl ? " " + cl : "") + '"><div class="nom">' + esc(nom) + '</div><div class="val">' + val + '</div><div class="def">' + esc(sous || "") + "</div></div>"; }
+function lotsBlocHtml(p) {
+  var ms = fenetre(), fin = ms[ms.length - 1], ds = p.dossiers, seul = p.type === "residence", d = seul ? ds[0] : null;
+  var peut = lotsSaisit() && lotsMigration();
+  var outils = (seul && peut ? '<button class="btn btn-principal" id="lots-nouvelle">Nouvelle situation</button>' : "") + ((!enLigne() || estAdmin()) && lotsMigration() ? ' <button class="btn-petit" id="lots-listes">Typologies et motifs</button>' : "");
+  var h = '<div class="bloc large" id="lots-bloc"><div class="bloc-tete"><h2>Lots, ' + esc(libFenetre()) + "</h2>" + '<div class="outils">' + outils + "</div></div>";
+  if (!lotsMigration()) return h + '<p class="legende">Le suivi des lots n’est pas encore installé sur la base (migration 025).</p></div>';
+  var series = {}; ds.forEach(function (x) { series[x] = lotsSerie(lotsDe(x), ms); });
+  var C = lotsCumuler(ds.map(function (x) { return series[x]; })), cf = C[fin] || { total: 0, gestion: 0, ferme: 0, hors_gestion: 0, renseignees: 0, non_renseignees: ds.length };
+  if (!ds.some(function (x) { return lotsDe(x).length; })) {
+    return h + '<div class="vide-etat" style="padding:18px 0"><h2>Aucune situation de lots</h2><p>' + (seul ? "Saisissez le nombre de lots de la résidence (par typologie : en gestion, fermés, hors gestion) à partir d’un mois. Vous ne ressaisirez qu’en cas de changement." :
+      "Aucune résidence du périmètre n’a encore de situation de lots. Ouvrez une résidence pour la saisir.") + "</p></div></div>";
+  }
+  var S = {}; ms.forEach(function (m) { var c = C[m]; S[m] = c && c.renseignees ? c : null; });
+  var taux = cf.total ? (cf.gestion / cf.total * 100).toFixed(1).replace(".", ",") + " %" : "–";
+  h += '<div class="ruban lots-cartes">' + lotsCarte("Lots au total", nb(cf.total), "Fin " + moisLong(fin) + (cf.non_renseignees ? ", " + cf.non_renseignees + " résidence(s) non renseignée(s)" : "")) +
+    lotsCarte("En gestion", nb(cf.gestion), taux + " du total", "lots-gestion") + lotsCarte("Fermés", nb(cf.ferme), lotsMotifsTexte(ds, fin, "ferme"), "lots-ferme") +
+    lotsCarte("Hors gestion", nb(cf.hors_gestion), lotsMotifsTexte(ds, fin, "hors_gestion"), "lots-hors") + "</div>";
+  h += '<div class="lots-zone">' + lotsBarres(ms, S) + "</div>";
+  /* Tableau mensuel et contrôle de capacité (lots en gestion x jours comparés à la capacité des KPI) */
+  var cap = function (m) { var t = 0, ok = false; ds.forEach(function (x) { var v = lotsMesure(x, m, "LN_DISPONIBLES"); if (v !== null && series[x][m]) { t += v; ok = true; } }); return ok ? t : null; };
+  var theo = function (m) { var t = 0, ok = false; ds.forEach(function (x) { var e = series[x][m]; if (e && lotsMesure(x, m, "LN_DISPONIBLES") !== null) { t += e.gestion * lotsJours(m); ok = true; } }); return ok ? t : null; };
+  var ligne = function (lib, f, cl) { return '<tr class="' + (cl || "") + '"><td class="ind">' + lib + "</td>" + ms.map(function (m) { var v = f(m); return '<td class="num' + (estProj(m) ? " proj" : "") + '">' + (v === null || v === undefined ? '<span class="vide-val">–</span>' : v) + "</td>"; }).join("") + "</tr>"; };
+  var val = function (k) { return function (m) { return S[m] ? nb(S[m][k]) : null; }; };
+  h += '<div class="defile"><table class="fin lots-tab"><thead><tr><th class="ind"></th>' + ms.map(function (m) { return '<th class="' + (estProj(m) ? "proj" : "") + '">' + moisCourt(m) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    ligne("En gestion", val("gestion")) + ligne("Fermés", val("ferme")) + ligne("Hors gestion", val("hors_gestion")) + ligne("<b>Total</b>", val("total"), "st") +
+    ligne("Capacité théorique (lots en gestion × jours)", function (m) { var v = theo(m); return v === null ? null : nb(v); }) +
+    ligne("Capacité des KPI importés", function (m) { var v = cap(m); return v === null ? null : nb(v); }) +
+    ligne("Écart", function (m) { var a = theo(m), c = cap(m); if (a === null || c === null) return null; var e = c - a, pc = a ? Math.abs(e) / a : 0;
+      return '<span class="' + (pc > 0.01 ? "lots-ecart" : "lots-ok") + '" title="' + (pc > 0.01 ? "Écart de plus de 1 % : vérifier la situation des lots ou les KPI importés" : "Cohérent") + '">' + (e > 0 ? "+" : "") + nb(e) + (pc > 0.01 ? " ⚠" : " ✓") + "</span>"; }) +
+    "</tbody></table></div><p class=\"legende\">Capacité théorique = lots en gestion × jours du mois, comparée à la donnée « Capacité totale » des KPI importés. Un écart de plus de 1 % est signalé. « – » : non renseigné, jamais zéro.</p>";
+  if (seul) h += lotsDetailResidence(d, fin) + lotsHistoriqueHtml(d, peut);
+  else h += lotsParResidenceHtml(ds, series, fin);
+  return h + "</div>";
+}
+function lotsMotifsTexte(ds, m, st) {
+  var o = {}; ds.forEach(function (d) { var e = lotsEtatMois(lotsDe(d), m); if (!e) return; Object.keys(e.motifs).forEach(function (k) { var p = k.split("|"); if (p[0] === st) o[p[1]] = (o[p[1]] || 0) + e.motifs[k]; }); });
+  var t = Object.keys(o).map(function (k) { return lotsLibMot(k) + " " + o[k]; }).join(", ");
+  return t || "Aucun motif";
+}
+function lotsDetailResidence(d, m) {
+  var e = lotsEtatMois(lotsDe(d), m); if (!e) return '<p class="legende">Pas de situation en vigueur fin ' + esc(moisLong(m)) + ".</p>";
+  var typs = Object.keys(e.typologies).sort(function (a, b) { var ia = LOTS.typ.findIndex(function (x) { return x.code === a; }), ib = LOTS.typ.findIndex(function (x) { return x.code === b; }); return ia - ib; });
+  return '<h3 class="lots-h3">Par typologie, fin ' + esc(moisLong(m)) + ' <span class="mut">(situation du ' + esc(moisLong(e.mois_effet)) + ')</span></h3><div class="defile"><table class="tab"><thead><tr><th>Typologie</th><th class="num">En gestion</th><th class="num">Fermés</th><th class="num">Hors gestion</th><th class="num">Total</th></tr></thead><tbody>' +
+    typs.map(function (t) { var x = e.typologies[t]; return "<tr><td>" + esc(lotsLibTyp(t)) + '</td><td class="num">' + nb(x.gestion) + '</td><td class="num">' + nb(x.ferme) + '</td><td class="num">' + nb(x.hors_gestion) + '</td><td class="num"><b>' + nb(x.gestion + x.ferme + x.hors_gestion) + "</b></td></tr>"; }).join("") +
+    '<tr class="st"><td><b>Total</b></td><td class="num"><b>' + nb(e.gestion) + '</b></td><td class="num"><b>' + nb(e.ferme) + '</b></td><td class="num"><b>' + nb(e.hors_gestion) + '</b></td><td class="num"><b>' + nb(e.total) + "</b></td></tr></tbody></table></div>";
+}
+function lotsParResidenceHtml(ds, series, m) {
+  return '<h3 class="lots-h3">Par résidence, fin ' + esc(moisLong(m)) + '</h3><div class="defile"><table class="tab"><thead><tr><th>Résidence</th><th class="num">Total</th><th class="num">En gestion</th><th class="num">Fermés</th><th class="num">Hors gestion</th><th class="num">En gestion / total</th><th>Situation du</th></tr></thead><tbody>' +
+    ds.slice().sort(function (a, b) { return nomResidence(a) < nomResidence(b) ? -1 : 1; }).map(function (d) { var e = series[d][m];
+      if (!e) return '<tr class="cliquable" data-lots-d="' + esc(d) + '"><td><b>' + esc(nomResidence(d)) + '</b></td><td colspan="6" class="mut">Non renseigné</td></tr>';
+      return '<tr class="cliquable" data-lots-d="' + esc(d) + '"><td><b>' + esc(nomResidence(d)) + '</b></td><td class="num">' + nb(e.total) + '</td><td class="num">' + nb(e.gestion) + '</td><td class="num">' + nb(e.ferme) + '</td><td class="num">' + nb(e.hors_gestion) +
+        '</td><td class="num">' + (e.total ? (e.gestion / e.total * 100).toFixed(1).replace(".", ",") + " %" : "–") + "</td><td>" + esc(moisLong(e.mois_effet)) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+}
+function lotsResume(s) {
+  var e = lotsEtatMois([s], s.mois_effet), mt = function (st) { return Object.keys(e.motifs).filter(function (k) { return k.split("|")[0] === st; }).map(function (k) { return lotsLibMot(k.split("|")[1]) + " " + e.motifs[k]; }).join(", "); };
+  return "<b>" + nb(e.total) + " lots</b> : " + nb(e.gestion) + " en gestion, " + nb(e.ferme) + " fermé(s)" + (mt("ferme") ? " (" + esc(mt("ferme")) + ")" : "") + ", " + nb(e.hors_gestion) + " hors gestion" + (mt("hors_gestion") ? " (" + esc(mt("hors_gestion")) + ")" : "");
+}
+function lotsHistoriqueHtml(d, peut) {
+  var L = lotsDe(d).slice().reverse(), adm = !enLigne() || estAdmin();
+  return '<h3 class="lots-h3">Situations saisies</h3><div class="defile"><table class="tab"><thead><tr><th>À partir de</th><th>Lots</th><th>Commentaire</th><th>Saisie</th><th></th></tr></thead><tbody>' +
+    L.map(function (s) { return "<tr><td><b>" + esc(moisLong(s.mois_effet)) + "</b></td><td>" + lotsResume(s) + "</td><td>" + esc(s.commentaire || "") + '</td><td class="mut">' + esc(s.modifie_par || s.cree_par || "") + (s.modifie_le ? ", " + esc(dateHeure(s.modifie_le)) : "") + "</td><td>" +
+      (peut ? '<button class="btn-petit" data-lots-mod="' + esc(String(s.id)) + '">Modifier</button>' : "") + (adm && peut ? ' <button class="btn-petit" data-lots-suppr="' + esc(String(s.id)) + '">Supprimer</button>' : "") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+}
+function lotsBrancher(p) {
+  var b = el("lots-nouvelle"); if (b) b.addEventListener("click", function () { lotsModale(p.dossiers[0], null); });
+  var t = el("lots-listes"); if (t) t.addEventListener("click", lotsModaleListes);
+  document.querySelectorAll("[data-lots-mod]").forEach(function (x) { x.addEventListener("click", function () { lotsModale(p.dossiers[0], LOTS.sit.find(function (s) { return String(s.id) === x.dataset.lotsMod; })); }); });
+  document.querySelectorAll("[data-lots-suppr]").forEach(function (x) { x.addEventListener("click", function () {
+    var s = LOTS.sit.find(function (y) { return String(y.id) === x.dataset.lotsSuppr; }); if (!s || !confirm("Supprimer la situation à partir de " + moisLong(s.mois_effet) + " ?")) return;
+    lotsAgir(function () { return sb(ZCLIENT.from("lots_situations").delete().eq("id", s.id).select("id")).then(verifierTouche); },
+      function () { LOTS.sit = LOTS.sit.filter(function (y) { return y !== s; }); lotsJournalLocal("lots_situations", s, "delete", s); }).catch(function (e) { alert(lotsTexteErreur(e)); }); }); });
+  document.querySelectorAll("[data-lots-d]").forEach(function (tr) { tr.addEventListener("click", function () { choisir(tr.dataset.lotsD); }); });
+}
+function lotsTexteErreur(e) { var m = (e && (e.message || e.details)) || String(e); return /permission|row-level|policy/i.test(m) ? "Vous n’avez pas les droits pour cette résidence." : m; }
+function lotsJournalLocal(objet, x, action, avant) { LOTS.journal.unshift({ id: Date.now(), objet: objet, cle: String(x.id || x.code || ""), dossier: x.dossier || null, action: action, avant: avant || null, apres: action === "delete" ? null : x, par: socQui(), le: new Date().toISOString() }); }
+function lotsAgir(enBase, enLocal) {
+  var pr = enLigne() ? Promise.resolve().then(enBase) : Promise.resolve().then(enLocal);
+  return pr.then(lotsRecharger).then(function () { majContenu(); });
+}
+
+/* --- Saisie d'une situation --- */
+function lotsModale(d, s) {
+  var nouveau = !s, w = fenetre(), defaut = nouveau ? (w[w.length - 1] <= D.meta.dernier_mois_importe ? w[w.length - 1] : D.meta.dernier_mois_importe) : s.mois_effet;
+  var base = nouveau ? lotsEtatSource(d, defaut) : s.lignes;
+  var L = (base || []).map(function (l) { return Object.assign({}, l); });
+  if (!L.length) L.push({ typologie: (LOTS.typ.find(function (t) { return t.actif !== false; }) || {}).code || "", statut: "gestion", motif: null, nombre: 1 });
+  var m = document.createElement("div"); m.className = "modale"; m.id = "lots-modale";
+  m.innerHTML = '<div class="modale-boite" style="width:min(820px,96vw)" role="dialog" aria-modal="true" aria-labelledby="lots-mod-titre"><div class="modale-tete"><div><h2 id="lots-mod-titre">' + (nouveau ? "Nouvelle situation des lots" : "Modifier la situation") + " · " + esc(nomResidence(d)) +
+    '</h2><p>Décrivez tout le parc de lots à partir du mois choisi : il s’applique jusqu’à la situation suivante. Les lignes reprennent la situation en vigueur ; ne changez que ce qui a bougé.</p></div><button class="btn-petit" id="lots-mod-x" aria-label="Fermer">×</button></div>' +
+    '<div class="aj-actions" style="margin:12px 0"><label class="champ-aj"><span>À partir de</span><input type="month" id="lots-mois" value="' + esc(defaut) + '"' + (nouveau ? "" : " disabled") + '></label>' +
+    '<label class="champ-aj" style="flex:1"><span>Commentaire</span><input id="lots-com" maxlength="1000" value="' + esc(nouveau ? "" : s.commentaire || "") + '" placeholder="Ex. : rénovation de 6 T1"></label></div>' +
+    '<div class="defile"><table class="tab lots-saisie"><thead><tr><th>Typologie</th><th>Statut</th><th>Motif</th><th class="num">Nombre de lots</th><th></th></tr></thead><tbody id="lots-lignes"></tbody></table></div>' +
+    '<div class="aj-actions" style="margin-top:8px"><button class="btn-petit" id="lots-ajout">+ Ajouter une ligne</button><span class="legende" id="lots-total"></span></div>' +
+    '<div id="lots-err" class="lots-err" role="alert"></div><div class="aj-actions" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-ligne" id="lots-annuler">Annuler</button><button class="btn btn-principal" id="lots-ok">Enregistrer</button></div></div>';
+  document.body.appendChild(m);
+  var fermer = function () { m.remove(); };
+  var typOpts = function (v) { return LOTS.typ.filter(function (t) { return t.actif !== false || t.code === v; }).map(function (t) { return '<option value="' + esc(t.code) + '"' + (t.code === v ? " selected" : "") + ">" + esc(t.libelle) + "</option>"; }).join(""); };
+  var motOpts = function (st, v) { return '<option value="">—</option>' + LOTS.mot.filter(function (x) { return (x.actif !== false || x.code === v) && (x.statuts || []).indexOf(st) >= 0; }).map(function (x) { return '<option value="' + esc(x.code) + '"' + (x.code === v ? " selected" : "") + ">" + esc(x.libelle) + "</option>"; }).join(""); };
+  var dessiner = function () {
+    el("lots-lignes").innerHTML = L.map(function (l, i) {
+      return '<tr><td><select data-i="' + i + '" data-k="typologie" aria-label="Typologie">' + typOpts(l.typologie) + '</select></td><td><select data-i="' + i + '" data-k="statut" aria-label="Statut">' + LOTS_STATUTS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === l.statut ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") +
+        '</select></td><td><select data-i="' + i + '" data-k="motif" aria-label="Motif"' + (l.statut === "gestion" ? " disabled" : "") + ">" + (l.statut === "gestion" ? '<option value="">—</option>' : motOpts(l.statut, l.motif)) + '</select></td><td class="num"><input type="number" min="1" max="100000" step="1" data-i="' + i + '" data-k="nombre" value="' + esc(String(l.nombre)) + '" aria-label="Nombre de lots" style="width:110px;text-align:right"></td>' +
+        '<td><button class="btn-petit" data-suppr="' + i + '" aria-label="Retirer la ligne">×</button></td></tr>'; }).join("");
+    var t = { gestion: 0, ferme: 0, hors_gestion: 0 }; L.forEach(function (l) { if (t[l.statut] !== undefined && +l.nombre > 0) t[l.statut] += +l.nombre; });
+    el("lots-total").textContent = "Total " + (t.gestion + t.ferme + t.hors_gestion) + " lots : " + t.gestion + " en gestion, " + t.ferme + " fermé(s), " + t.hors_gestion + " hors gestion";
+    el("lots-lignes").querySelectorAll("[data-k]").forEach(function (x) { x.addEventListener("change", function () { var l = L[+x.dataset.i], k = x.dataset.k;
+      if (k === "nombre") l.nombre = x.value === "" ? NaN : +x.value; else if (k === "motif") l.motif = x.value || null; else { l[k] = x.value; if (k === "statut") { if (l.statut === "gestion") l.motif = null; else if (l.motif && !(LOTS.mot.find(function (y) { return y.code === l.motif; }) || { statuts: [] }).statuts.includes(l.statut)) l.motif = null; } }
+      dessiner(); }); });
+    el("lots-lignes").querySelectorAll("[data-suppr]").forEach(function (x) { x.addEventListener("click", function () { L.splice(+x.dataset.suppr, 1); dessiner(); }); });
+  };
+  dessiner();
+  el("lots-mod-x").addEventListener("click", fermer); el("lots-annuler").addEventListener("click", fermer);
+  el("lots-ajout").addEventListener("click", function () { L.push({ typologie: (LOTS.typ.find(function (t) { return t.actif !== false; }) || {}).code || "", statut: "ferme", motif: null, nombre: 1 }); dessiner(); });
+  if (nouveau) el("lots-mois").addEventListener("change", function () { var src = lotsEtatSource(d, el("lots-mois").value); if (src && src.length) { L = src.map(function (l) { return Object.assign({}, l); }); dessiner(); } });
+  el("lots-ok").addEventListener("click", function () {
+    var row = { dossier: d, mois_effet: nouveau ? el("lots-mois").value : s.mois_effet, commentaire: el("lots-com").value.trim(), lignes: L.map(function (l) { return { typologie: l.typologie, statut: l.statut, motif: l.statut === "gestion" ? null : l.motif || null, nombre: l.nombre }; }) };
+    var mot = {}; LOTS.mot.filter(function (x) { return x.actif !== false; }).forEach(function (x) { mot[x.code] = x.statuts || []; });
+    var err = lotsControler(row, LOTS.typ.filter(function (t) { return t.actif !== false; }).map(function (t) { return t.code; }), mot);
+    if (nouveau && LOTS.sit.some(function (x) { return x.dossier === d && x.mois_effet === row.mois_effet; })) err.push("Une situation existe déjà à partir de " + moisLong(row.mois_effet) + " : modifiez-la.");
+    if (err.length) { el("lots-err").innerHTML = err.map(esc).join("<br>"); return; }
+    el("lots-ok").disabled = true;
+    lotsAgir(function () { return nouveau ? sb(ZCLIENT.from("lots_situations").insert(row).select("id")).then(verifierTouche) : sb(ZCLIENT.from("lots_situations").update({ lignes: row.lignes, commentaire: row.commentaire }).eq("id", s.id).select("id")).then(verifierTouche); },
+      function () { var q = socQui(), le = new Date().toISOString();
+        if (nouveau) { var x = Object.assign({ id: LOTS.sit.reduce(function (a, y) { return Math.max(a, +y.id || 0); }, 0) + 1, cree_par: q, cree_le: le, modifie_par: q, modifie_le: le }, row); LOTS.sit.push(x); lotsJournalLocal("lots_situations", x, "insert"); }
+        else { var av = JSON.parse(JSON.stringify(s)); s.lignes = row.lignes; s.commentaire = row.commentaire; s.modifie_par = q; s.modifie_le = le; lotsJournalLocal("lots_situations", s, "update", av); } })
+      .then(fermer).catch(function (e) { el("lots-ok").disabled = false; el("lots-err").textContent = lotsTexteErreur(e); });
+  });
+}
+function lotsEtatSource(d, mois) { var s = null; lotsDe(d).forEach(function (x) { if (x.mois_effet <= mois) s = x; }); if (!s) { var a = lotsDe(d); s = a.length ? a[a.length - 1] : null; } return s ? s.lignes : null; }
+
+/* --- Typologies et motifs (administrateurs) --- */
+function lotsModaleListes() {
+  var T = LOTS.typ.map(function (x) { return Object.assign({}, x); }), M = LOTS.mot.map(function (x) { return Object.assign({}, x, { statuts: (x.statuts || []).slice() }); });
+  var m = document.createElement("div"); m.className = "modale"; m.id = "lots-listes-modale";
+  m.innerHTML = '<div class="modale-boite" style="width:min(820px,96vw)" role="dialog" aria-modal="true" aria-labelledby="lots-l-titre"><div class="modale-tete"><div><h2 id="lots-l-titre">Typologies et motifs</h2><p>Listes communes à toutes les résidences. Un code ne change plus une fois créé ; désactivez ce qui ne sert plus.</p></div><button class="btn-petit" id="lots-l-x" aria-label="Fermer">×</button></div>' +
+    '<h3 class="lots-h3">Typologies</h3><div class="defile"><table class="tab"><thead><tr><th>Code</th><th>Libellé</th><th class="num">Ordre</th><th>Active</th></tr></thead><tbody id="lots-l-typ"></tbody></table></div><button class="btn-petit" id="lots-l-typ-plus" style="margin-top:6px">+ Typologie</button>' +
+    '<h3 class="lots-h3">Motifs</h3><div class="defile"><table class="tab"><thead><tr><th>Code</th><th>Libellé</th><th>Pour les lots</th><th class="num">Ordre</th><th>Actif</th></tr></thead><tbody id="lots-l-mot"></tbody></table></div><button class="btn-petit" id="lots-l-mot-plus" style="margin-top:6px">+ Motif</button>' +
+    '<div id="lots-l-err" class="lots-err" role="alert"></div><div class="aj-actions" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-ligne" id="lots-l-annuler">Annuler</button><button class="btn btn-principal" id="lots-l-ok">Enregistrer</button></div></div>';
+  document.body.appendChild(m);
+  var fermer = function () { m.remove(); };
+  var champ = function (liste, i, k, v, attr) { return '<input data-l="' + liste + '" data-i="' + i + '" data-k="' + k + '" value="' + esc(v === undefined || v === null ? "" : String(v)) + '"' + (attr || "") + ">"; };
+  var dessiner = function () {
+    el("lots-l-typ").innerHTML = T.map(function (x, i) { return "<tr><td>" + (x._nouveau ? champ("T", i, "code", x.code, ' maxlength="20" style="width:110px" placeholder="T5"') : "<code>" + esc(x.code) + "</code>") + "</td><td>" + champ("T", i, "libelle", x.libelle, ' maxlength="60"') + '</td><td class="num">' + champ("T", i, "ordre", x.ordre, ' type="number" style="width:70px"') +
+      '</td><td><input type="checkbox" data-l="T" data-i="' + i + '" data-k="actif"' + (x.actif !== false ? " checked" : "") + ' aria-label="Active"></td></tr>'; }).join("");
+    el("lots-l-mot").innerHTML = M.map(function (x, i) { return "<tr><td>" + (x._nouveau ? champ("M", i, "code", x.code, ' maxlength="20" style="width:110px" placeholder="SINISTRE"') : "<code>" + esc(x.code) + "</code>") + "</td><td>" + champ("M", i, "libelle", x.libelle, ' maxlength="60"') + "</td><td>" +
+      [["ferme", "Fermés"], ["hors_gestion", "Hors gestion"]].map(function (s) { return '<label class="pr-coche"><input type="checkbox" data-l="M" data-i="' + i + '" data-st="' + s[0] + '"' + (x.statuts.indexOf(s[0]) >= 0 ? " checked" : "") + "> " + s[1] + "</label>"; }).join(" ") +
+      '</td><td class="num">' + champ("M", i, "ordre", x.ordre, ' type="number" style="width:70px"') + '</td><td><input type="checkbox" data-l="M" data-i="' + i + '" data-k="actif"' + (x.actif !== false ? " checked" : "") + ' aria-label="Actif"></td></tr>'; }).join("");
+    m.querySelectorAll("[data-l]").forEach(function (x) { x.addEventListener("change", function () { var o = (x.dataset.l === "T" ? T : M)[+x.dataset.i];
+      if (x.dataset.st) { o.statuts = o.statuts.filter(function (s) { return s !== x.dataset.st; }); if (x.checked) o.statuts.push(x.dataset.st); }
+      else if (x.dataset.k === "actif") o.actif = x.checked; else if (x.dataset.k === "ordre") o.ordre = +x.value; else if (x.dataset.k === "code") o.code = x.value.trim().toUpperCase(); else o[x.dataset.k] = x.value; }); });
+  };
+  dessiner();
+  el("lots-l-x").addEventListener("click", fermer); el("lots-l-annuler").addEventListener("click", fermer);
+  el("lots-l-typ-plus").addEventListener("click", function () { T.push({ code: "", libelle: "", ordre: (T.length + 1), actif: true, _nouveau: true }); dessiner(); });
+  el("lots-l-mot-plus").addEventListener("click", function () { M.push({ code: "", libelle: "", statuts: ["ferme"], ordre: (M.length + 1), actif: true, _nouveau: true }); dessiner(); });
+  el("lots-l-ok").addEventListener("click", function () {
+    var err = [], codesT = {}, codesM = {};
+    T.forEach(function (x, i) { if (!/^[A-Z0-9_-]{1,20}$/.test(x.code)) err.push("Typologie " + (i + 1) + " : code en lettres majuscules, chiffres, - ou _ (20 caractères au plus)."); if (!String(x.libelle || "").trim()) err.push("Typologie " + (i + 1) + " : libellé obligatoire."); if (codesT[x.code]) err.push("Typologie " + (i + 1) + " : code déjà utilisé."); codesT[x.code] = 1; });
+    M.forEach(function (x, i) { if (!/^[A-Z0-9_-]{1,20}$/.test(x.code)) err.push("Motif " + (i + 1) + " : code en lettres majuscules, chiffres, - ou _ (20 caractères au plus)."); if (!String(x.libelle || "").trim()) err.push("Motif " + (i + 1) + " : libellé obligatoire."); if (!x.statuts.length) err.push("Motif " + (i + 1) + " : cochez Fermés ou Hors gestion."); if (codesM[x.code]) err.push("Motif " + (i + 1) + " : code déjà utilisé."); codesM[x.code] = 1; });
+    if (err.length) { el("lots-l-err").innerHTML = err.map(esc).join("<br>"); return; }
+    var net = function (x, cles) { var o = {}; cles.forEach(function (k) { o[k] = k === "libelle" ? String(x[k]).trim() : x[k]; }); return o; };
+    var ops = [];
+    T.forEach(function (x) { var a = LOTS.typ.find(function (y) { return y.code === x.code; }), r = net(x, ["code", "libelle", "ordre", "actif"]);
+      if (!a) ops.push(["lots_typologies", "insert", r]); else if (a.libelle !== r.libelle || a.ordre !== r.ordre || (a.actif !== false) !== r.actif) ops.push(["lots_typologies", "update", r]); });
+    M.forEach(function (x) { var a = LOTS.mot.find(function (y) { return y.code === x.code; }), r = net(x, ["code", "libelle", "statuts", "ordre", "actif"]);
+      if (!a) ops.push(["lots_motifs", "insert", r]); else if (a.libelle !== r.libelle || a.ordre !== r.ordre || (a.actif !== false) !== r.actif || a.statuts.slice().sort().join() !== r.statuts.slice().sort().join()) ops.push(["lots_motifs", "update", r]); });
+    if (!ops.length) { fermer(); return; }
+    el("lots-l-ok").disabled = true;
+    lotsAgir(function () { return ops.reduce(function (pr, o) { return pr.then(function () { var q = ZCLIENT.from(o[0]); return sb(o[1] === "insert" ? q.insert(o[2]).select("code") : q.update(o[2]).eq("code", o[2].code).select("code")).then(verifierTouche); }); }, Promise.resolve()); },
+      function () { ops.forEach(function (o) { var liste = o[0] === "lots_typologies" ? LOTS.typ : LOTS.mot, a = liste.find(function (y) { return y.code === o[2].code; });
+        if (a) Object.assign(a, o[2]); else liste.push(Object.assign({}, o[2])); lotsJournalLocal(o[0], o[2], o[1]); }); })
+      .then(fermer).catch(function (e) { el("lots-l-ok").disabled = false; el("lots-l-err").textContent = lotsTexteErreur(e); });
+  });
+}
+
+/* --- Page Résidences et sociétés : le bloc des lots vient en tête --- */
+var l43Residence = PAGES.residence;
+PAGES.residence = function (p) {
+  l43Residence(p);
+  var t = document.querySelector("#contenu .titre-page");
+  if (t) { t.insertAdjacentHTML("afterend", lotsBlocHtml(p)); lotsBrancher(p); }
+};
+J0_MOTS.residence = "lots typologie chambres capacité fermés hors gestion fiche société";
+lotsCharger();
 
 appliquerMenu(menuReduit());
 
@@ -11379,11 +11755,22 @@ function appliquerBudget(X, r) {
   X.budget_parametres = r[10] || []; X.budget_notifications = r[11] || []; X.budget_journal = r[12] || [];
   X.lot41 = r[1] !== null && r[3] !== null && r[10] !== null;
 }
+/* Lot 43 : lots des résidences (null quand la migration 025 manque). */
+function lireLots(client) {
+  return Promise.all([lireOuNull(client.from("lots_typologies").select("*")), lireOuNull(client.from("lots_motifs").select("*")),
+    lireTout(function () { return client.from("lots_situations").select("*").order("id"); }, true),
+    lireFacultatif(client.from("lots_journal").select("*").order("id", { ascending: false }).limit(300))]);
+}
+function appliquerLots(X, r) {
+  r = r || [null, null, null, []];
+  X.lot43 = r[0] !== null && r[1] !== null && r[2] !== null;
+  X.lots_typologies = r[0] || []; X.lots_motifs = r[1] || []; X.lots_situations = r[2] || []; X.lots_journal = r[3] || [];
+}
 /* Démarrage avec un client de base déjà connecté et le profil de la personne. Appelé par demarrerEnLigne ;
    les tests l'appellent avec un client simulé. */
 function demarrerAvecClient(client, profil) {
   ecranDemarrage("Chargement des données…", "Lecture des résidences de votre parc.");
-  return Promise.all([chargerDonnees(client), lireBudget(client).catch(function () { return null; })]).then(function (rr) {
+  return Promise.all([chargerDonnees(client), lireBudget(client).catch(function () { return null; }), lireLots(client).catch(function () { return null; })]).then(function (rr) {
     var x = rr[0];
     if (!x.commun) return ecranDemarrage("Données pas encore publiées", "Les chiffres sont calculés et publiés automatiquement par GitHub Actions (onglet Actions du dépôt, « Tests et publication »). Relancez la publication, puis rechargez cette page.", ["espace.html", "Mon espace"]);
     if (!x.lignes.length) return ecranDemarrage("Aucune résidence dans votre parc", "Aucune résidence n’est encore attribuée à votre compte, ou ses chiffres n’ont pas été publiés. Un administrateur peut vous attribuer des résidences ou un groupe dans Administration.", ["espace.html", "Mon espace"]);
@@ -11406,6 +11793,7 @@ function demarrerAvecClient(client, profil) {
     D.loyers_parametres = L39.parametres || []; D.loyers_hypotheses = L39.hypotheses || []; D.loyers_paliers = L39.paliers || []; D.loyers_officiel = L39.officiel || [];
     D.loyers_residences = L39.residences || []; D.loyers_negociations = L39.negociations || []; D.loyers_suivi = L39.suivi || []; D.loyers_habilitations = L39.habilitations || []; D.loyers_journal = L39.journal || [];
     if (rr[1]) appliquerBudget(D, rr[1]); else D.lot41 = false;
+    appliquerLots(D, rr[2]);
     lancerApplication();
     ZCLIENT = client;
     var e = document.getElementById("ecran-demarrage"); if (e) e.classList.remove("visible");

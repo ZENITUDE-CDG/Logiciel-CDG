@@ -20,6 +20,7 @@ sys.path.insert(0, RACINE)
 
 from zenitude.comptabilite import fees  # noqa: E402
 from zenitude.loyers import calcul as loyers_calcul  # noqa: E402  (lot 39)
+from zenitude.lots import calcul as lots_calcul  # noqa: E402  (lot 43)
 from zenitude.comptes import pcg, tresorerie  # noqa: E402
 from zenitude.config import controles as c, couverture, formules, publication  # noqa: E402
 from zenitude.config.versions import Depot  # noqa: E402
@@ -642,12 +643,14 @@ def construire(demo=DEMO):
     mois_annee = liste_mois(f"{ANNEE}-01", f"{ANNEE}-12")
     mois_ecr = {(e["dossier"], e["date"][:7]) for e in ecritures}
     noms_mesures = sorted({k[2] for k in exploitation})
+    # Lot 43 : tous les mois des écritures et de l'année (la grille suit la réglette)
+    mois_couv = liste_mois(min([m for _, m in mois_ecr] + [mois_annee[0]]), max([m for _, m in mois_ecr] + [mois_annee[-1]]))
     couv = {}
     for r in residences:
         d = r["dossier"]
         couv[d] = {m: {"compta": (d, m) in mois_ecr,
                        "exploitation": sum((d, m, x) in exploitation for x in noms_mesures),
-                       "attendu": len(noms_mesures)} for m in mois_annee}
+                       "attendu": len(noms_mesures)} for m in mois_couv}
 
     # Tableau EBITDA (lot 8) par périmètre, mois civils de l'année
     ebitda = {p["id"]: _ebitda(ecritures, p["dossiers"], mois_annee) for p in perimetres}
@@ -720,6 +723,10 @@ def construire(demo=DEMO):
         "fees_depart": {"rubriques": fees.RUBRIQUES_DEPART, "regles": fees.REGLES_DEPART},
         # Lot 39 : loyers fictifs de départ (démonstration locale ; en ligne, la page lit la base)
         "loyers_depart": loyers_calcul.donnees_demo(),
+        # Lot 43 : lots fictifs de la démonstration locale (en ligne : tables de la migration 025)
+        "lots_depart": {"typologies": [{"code": c, "libelle": l, "ordre": o, "actif": True} for c, l, o in lots_calcul.TYPOLOGIES_DEPART],
+                        "motifs": [{"code": c, "libelle": l, "statuts": st, "ordre": o, "actif": True} for c, l, st, o in lots_calcul.MOTIFS_DEPART],
+                        "situations": lots_calcul.donnees_demo()},
         "ebitda": ebitda,
         "lignes_sig": _lignes_exportees(LIGNES_SIG),
         "sig": sig, "imports": imports, "journaux": journaux, "plan": plan,

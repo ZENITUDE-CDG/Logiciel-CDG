@@ -90,12 +90,21 @@ def test_export_synthese_contenu_et_liens(site):
 def test_export_ecritures_redonnent_les_montants(site):
     """Pour un montant comptable, crédit moins débit des écritures exportées = montant affiché dans le détail."""
     pg, erreurs = ouvrir(site)
+    # Lot 43 : la page porte aussi le tableau de gestion de la période ; un mois suffit pour rester sous la limite
+    # de 5 000 sous-calculs de l'export et garder tout le compte de résultat publié.
+    pg.evaluate("allerA('tableaux', 'resultat')")
+    pg.click("#reg-rac button:has-text('Dernier mois')")
     wb, _ = exporter(site, pg, "tableaux", "resultat")
     somme = defaultdict(float)
     for r in wb["Écritures"].iter_rows(min_row=2, values_only=True):
         somme[r[0]] += (r[10] or 0) - (r[9] or 0)
     verifies = 0
+    # Lot 43 : la page porte aussi le compte de résultat de gestion de la période ; ses KPI et ratios listent les
+    # écritures du numérateur et du dénominateur (lot 17), pas un total : ils sont écartés de la vérification.
+    ratios = set(pg.evaluate("principaux.map(function (k) { return k.nom; }).concat(D.lignes_ebitda.map(function (l) { return l.libelle; }), D.lignes_sig.map(function (l) { return l.libelle; }))"))
     for r in wb["Détail des calculs"].iter_rows(min_row=2, values_only=True):
+        if r[1] in ratios or "%" in str(r[1]) or str(r[1]).startswith("Taux"):
+            continue
         if r[0] in somme and isinstance(r[3], (int, float)) and r[3] != 0:
             assert abs(abs(somme[r[0]]) - abs(r[3])) < 1, (r[0], r[1], r[3], somme[r[0]])
             verifies += 1

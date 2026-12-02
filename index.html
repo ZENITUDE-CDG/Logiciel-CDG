@@ -11251,7 +11251,13 @@ J0_RUBRIQUES.forEach(function (r) { SOUS[r[0]].forEach(function (x) { if (L43_SA
 
 /* Les choix faits dans une page cèdent à la réglette dès qu'elle bouge. */
 var l43ReglerOrigine = reglerFenetre;
-reglerFenetre = function (lo, hi) { etat.cpMois = null; etat.modDebut = null; etat.modFin = null; l43ReglerOrigine(lo, hi); };
+reglerFenetre = function (lo, hi) {
+  etat.cpMois = null; etat.modDebut = null; etat.modFin = null;
+  /* Un clic (raccourci) redessine la page tout de suite ; le glissement de la réglette reste regroupé par image. */
+  var ev = window.event;
+  if (ev && ev.type === "click") { etat.lo = lo; etat.hi = hi; majReglette(); majRuban(); majContenu(); return; }
+  l43ReglerOrigine(lo, hi);
+};
 var l43ExerciceOrigine = choisirExercice;
 choisirExercice = function (rang) { etat.cpMois = null; etat.modDebut = null; etat.modFin = null; l43ExerciceOrigine(rang); };
 function l43Realises() { var dm = D.meta.dernier_mois_importe; return fenetre().filter(function (m) { return m <= dm; }); }

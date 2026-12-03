@@ -15,7 +15,8 @@ import generer_site  # noqa: E402
 from zenitude.lots import calcul as lots  # noqa: E402
 
 SANS_REGLETTE = {"pennylane", "so_import", "plan", "journaux", "parametres", "cp_parametrage", "lo_parametres", "bu_parametres", "an_parametres",
-                 "so_postes", "bu_pilotage", "bu_saisie", "bu_hypotheses", "bu_cr", "bu_controles", "bu_arbitrages"}
+                 "so_postes", "bu_pilotage", "bu_saisie", "bu_hypotheses", "bu_cr", "bu_controles", "bu_arbitrages",
+                 "ad_droits"}  # lot 49 : page des droits, sans chiffres
 
 
 @pytest.fixture(scope="module")

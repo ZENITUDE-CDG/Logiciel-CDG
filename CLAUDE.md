@@ -55,7 +55,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (655 tests au lot 48, dont 105 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (672 tests au lot 49, dont 114 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -553,3 +553,28 @@ Décision : `docs/decisions/0040-source-unique-des-indicateurs.md`. Migration : 
   calcul renvoie à celui du catalogue. Sans catalogue (migration 012 absente), formule du moteur inchangée.
 - « Indicateurs suivis » a désormais le choix de vue (retirée de `PAGES_SANS_VUE`) et affiche la source.
 - Tests : `tests/test_lot48_page.py` (2) ; `tests/test_lot47.py` adapté (3).
+
+## Lot 49 - STATUT : réalisé (comptes, profils types et droits par domaine)
+Décision : `docs/decisions/0041-comptes-profils-et-droits.md`. Migration : `migrations/028_comptes_et_droits.sql`.
+Mise en route : `docs/lot49_mise_en_route.md`. Demandé hors gel (décision 0034) : socle de sécurité, comme J1.
+- Domaines (`droits_domaines`, codes fixes) : ACTIVITE, COMPTA, ANALYSE, TRESORERIE, BUDGET, LOYERS, SOCIAL, RAPPORTS,
+  REFERENTIELS ; niveaux aucun < consulter < modifier < valider. Page → domaine dans `droits_pages` (modifiable).
+- Profil type (`profils_types`, 14 de départ repris du tableau des acteurs) : type de compte, périmètre « tous »,
+  niveau par domaine, pages ouvertes / fermées. Compte (`profils`) : code, libellé, profil, périmètre ; exceptions
+  `comptes_domaines`, `comptes_pages`. Le rôle suit le profil (déclencheur).
+- Calcul : `niveau_pour(email, domaine)` ; administrateur = valider ; lecture plafonnée à consulter ; compte sans profil
+  ni exception = NULL, règles des lots précédents inchangées (`a_droit` vrai, `a_droit_explicite` faux).
+- Base : lecture restreinte (règle RESTRICTIVE `droits_domaine`) et écriture gardée (déclencheur `droits_domaine`,
+  `garde_droit_domaine`) par table ; validation (loyers, budget) au niveau valider ; DSN ouverte aux comptes qui ont
+  Social explicitement ; `voit_residence` / `voit_groupe` acceptent le périmètre « tous ».
+- Chiffres publiés : `donnees_residences_lire()` retire le détail des écritures des comptes de personnel
+  (`droits_comptes_sociaux`, 64 au départ) sans Social et les soldes bancaires sans Trésorerie ; lecture directe de la
+  table fermée à ces comptes.
+- Garde-fous : pas de retrait de ses propres droits d'administrateur ; au moins deux administrateurs actifs ; journal
+  `droits_journal`. Admin : `droits_effectifs()`. Page : `mes_droits()`.
+- Page : `pageVisible`, `sousVisibles`, `allerA` (bloc « Lot 49 » du gabarit), bandeau « Consultation seule », page
+  Administrer › Comptes et droits (`ad_droits`). `administration.html` : onglets Comptes et parcs, Profils types, Pages et
+  domaines, Journal des droits.
+- Une nouvelle page s'ajoute aussi dans `droits_pages` (migration) : `tests/test_lot49_page.py` le vérifie.
+- Tests : `tests/lot49/test_lot49_droits.py` (9, base) ; `tests/test_lot49_page.py` (8) ; `tests/test_lot43_page.py`
+  adapté (`ad_droits` sans réglette).

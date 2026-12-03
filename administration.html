@@ -9,6 +9,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app/style.css">
+<style>
+/* Lot 49 : comptes et droits */
+tr.choisi td { background: #EEF4F7; }
+.ligne-champs { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0; }
+.ligne-champs > div { flex: 1 1 180px; }
+section.bloc h3 { font-size: 15px; margin: 18px 0 6px; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+input[type=search] { width: 100%; max-width: 480px; margin: 4px 0 12px; }
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="app/config.js"></script>
 <script src="app/zenitude.js"></script>
@@ -36,6 +45,12 @@
   var etat = { onglet: "utilisateurs", d: null };
   var zoneMsg = el("div", { class: "message", role: "status" });
 
+  // Lot 49 : comptes, profils types, exceptions, pages et domaines, journal (migration 028).
+  var NIVEAUX = ["aucun", "consulter", "modifier", "valider"];
+  var NIV_LIB = { aucun: "Aucun", consulter: "Consulter", modifier: "Modifier", valider: "Valider" };
+  var TYPES_LIB = { administrateur: "Administrateur", collaborateur: "Collaborateur", lecture: "Lecteur seul" };
+  etat.filtre = ""; etat.compte = null; etat.profil = null;
+
   async function charger() {
     var r = await Promise.all([
       db.from("profils").select("*").order("email"),
@@ -47,14 +62,34 @@
     var err = r.find(function (x) { return x.error; });
     if (err) { Zen.message(zoneMsg, Zen.traduire(err.error)); return false; }
     etat.d = { profils: r[0].data, residences: r[1].data, groupes: r[2].data, rg: r[3].data, parcs: r[4].data };
+    var q = await Promise.all([
+      db.from("profils_types").select("*").order("ordre").order("code"),
+      db.from("profils_types_domaines").select("*"),
+      db.from("profils_types_pages").select("*"),
+      db.from("comptes_domaines").select("*"),
+      db.from("comptes_pages").select("*"),
+      db.from("droits_domaines").select("*").order("ordre"),
+      db.from("droits_pages").select("*").order("ordre"),
+      db.from("droits_comptes_sociaux").select("*").order("prefixe"),
+      db.from("droits_journal").select("*").order("id", { ascending: false }).limit(300),
+      db.rpc("droits_effectifs")
+    ]);
+    etat.lot49 = !q.slice(0, 8).some(function (x) { return x.error; });
+    if (etat.lot49) {
+      Object.assign(etat.d, { types: q[0].data, typesDom: q[1].data, typesPages: q[2].data, exDom: q[3].data, exPages: q[4].data,
+        domaines: q[5].data, pages: q[6].data, sociaux: q[7].data, journal: q[8].error ? [] : q[8].data, effectifs: q[9].error ? {} : q[9].data || {} });
+    }
     return true;
   }
 
-  // Exécute une modification, affiche le résultat, recharge et redessine.
+  // Exécute une ou plusieurs modifications (dans l'ordre), affiche le résultat, recharge et redessine.
   async function agir(promesse, ok) {
     Zen.message(zoneMsg, "");
-    var r = await promesse;
-    if (r && r.error) { Zen.message(zoneMsg, Zen.traduire(r.error)); return false; }
+    var liste = Array.isArray(promesse) ? promesse : [promesse];
+    for (var i = 0; i < liste.length; i++) {
+      var r = await (typeof liste[i] === "function" ? liste[i]() : liste[i]);
+      if (r && r.error) { Zen.message(zoneMsg, Zen.traduire(r.error)); await charger(); dessiner(); return false; }
+    }
     if (await charger()) Zen.message(zoneMsg, ok, "ok");
     dessiner();
     return true;
@@ -91,83 +126,385 @@
     var i = el("input", Object.assign({ id: id }, attrs || {}));
     return { input: i, bloc: el("div", {}, [el("label", { for: id, texte: libelle }), i]) };
   }
+  function choix(id, libelle, options, valeur) {
+    var s = el("select", { id: id }, options.map(function (o) {
+      return el("option", { value: o[0], texte: o[1], selected: o[0] === valeur ? "selected" : null }); }));
+    return { input: s, bloc: el("div", {}, [el("label", { for: id, texte: libelle }), s]) };
+  }
 
-  // --- Onglet Utilisateurs -------------------------------------------------
-  function ongletUtilisateurs() {
+  // --- Calculs d'affichage (la base reste juge : droits_effectifs) -----------
+  function typeDe(code) { return (etat.d.types || []).find(function (t) { return t.code === code; }); }
+  function niveauType(code, dom) {
+    var x = (etat.d.typesDom || []).find(function (r) { return r.profil_type === code && r.domaine === dom; });
+    return x ? x.niveau : "aucun";
+  }
+  function pageType(code, page) {
+    var x = (etat.d.typesPages || []).find(function (r) { return r.profil_type === code && r.page === page; });
+    return x ? x.visible : null;
+  }
+  function exDom(email) { return (etat.d.exDom || []).filter(function (r) { return r.email === email; }); }
+  function exPages(email) { return (etat.d.exPages || []).filter(function (r) { return r.email === email; }); }
+  function resumeDroits(p) {
+    if (p.role === "administrateur") return "Tous les droits (administrateur)";
+    var t = typeDe(p.profil_type), n = exDom(p.email).length + exPages(p.email).length;
+    return (t ? "Profil " + t.libelle : "Sans profil (règles par défaut)") + (n ? " + " + n + " exception" + (n > 1 ? "s" : "") : "");
+  }
+  function perimetreDe(p) {
+    if (p.role === "administrateur") return true;
+    if (p.perimetre_tous !== null && p.perimetre_tous !== undefined) return p.perimetre_tous;
+    var t = typeDe(p.profil_type); return !!(t && t.perimetre_tous);
+  }
+  function optionsTypes(vide) {
+    return [["", vide]].concat((etat.d.types || []).filter(function (t) { return t.actif; }).map(function (t) {
+      return [t.code, t.libelle + " (" + TYPES_LIB[t.type_compte] + ")"]; }));
+  }
+
+  // --- Onglet Comptes -------------------------------------------------------
+  function ongletComptes() {
     var d = etat.d, f = [];
+    if (!etat.lot49) return ongletUtilisateursAncien();
     var email = champ("u-email", "Adresse e-mail", { type: "email", placeholder: "prenom.nom@zenitude-groupe.com" });
     var nom = champ("u-nom", "Nom affiché", { type: "text" });
-    var role = el("select", { id: "u-role" }, Object.keys(Zen.ROLES).map(function (k) {
-      return el("option", { value: k, texte: Zen.ROLES[k], selected: k === "lecture" ? "selected" : null });
-    }));
-    var form = el("form", { class: "ligne", novalidate: true }, [email.bloc, nom.bloc,
-      el("div", {}, [el("label", { for: "u-role", texte: "Rôle" }), role]),
-      el("div", {}, [el("button", { type: "submit", texte: "Ajouter l’utilisateur" })])]);
+    var code = champ("u-code", "Code", { type: "text", placeholder: "DS-LYON-01" });
+    var lib = champ("u-lib", "Libellé (poste)", { type: "text", placeholder: "Directeur de site Lyon" });
+    var prof = choix("u-prof", "Profil", optionsTypes("Choisir un profil…"), "");
+    var per = choix("u-per", "Périmètre", [["", "Celui du profil"], ["tous", "Toutes les résidences"], ["parc", "Parc attribué"]], "");
+    var form = el("form", { class: "ligne", novalidate: true }, [email.bloc, nom.bloc, code.bloc, lib.bloc, prof.bloc, per.bloc,
+      el("div", {}, [el("button", { type: "submit", texte: "Créer le compte" })])]);
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      var m = email.input.value.trim().toLowerCase(), n = nom.input.value.trim();
+      var m = email.input.value.trim().toLowerCase(), n = nom.input.value.trim(), c = code.input.value.trim().toUpperCase(), t = typeDe(prof.input.value);
       if (!/^[^@\s]+@[^@\s]+$/.test(m) || !n) return Zen.message(zoneMsg, "Renseignez une adresse valide et un nom.");
-      agir(db.from("profils").insert({ email: m, nom: n, role: role.value, fictif: false }), "Utilisateur ajouté : " + m);
+      if (c && !/^[A-Z0-9_-]{1,30}$/.test(c)) return Zen.message(zoneMsg, "Code : majuscules, chiffres, tirets (30 caractères au plus).");
+      if (!t) return Zen.message(zoneMsg, "Choisissez un profil : il donne le type de compte et les droits de départ.");
+      agir(db.from("profils").insert({ email: m, nom: n, code: c || null, libelle: lib.input.value.trim(), profil_type: t.code, role: t.type_compte,
+        perimetre_tous: per.input.value === "" ? null : per.input.value === "tous", fictif: false }), "Compte créé : " + m);
     });
+    f.push(el("section", { class: "bloc" }, [el("h2", { texte: "Créer un compte" }),
+      el("p", { class: "note", texte: "Le profil donne le type de compte, le périmètre et les droits de départ ; ils s’ajustent ensuite compte par compte " +
+        "(bouton Droits). La connexion elle-même se crée séparément (Supabase aujourd’hui, Microsoft 365 demain) avec la même adresse." }),
+      form]));
 
-    var lignes = d.profils.map(function (p) {
-      var moi = p.email === c.email;
-      var selRole = el("select", { "aria-label": "Rôle de " + p.email }, Object.keys(Zen.ROLES).map(function (k) {
-        return el("option", { value: k, texte: Zen.ROLES[k], selected: k === p.role ? "selected" : null });
-      }));
-      selRole.addEventListener("change", function () {
-        if (moi && selRole.value !== "administrateur") { selRole.value = p.role;
-          return Zen.message(zoneMsg, "Vous ne pouvez pas retirer votre propre rôle d’administrateur."); }
-        agir(db.from("profils").update({ role: selRole.value }).eq("email", p.email), "Rôle modifié : " + p.email);
+    var rech = el("input", { type: "search", placeholder: "Rechercher un nom, une adresse, un code, un profil…", "aria-label": "Rechercher un compte", value: etat.filtre });
+    rech.addEventListener("input", function () { etat.filtre = rech.value; var t = document.getElementById("comptes-corps"); if (t) t.replaceWith(corpsComptes()); });
+    f.push(el("section", { class: "bloc" }, [el("h2", { texte: "Comptes (" + d.profils.length + ")" }), rech,
+      el("div", { class: "tableau-defile" }, [el("table", {}, [
+        el("thead", {}, [el("tr", {}, ["Compte", "Profil et type", "Périmètre", "Droits", "Actif"].map(function (t) { return el("th", { texte: t }); }))]),
+        corpsComptes()])])]));
+    if (etat.compte) { var p = d.profils.find(function (x) { return x.email === etat.compte; }); if (p) f.push(editeurCompte(p)); }
+    return f;
+  }
+
+  function corpsComptes() {
+    var d = etat.d, q = etat.filtre.trim().toLowerCase();
+    var liste = d.profils.filter(function (p) {
+      var t = typeDe(p.profil_type);
+      return !q || [p.nom, p.email, p.code, p.libelle, t && t.libelle, TYPES_LIB[p.role]].join(" ").toLowerCase().indexOf(q) >= 0; });
+    var lignes = liste.map(function (p) {
+      var moi = p.email === c.email, t = typeDe(p.profil_type);
+      var selProf = el("select", { "aria-label": "Profil de " + p.email }, optionsTypes("Sans profil").map(function (o) {
+        return el("option", { value: o[0], texte: o[1], selected: o[0] === (p.profil_type || "") ? "selected" : null }); }));
+      selProf.addEventListener("change", function () {
+        var nt = typeDe(selProf.value);
+        if (moi && p.role === "administrateur" && (!nt || nt.type_compte !== "administrateur")) { selProf.value = p.profil_type || "";
+          return Zen.message(zoneMsg, "Vous ne pouvez pas retirer vos propres droits d’administrateur."); }
+        var maj = { profil_type: selProf.value || null };
+        agir(db.from("profils").update(maj).eq("email", p.email), "Profil modifié : " + p.email);
       });
+      var selRole = null;
+      if (!p.profil_type) {
+        selRole = el("select", { "aria-label": "Type de compte de " + p.email }, Object.keys(TYPES_LIB).map(function (k) {
+          return el("option", { value: k, texte: TYPES_LIB[k], selected: k === p.role ? "selected" : null }); }));
+        selRole.addEventListener("change", function () {
+          if (moi && selRole.value !== "administrateur") { selRole.value = p.role; return Zen.message(zoneMsg, "Vous ne pouvez pas retirer vos propres droits d’administrateur."); }
+          agir(db.from("profils").update({ role: selRole.value }).eq("email", p.email), "Type de compte modifié : " + p.email);
+        });
+      }
       var actif = el("input", { type: "checkbox", "aria-label": "Compte actif", checked: p.actif ? "checked" : null });
       actif.style.width = "auto";
       actif.addEventListener("change", function () {
         if (moi) { actif.checked = true; return Zen.message(zoneMsg, "Vous ne pouvez pas désactiver votre propre accès."); }
-        agir(db.from("profils").update({ actif: actif.checked }).eq("email", p.email),
-             (actif.checked ? "Accès réactivé : " : "Accès désactivé : ") + p.email);
+        agir(db.from("profils").update({ actif: actif.checked }).eq("email", p.email), (actif.checked ? "Accès réactivé : " : "Accès désactivé : ") + p.email);
       });
-
-      var parc = d.parcs.filter(function (x) { return x.utilisateur_email === p.email; });
-      var puces = el("div", { class: "puces" }, parc.map(function (x) {
-        var t = x.groupe_id ? "Groupe " + libelleGroupe(x.groupe_id) : libelleResidence(x.residence_id);
-        return puce(t, "Retirer du parc", function () {
-          agir(db.from("parcs").delete().eq("id", x.id), "Parc modifié : " + p.email);
-        }, x.groupe_id ? "groupe" : "");
-      }));
-      var celluleParc;
-      if (p.role === "administrateur") {
-        celluleParc = el("span", { class: "doux", texte: "Voit tout (administrateur)" });
-      } else {
-        var dejaG = parc.map(function (x) { return x.groupe_id; }), dejaR = parc.map(function (x) { return x.residence_id; });
-        var ajout = selectAjout([
-          { groupe: "Groupes", options: d.groupes.filter(function (g) { return dejaG.indexOf(g.id) < 0; })
-              .map(function (g) { return { value: "G:" + g.id, texte: g.id + " " + g.libelle }; }) },
-          { groupe: "Résidences", options: d.residences.filter(function (r) { return dejaR.indexOf(r.id) < 0; })
-              .map(function (r) { return { value: "R:" + r.id, texte: r.id + " " + r.libelle }; }) }
-        ], "Ajouter au parc…", function (v) {
-          var ligne = { utilisateur_email: p.email };
-          if (v.indexOf("G:") === 0) ligne.groupe_id = v.slice(2); else ligne.residence_id = v.slice(2);
-          agir(db.from("parcs").insert(ligne), "Parc modifié : " + p.email);
-        }, "Ajouter");
-        celluleParc = el("div", {}, [parc.length ? puces : el("p", { class: "vide", texte: "Parc vide : ne voit rien." }), ajout]);
-      }
-      return el("tr", {}, [
-        el("td", {}, [el("strong", { texte: p.nom }), el("br"), el("span", { class: "doux", texte: p.email })]),
-        el("td", {}, [selRole]), el("td", {}, [actif]), el("td", {}, [celluleParc])]);
+      return el("tr", { class: etat.compte === p.email ? "choisi" : null }, [
+        el("td", {}, [el("strong", { texte: p.nom }), el("br"), el("span", { class: "doux", texte: p.email }),
+          p.code || p.libelle ? el("div", { class: "doux" }, [p.code ? el("span", { class: "code", texte: p.code }) : null, p.code && p.libelle ? " " : null, p.libelle || null]) : null]),
+        el("td", {}, [selProf, el("div", { class: "doux" }, [selRole ? selRole : el("span", { class: "badge" + (p.role === "administrateur" ? " administrateur" : ""), texte: TYPES_LIB[p.role] })])]),
+        el("td", {}, [celluleParc(p)]),
+        el("td", {}, [el("div", { texte: resumeDroits(p) }), p.role === "administrateur" ? null :
+          el("button", { type: "button", class: "secondaire petit", texte: "Droits…", onclick: function () { etat.compte = p.email; dessiner();
+            var e = document.getElementById("editeur-compte"); if (e) e.scrollIntoView({ behavior: "smooth" }); } })]),
+        el("td", {}, [actif])]);
     });
+    return el("tbody", { id: "comptes-corps" }, lignes.length ? lignes : [el("tr", {}, [el("td", { colspan: "5", class: "vide", texte: "Aucun compte ne correspond." })])]);
+  }
 
-    f.push(el("section", { class: "bloc" }, [el("h2", { texte: "Ajouter un utilisateur" }),
-      el("p", { class: "note", texte: "Ajouter quelqu’un ici lui donne un rôle et un parc. Son compte de connexion se crée séparément " +
-        "dans Supabase (Authentication, Users, Add user) avec la même adresse. Phase de test : seules les deux adresses " +
-        "prévues par la décision 0004 peuvent recevoir un compte de connexion." }),
-      form]));
-    f.push(el("section", { class: "bloc" }, [el("h2", { texte: "Utilisateurs (" + d.profils.length + ")" }),
+  function celluleParc(p) {
+    var d = etat.d;
+    if (p.role === "administrateur") return el("span", { class: "doux", texte: "Toutes les résidences (administrateur)" });
+    var selPer = el("select", { "aria-label": "Périmètre de " + p.email }, [["", "Celui du profil"], ["tous", "Toutes les résidences"], ["parc", "Parc attribué"]].map(function (o) {
+      var v = p.perimetre_tous === null || p.perimetre_tous === undefined ? "" : p.perimetre_tous ? "tous" : "parc";
+      return el("option", { value: o[0], texte: o[1], selected: o[0] === v ? "selected" : null }); }));
+    selPer.addEventListener("change", function () {
+      agir(db.from("profils").update({ perimetre_tous: selPer.value === "" ? null : selPer.value === "tous" }).eq("email", p.email), "Périmètre modifié : " + p.email);
+    });
+    if (perimetreDe(p)) return el("div", {}, [selPer, el("p", { class: "doux", texte: "Voit toutes les résidences." })]);
+    var parc = d.parcs.filter(function (x) { return x.utilisateur_email === p.email; });
+    var puces = el("div", { class: "puces" }, parc.map(function (x) {
+      var t = x.groupe_id ? "Groupe " + libelleGroupe(x.groupe_id) : libelleResidence(x.residence_id);
+      return puce(t, "Retirer du parc", function () { agir(db.from("parcs").delete().eq("id", x.id), "Parc modifié : " + p.email); }, x.groupe_id ? "groupe" : "");
+    }));
+    var dejaG = parc.map(function (x) { return x.groupe_id; }), dejaR = parc.map(function (x) { return x.residence_id; });
+    var ajout = selectAjout([
+      { groupe: "Groupes", options: d.groupes.filter(function (g) { return dejaG.indexOf(g.id) < 0; }).map(function (g) { return { value: "G:" + g.id, texte: g.id + " " + g.libelle }; }) },
+      { groupe: "Résidences", options: d.residences.filter(function (r) { return dejaR.indexOf(r.id) < 0; }).map(function (r) { return { value: "R:" + r.id, texte: r.id + " " + r.libelle }; }) }
+    ], "Ajouter au parc…", function (v) {
+      var ligne = { utilisateur_email: p.email };
+      if (v.indexOf("G:") === 0) ligne.groupe_id = v.slice(2); else ligne.residence_id = v.slice(2);
+      agir(db.from("parcs").insert(ligne), "Parc modifié : " + p.email);
+    }, "Ajouter");
+    return el("div", {}, [selPer, parc.length ? puces : el("p", { class: "vide", texte: "Parc vide : ne voit rien." }), ajout]);
+  }
+
+  // Éditeur des droits d'un compte : identité, niveau par domaine, pages ouvertes ou fermées.
+  function editeurCompte(p) {
+    var d = etat.d, t = typeDe(p.profil_type), eff = (d.effectifs || {})[p.email] || {};
+    var nom = champ("ec-nom", "Nom affiché", { type: "text", value: p.nom });
+    var code = champ("ec-code", "Code", { type: "text", value: p.code || "" });
+    var lib = champ("ec-lib", "Libellé (poste)", { type: "text", value: p.libelle || "" });
+    var exD = {}; exDom(p.email).forEach(function (r) { exD[r.domaine] = r.niveau; });
+    var exP = {}; exPages(p.email).forEach(function (r) { exP[r.page] = r.visible; });
+    var selsD = {}, selsP = {};
+    var lignesD = d.domaines.map(function (dm) {
+      var base = t ? niveauType(t.code, dm.code) : null;
+      var s = el("select", { "aria-label": "Exception " + dm.libelle }, [["", base ? "Celui du profil (" + NIV_LIB[base] + ")" : "Par défaut"]].concat(NIVEAUX.map(function (n) { return [n, NIV_LIB[n]]; })).map(function (o) {
+        return el("option", { value: o[0], texte: o[1], selected: o[0] === (exD[dm.code] || "") ? "selected" : null }); }));
+      selsD[dm.code] = s;
+      var e = eff[dm.code];
+      return el("tr", {}, [el("td", {}, [el("strong", { texte: dm.libelle }), el("div", { class: "doux", texte: dm.description })]),
+        el("td", { texte: base ? NIV_LIB[base] : "Par défaut" }), el("td", {}, [s]),
+        el("td", { texte: e === null || e === undefined ? "Par défaut" : NIV_LIB[e] + (p.role === "lecture" && (e === "consulter") && exD[dm.code] && exD[dm.code] !== "consulter" && exD[dm.code] !== "aucun" ? " (lecteur seul)" : "") })]);
+    });
+    var lignesP = d.pages.filter(function (pg) { return pg.domaine; }).map(function (pg) {
+      var base = t ? pageType(t.code, pg.page) : null;
+      var defaut = base === null ? "Selon le domaine" : base ? "Ouverte par le profil" : "Fermée par le profil";
+      var s = el("select", { "aria-label": "Page " + pg.libelle }, [["", defaut], ["1", "Toujours ouverte"], ["0", "Toujours fermée"]].map(function (o) {
+        var v = exP[pg.page] === true ? "1" : exP[pg.page] === false ? "0" : "";
+        return el("option", { value: o[0], texte: o[1], selected: o[0] === v ? "selected" : null }); }));
+      selsP[pg.page] = s;
+      var dm = d.domaines.find(function (x) { return x.code === pg.domaine; });
+      return el("tr", {}, [el("td", { texte: pg.rubrique + " › " + pg.libelle }), el("td", { class: "doux", texte: dm ? dm.libelle : "" }), el("td", {}, [s])]);
+    });
+    var enregistrer = el("button", { type: "button", texte: "Enregistrer les droits" });
+    enregistrer.addEventListener("click", function () {
+      var cd = code.input.value.trim().toUpperCase();
+      if (cd && !/^[A-Z0-9_-]{1,30}$/.test(cd)) return Zen.message(zoneMsg, "Code : majuscules, chiffres, tirets (30 caractères au plus).");
+      if (!nom.input.value.trim()) return Zen.message(zoneMsg, "Le nom est obligatoire.");
+      var ops = [function () { return db.from("profils").update({ nom: nom.input.value.trim(), code: cd || null, libelle: lib.input.value.trim() }).eq("email", p.email); }];
+      Object.keys(selsD).forEach(function (k) {
+        var v = selsD[k].value, avant = exD[k] || "";
+        if (v === avant) return;
+        if (!v) ops.push(function () { return db.from("comptes_domaines").delete().eq("email", p.email).eq("domaine", k); });
+        else ops.push(function () { return db.from("comptes_domaines").upsert({ email: p.email, domaine: k, niveau: v }, { onConflict: "email,domaine" }); });
+      });
+      Object.keys(selsP).forEach(function (k) {
+        var v = selsP[k].value, avant = exP[k] === true ? "1" : exP[k] === false ? "0" : "";
+        if (v === avant) return;
+        if (!v) ops.push(function () { return db.from("comptes_pages").delete().eq("email", p.email).eq("page", k); });
+        else ops.push(function () { return db.from("comptes_pages").upsert({ email: p.email, page: k, visible: v === "1" }, { onConflict: "email,page" }); });
+      });
+      agir(ops, "Droits enregistrés : " + p.email);
+    });
+    var retirer = el("button", { type: "button", class: "secondaire", texte: "Retirer toutes les exceptions", onclick: function () {
+      agir([function () { return db.from("comptes_domaines").delete().eq("email", p.email); }, function () { return db.from("comptes_pages").delete().eq("email", p.email); }],
+        "Exceptions retirées : " + p.email); } });
+    var fermer = el("button", { type: "button", class: "secondaire", texte: "Fermer", onclick: function () { etat.compte = null; dessiner(); } });
+    return el("section", { class: "bloc", id: "editeur-compte" }, [
+      el("h2", { texte: "Droits de " + p.nom }),
+      el("p", { class: "doux", texte: p.email + " · " + resumeDroits(p) + (p.role === "lecture" ? " · Lecteur seul : jamais plus que « Consulter »." : "") }),
+      el("div", { class: "ligne-champs" }, [nom.bloc, code.bloc, lib.bloc]),
+      el("h3", { texte: "Niveau par domaine" }),
+      el("p", { class: "note", texte: "Un domaine couvre ses données partout où elles apparaissent (le social : DSN, budget du personnel, rapport mensuel, détail des écritures de personnel). " +
+        "La base vérifie ces niveaux ; « Valider » sert aux validations (négociations de loyers, versions de budget)." }),
+      el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Domaine", "Profil", "Exception pour ce compte", "Effectif"].map(function (x) { return el("th", { texte: x }); }))]),
+        el("tbody", {}, lignesD)])]),
+      el("h3", { texte: "Pages" }),
+      el("p", { class: "note", texte: "Ouvrir ou fermer une page ne change que l’affichage : les données restent protégées par le niveau du domaine." }),
+      el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Page", "Domaine", "Pour ce compte"].map(function (x) { return el("th", { texte: x }); }))]),
+        el("tbody", {}, lignesP)])]),
+      el("div", { class: "actions" }, [enregistrer, retirer, fermer])]);
+  }
+
+  // --- Onglet Profils types ---------------------------------------------------
+  function ongletProfils() {
+    var d = etat.d;
+    if (!etat.lot49) return [blocMigration()];
+    var lignes = d.types.map(function (t) {
+      var n = d.profils.filter(function (p) { return p.profil_type === t.code; }).length;
+      var resume = d.domaines.map(function (dm) { var v = niveauType(t.code, dm.code); return v === "aucun" ? null : dm.libelle + " : " + NIV_LIB[v].toLowerCase(); }).filter(Boolean).join(" · ");
+      return el("tr", { class: etat.profil === t.code ? "choisi" : null }, [
+        el("td", {}, [el("span", { class: "code", texte: t.code }), el("br"), el("strong", { texte: t.libelle }), t.actif ? null : el("span", { class: "badge inactif", texte: "inactif" })]),
+        el("td", { texte: TYPES_LIB[t.type_compte] }),
+        el("td", { texte: t.perimetre_tous ? "Toutes les résidences" : "Parc attribué" }),
+        el("td", { class: "doux", texte: t.type_compte === "administrateur" ? "Tous les droits" : resume || "Aucun accès" }),
+        el("td", { texte: String(n) }),
+        el("td", {}, [
+          el("button", { type: "button", class: "secondaire petit", texte: "Modifier", onclick: function () { etat.profil = t.code; dessiner(); } }), " ",
+          el("button", { type: "button", class: "secondaire petit", texte: "Dupliquer", onclick: function () { etat.profil = "copie:" + t.code; dessiner(); } }), " ",
+          n ? null : el("button", { type: "button", class: "secondaire petit", texte: "Supprimer", onclick: function () {
+            if (confirm("Supprimer le profil " + t.libelle + " ?")) agir(db.from("profils_types").delete().eq("code", t.code), "Profil supprimé : " + t.code); } })])]);
+    });
+    var f = [el("section", { class: "bloc" }, [el("h2", { texte: "Profils types (" + d.types.length + ")" }),
+      el("p", { class: "note", texte: "Modifier un profil met à jour tous ses comptes d’un coup. Les exceptions d’un compte restent prioritaires." }),
+      el("button", { type: "button", texte: "Nouveau profil", onclick: function () { etat.profil = "nouveau"; dessiner(); } }),
       el("div", { class: "tableau-defile" }, [el("table", {}, [
-        el("thead", {}, [el("tr", {}, [el("th", { texte: "Utilisateur" }), el("th", { texte: "Rôle" }),
-          el("th", { texte: "Actif" }), el("th", { texte: "Parc (résidences et groupes)" })])]),
-        el("tbody", {}, lignes)])])]));
+        el("thead", {}, [el("tr", {}, ["Profil", "Type de compte", "Périmètre", "Droits", "Comptes", ""].map(function (x) { return el("th", { texte: x }); }))]),
+        el("tbody", {}, lignes)])])])];
+    if (etat.profil) f.push(editeurProfil());
     return f;
+  }
+
+  function editeurProfil() {
+    var d = etat.d, mode = etat.profil, src = null, nouveau = mode === "nouveau" || mode.indexOf("copie:") === 0;
+    if (mode.indexOf("copie:") === 0) src = typeDe(mode.slice(6)); else if (mode !== "nouveau") src = typeDe(mode);
+    var t = nouveau ? null : src;
+    var code = champ("pt-code", "Code", { type: "text", value: t ? t.code : src ? src.code + "_COPIE" : "", disabled: t ? "disabled" : null });
+    var lib = champ("pt-lib", "Libellé", { type: "text", value: t ? t.libelle : src ? src.libelle + " (copie)" : "" });
+    var type = choix("pt-type", "Type de compte", Object.keys(TYPES_LIB).map(function (k) { return [k, TYPES_LIB[k]]; }), src ? src.type_compte : "collaborateur");
+    var per = choix("pt-per", "Périmètre", [["parc", "Parc attribué"], ["tous", "Toutes les résidences"]], src && src.perimetre_tous ? "tous" : "parc");
+    var desc = champ("pt-desc", "Description", { type: "text", value: src ? src.description : "" });
+    var actif = choix("pt-actif", "État", [["1", "Actif"], ["0", "Inactif (plus proposé)"]], !src || src.actif ? "1" : "0");
+    var selsD = {}, selsP = {};
+    var lignesD = d.domaines.map(function (dm) {
+      var v = src ? niveauType(src.code, dm.code) : "aucun";
+      var s = el("select", { "aria-label": "Niveau " + dm.libelle }, NIVEAUX.map(function (n) { return el("option", { value: n, texte: NIV_LIB[n], selected: n === v ? "selected" : null }); }));
+      selsD[dm.code] = s;
+      return el("tr", {}, [el("td", {}, [el("strong", { texte: dm.libelle }), el("div", { class: "doux", texte: dm.description })]), el("td", {}, [s])]);
+    });
+    var lignesP = d.pages.filter(function (pg) { return pg.domaine; }).map(function (pg) {
+      var v = src ? pageType(src.code, pg.page) : null;
+      var s = el("select", { "aria-label": "Page " + pg.libelle }, [["", "Selon le domaine"], ["1", "Toujours ouverte"], ["0", "Toujours fermée"]].map(function (o) {
+        return el("option", { value: o[0], texte: o[1], selected: o[0] === (v === true ? "1" : v === false ? "0" : "") ? "selected" : null }); }));
+      selsP[pg.page] = s;
+      var dm = d.domaines.find(function (x) { return x.code === pg.domaine; });
+      return el("tr", {}, [el("td", { texte: pg.rubrique + " › " + pg.libelle }), el("td", { class: "doux", texte: dm ? dm.libelle : "" }), el("td", {}, [s])]);
+    });
+    var ok = el("button", { type: "button", texte: nouveau ? "Créer le profil" : "Enregistrer le profil" });
+    ok.addEventListener("click", function () {
+      var cd = t ? t.code : code.input.value.trim().toUpperCase();
+      if (!/^[A-Z0-9_-]{1,30}$/.test(cd)) return Zen.message(zoneMsg, "Code : majuscules, chiffres, tirets (30 caractères au plus).");
+      if (!lib.input.value.trim()) return Zen.message(zoneMsg, "Le libellé est obligatoire.");
+      if (nouveau && typeDe(cd)) return Zen.message(zoneMsg, "Ce code de profil existe déjà.");
+      var ligne = { libelle: lib.input.value.trim(), type_compte: type.input.value, perimetre_tous: per.input.value === "tous",
+                    description: desc.input.value.trim(), actif: actif.input.value === "1" };
+      var ops = [nouveau ? function () { return db.from("profils_types").insert(Object.assign({ code: cd, ordre: d.types.length + 1 }, ligne)); }
+                         : function () { return db.from("profils_types").update(ligne).eq("code", cd); }];
+      ops.push(function () { return db.from("profils_types_domaines").upsert(Object.keys(selsD).map(function (k) {
+        return { profil_type: cd, domaine: k, niveau: selsD[k].value }; }), { onConflict: "profil_type,domaine" }); });
+      Object.keys(selsP).forEach(function (k) {
+        var v = selsP[k].value, avant = t ? pageType(t.code, k) : null, a = avant === true ? "1" : avant === false ? "0" : "";
+        if (!nouveau && v === a) return;
+        if (!v) { if (!nouveau) ops.push(function () { return db.from("profils_types_pages").delete().eq("profil_type", cd).eq("page", k); }); }
+        else ops.push(function () { return db.from("profils_types_pages").upsert({ profil_type: cd, page: k, visible: v === "1" }, { onConflict: "profil_type,page" }); });
+      });
+      agir(ops, (nouveau ? "Profil créé : " : "Profil enregistré : ") + cd).then(function (r) { if (r) { etat.profil = null; dessiner(); } });
+    });
+    var fermer = el("button", { type: "button", class: "secondaire", texte: "Fermer", onclick: function () { etat.profil = null; dessiner(); } });
+    return el("section", { class: "bloc", id: "editeur-profil" }, [
+      el("h2", { texte: nouveau ? (src ? "Dupliquer " + src.libelle : "Nouveau profil") : "Profil " + t.libelle }),
+      el("div", { class: "ligne-champs" }, [code.bloc, lib.bloc, type.bloc, per.bloc, actif.bloc]), desc.bloc,
+      el("p", { class: "note", texte: "Type administrateur : tous les droits, quels que soient les niveaux. Type lecteur seul : jamais plus que « Consulter »." }),
+      el("h3", { texte: "Niveau par domaine" }),
+      el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Domaine", "Niveau"].map(function (x) { return el("th", { texte: x }); }))]), el("tbody", {}, lignesD)])]),
+      el("h3", { texte: "Pages" }),
+      el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Page", "Domaine", "Pour ce profil"].map(function (x) { return el("th", { texte: x }); }))]), el("tbody", {}, lignesP)])]),
+      el("div", { class: "actions" }, [ok, fermer])]);
+  }
+
+  // --- Onglet Pages et domaines ---------------------------------------------
+  function ongletPages() {
+    var d = etat.d;
+    if (!etat.lot49) return [blocMigration()];
+    var lignesDom = d.domaines.map(function (dm) {
+      var lib = el("input", { type: "text", value: dm.libelle, "aria-label": "Libellé " + dm.code });
+      var desc = el("input", { type: "text", value: dm.description, "aria-label": "Description " + dm.code });
+      var b = el("button", { type: "button", class: "secondaire petit", texte: "Enregistrer", onclick: function () {
+        if (!lib.value.trim()) return Zen.message(zoneMsg, "Le libellé est obligatoire.");
+        agir(db.from("droits_domaines").update({ libelle: lib.value.trim(), description: desc.value.trim() }).eq("code", dm.code), "Domaine enregistré : " + dm.code); } });
+      return el("tr", {}, [el("td", {}, [el("span", { class: "code", texte: dm.code })]), el("td", {}, [lib]), el("td", {}, [desc]), el("td", {}, [b])]);
+    });
+    var lignesPages = d.pages.map(function (pg) {
+      var s = el("select", { "aria-label": "Domaine de la page " + pg.libelle }, [["", "Toujours visible"]].concat(d.domaines.map(function (dm) { return [dm.code, dm.libelle]; })).map(function (o) {
+        return el("option", { value: o[0], texte: o[1], selected: o[0] === (pg.domaine || "") ? "selected" : null }); }));
+      s.addEventListener("change", function () { agir(db.from("droits_pages").update({ domaine: s.value || null }).eq("page", pg.page), "Page rattachée : " + pg.libelle); });
+      return el("tr", {}, [el("td", { texte: pg.rubrique }), el("td", { texte: pg.libelle }), el("td", {}, [s])]);
+    });
+    var pref = champ("cs-pref", "Préfixe de compte", { type: "text", placeholder: "621" });
+    var plib = champ("cs-lib", "Libellé", { type: "text", placeholder: "Personnel extérieur" });
+    var form = el("form", { class: "ligne", novalidate: true }, [pref.bloc, plib.bloc, el("div", {}, [el("button", { type: "submit", texte: "Ajouter" })])]);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = pref.input.value.trim();
+      if (!/^[0-9]{1,8}$/.test(v)) return Zen.message(zoneMsg, "Préfixe : des chiffres seulement (exemple : 64).");
+      agir(db.from("droits_comptes_sociaux").insert({ prefixe: v, libelle: plib.input.value.trim() }), "Comptes de personnel : " + v + " ajouté");
+    });
+    return [
+      el("section", { class: "bloc" }, [el("h2", { texte: "Domaines de données" }),
+        el("p", { class: "note", texte: "Les domaines sont fixés par la base (elle vérifie les droits sur leurs données) ; leurs libellés se modifient ici." }),
+        el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Code", "Libellé", "Description", ""].map(function (x) { return el("th", { texte: x }); }))]), el("tbody", {}, lignesDom)])])]),
+      el("section", { class: "bloc" }, [el("h2", { texte: "Pages du logiciel" }),
+        el("p", { class: "note", texte: "Une page s’affiche si le compte a au moins « Consulter » sur son domaine (sauf page ouverte ou fermée pour son profil ou pour lui)." }),
+        el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Rubrique", "Page", "Domaine"].map(function (x) { return el("th", { texte: x }); }))]), el("tbody", {}, lignesPages)])])]),
+      el("section", { class: "bloc" }, [el("h2", { texte: "Comptes de personnel" }),
+        el("p", { class: "note", texte: "Sans le domaine Social, le détail des écritures de ces comptes n’est pas transmis (les totaux restent, le résultat reste juste)." }),
+        el("div", { class: "puces" }, d.sociaux.map(function (x) {
+          return puce(x.prefixe + (x.libelle ? " " + x.libelle : ""), "Retirer", function () {
+            agir(db.from("droits_comptes_sociaux").delete().eq("prefixe", x.prefixe), "Comptes de personnel : " + x.prefixe + " retiré"); }); })),
+        form])];
+  }
+
+  // --- Onglet Journal -------------------------------------------------------
+  var OBJETS = { profils: "Compte", parcs: "Parc", profils_types: "Profil", profils_types_domaines: "Profil, domaine", profils_types_pages: "Profil, page",
+                 comptes_domaines: "Exception, domaine", comptes_pages: "Exception, page", droits_domaines: "Domaine", droits_pages: "Page", droits_comptes_sociaux: "Comptes de personnel" };
+  var ACTIONS = { insert: "Ajout", update: "Modification", "delete": "Suppression" };
+  function resumeJournal(j) {
+    var x = j.apres || j.avant || {}, a = j.avant || {}, b = j.apres || {};
+    var cle = x.email || x.utilisateur_email || x.profil_type || x.code || x.page || x.prefixe || "";
+    var det = [];
+    if (x.domaine) det.push(x.domaine + (x.niveau ? " : " + x.niveau : ""));
+    if (x.page && (x.email || x.profil_type)) det.push(x.page + (x.visible === true ? " ouverte" : x.visible === false ? " fermée" : ""));
+    if (x.residence_id) det.push("résidence " + x.residence_id);
+    if (x.groupe_id) det.push("groupe " + x.groupe_id);
+    if (j.action === "update") Object.keys(b).forEach(function (k) {
+      if (["modifie_le", "modifie_par"].indexOf(k) < 0 && JSON.stringify(a[k]) !== JSON.stringify(b[k])) det.push(k + " : " + (a[k] === null ? "vide" : a[k]) + " → " + (b[k] === null ? "vide" : b[k])); });
+    return cle + (det.length ? " (" + det.join(", ") + ")" : "");
+  }
+  function ongletJournal() {
+    if (!etat.lot49) return [blocMigration()];
+    var lignes = etat.d.journal.map(function (j) {
+      return el("tr", {}, [el("td", { texte: new Date(j.le).toLocaleString("fr-FR") }), el("td", { texte: j.par || "service" }),
+        el("td", { texte: OBJETS[j.objet] || j.objet }), el("td", { texte: ACTIONS[j.action] || j.action }), el("td", { texte: resumeJournal(j) })]);
+    });
+    return [el("section", { class: "bloc" }, [el("h2", { texte: "Journal des droits (300 dernières modifications)" }),
+      el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Date", "Par", "Objet", "Action", "Détail"].map(function (x) { return el("th", { texte: x }); }))]),
+        el("tbody", {}, lignes.length ? lignes : [el("tr", {}, [el("td", { colspan: "5", class: "vide", texte: "Aucune modification enregistrée." })])])])])])];
+  }
+
+  function blocMigration() {
+    return el("section", { class: "bloc" }, [el("h2", { texte: "Migration 028 non appliquée" }),
+      el("p", { texte: "Exécutez migrations/028_comptes_et_droits.sql dans l’éditeur SQL de Supabase, puis rechargez la page." })]);
+  }
+
+  // --- Ancien onglet Utilisateurs (avant la migration 028) ---------------------
+  function ongletUtilisateursAncien() {
+    var d = etat.d;
+    var lignes = d.profils.map(function (p) {
+      return el("tr", {}, [el("td", {}, [el("strong", { texte: p.nom }), el("br"), el("span", { class: "doux", texte: p.email })]),
+        el("td", { texte: TYPES_LIB[p.role] || p.role }), el("td", {}, [celluleParc(p)])]);
+    });
+    return [blocMigration(), el("section", { class: "bloc" }, [el("h2", { texte: "Comptes (" + d.profils.length + ")" }),
+      el("div", { class: "tableau-defile" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Compte", "Type", "Parc"].map(function (x) { return el("th", { texte: x }); }))]),
+        el("tbody", {}, lignes)])])])];
   }
 
   // --- Onglet Résidences ---------------------------------------------------
@@ -257,14 +594,17 @@
           el("tbody", {}, lignes)])])])];
   }
 
-  var ONGLETS = [["utilisateurs", "Utilisateurs et parcs", ongletUtilisateurs],
+  var ONGLETS = [["utilisateurs", "Comptes et parcs", ongletComptes],
+                 ["profils", "Profils types", ongletProfils],
+                 ["pages", "Pages et domaines", ongletPages],
+                 ["journal", "Journal des droits", ongletJournal],
                  ["residences", "Résidences", ongletResidences],
                  ["groupes", "Groupes", ongletGroupes]];
 
   function dessiner() {
     main.innerHTML = "";
     main.appendChild(el("div", { class: "entete" }, [el("h1", { texte: "Administration" }),
-      el("p", { class: "doux", texte: "Utilisateurs, rôles, parcs, résidences et groupes. Données de test fictives." })]));
+      el("p", { class: "doux", texte: "Comptes, profils types, droits par domaine, parcs, résidences et groupes." })]));
     main.appendChild(el("div", { class: "onglets", role: "tablist" }, ONGLETS.map(function (o) {
       return el("button", { type: "button", role: "tab", "aria-selected": String(etat.onglet === o[0]), texte: o[1],
         onclick: function () { etat.onglet = o[0]; Zen.message(zoneMsg, ""); dessiner(); } });

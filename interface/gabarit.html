@@ -12129,6 +12129,115 @@ PAGES.residence = function (p) {
 J0_MOTS.residence = "lots typologie chambres capacité fermés hors gestion fiche société";
 lotsCharger();
 
+/* ======================================================================================
+   Lot 49 : comptes, profils types et droits par domaine (décision 0041, migration 028).
+   - La base vérifie les droits (domaines de données) ; la page n'affiche que les pages autorisées.
+   - Page visible : réglage de la page pour le compte, sinon pour son profil type, sinon niveau du domaine de la page
+     (« aucun » = masquée). Compte sans profil type ni exception : règles des lots précédents (PAGES_ADMIN).
+   - Niveau « consulter » : bandeau « Consultation seule » ; la base refuse toute modification.
+   - Un compte qui a explicitement le domaine Social ou Trésorerie voit les pages jusqu'ici réservées aux administrateurs.
+   ====================================================================================== */
+var DROITS = D.droits || null;
+var NIVEAUX = ["aucun", "consulter", "modifier", "valider"];
+var NIVEAUX_LIB = { aucun: "Aucun accès", consulter: "Consultation", modifier: "Modification", valider: "Validation" };
+var PAGES_ADMIN_ORIGINE = PAGES_ADMIN.slice();
+var L49_ADMIN_TEMP = false;
+var l49EstAdmin = estAdmin;
+estAdmin = function () { return L49_ADMIN_TEMP || l49EstAdmin(); };
+function niveauDomaine(dom) {
+  if (!enLigne() || l49EstAdmin()) return "valider";
+  if (!DROITS || !dom) return null;
+  var n = (DROITS.domaines || {})[dom];
+  return n === undefined ? null : n;
+}
+function aDroit(dom, min) { var n = niveauDomaine(dom); return n === null || NIVEAUX.indexOf(n) >= NIVEAUX.indexOf(min || "consulter"); }
+function aDroitExplicite(dom, min) { var n = niveauDomaine(dom); return n !== null && NIVEAUX.indexOf(n) >= NIVEAUX.indexOf(min || "consulter"); }
+function domaineDePage(page) { return DROITS && DROITS.pages_domaines ? DROITS.pages_domaines[page] || null : null; }
+function pageVisible(page) {
+  if (!enLigne() || l49EstAdmin()) return true;
+  var o = DROITS && DROITS.pages ? DROITS.pages[page] : undefined;
+  if (o === true || o === false) return o;
+  var n = niveauDomaine(domaineDePage(page));
+  if (n === null) return PAGES_ADMIN_ORIGINE.indexOf(page) < 0;
+  return n !== "aucun";
+}
+/* La visibilité passe désormais par pageVisible (qui reprend PAGES_ADMIN pour les comptes sans profil). */
+if (DROITS && enLigne()) PAGES_ADMIN.length = 0;
+sousVisibles = function (sec) { return (SOUS[sec] || []).filter(function (x) { return pageVisible(x[0]); }); };
+var l49AllerA = allerA;
+allerA = function (section, page) {
+  if (!page && SOUS[section] && J0_RUBRIQUES.some(function (r) { return r[0] === section; })) {
+    page = (sousVisibles(section)[0] || [])[0] || null;
+    if (!page) { section = "accueil"; page = "accueil"; }
+  }
+  if (page && !pageVisible(page)) {
+    var s = j0SectionDe(page), it = s ? SOUS[s].find(function (x) { return x[0] === page; }) : null, vis = s ? sousVisibles(s) : [];
+    var alt = vis.find(function (x) { return it && x[2] && x[2] === it[2]; }) || vis[0];
+    if (alt) { section = s; page = alt[0]; } else { section = "accueil"; page = "accueil"; }
+  }
+  l49AllerA(section, page);
+};
+/* Pages jusqu'ici réservées aux administrateurs : ouvertes à qui a le domaine explicitement. */
+function l49CommeAdmin(f, dom, min) {
+  return function () { var a = L49_ADMIN_TEMP; L49_ADMIN_TEMP = a || aDroitExplicite(dom, min); try { return f.apply(this, arguments); } finally { L49_ADMIN_TEMP = a; } };
+}
+["tr_banques", "tr_previsions"].forEach(function (k) { if (PAGES[k]) PAGES[k] = l49CommeAdmin(PAGES[k], "TRESORERIE", "consulter"); });
+if (PAGES.so_import) PAGES.so_import = l49CommeAdmin(PAGES.so_import, "SOCIAL", "modifier");
+if (typeof rapPersonnelHtml === "function") rapPersonnelHtml = l49CommeAdmin(rapPersonnelHtml, "SOCIAL", "consulter");
+/* Bandeau « Consultation seule » sous le titre de la page. */
+var l49Rendre = rendre;
+rendre = function () {
+  l49Rendre();
+  if (!enLigne() || l49EstAdmin() || !DROITS) return;
+  var dom = domaineDePage(etat.page);
+  if (!dom || niveauDomaine(dom) !== "consulter") return;
+  var lib = (DROITS.domaines_libelles || {})[dom] || dom, t = document.querySelector("#contenu .titre-page");
+  var h = '<div class="connexion-etat info l49-lecture"><span class="info-ronde" style="width:18px;height:18px">i</span><div><b>Consultation seule.</b> Vos droits sur « ' + esc(lib) + " » permettent de consulter cette page, pas de la modifier.</div></div>";
+  if (t) t.insertAdjacentHTML("afterend", h); else el("contenu").insertAdjacentHTML("afterbegin", h);
+};
+/* Détail d'un montant : sans le domaine Social, les écritures de personnel ne sont pas détaillées. */
+Object.keys(EXPLIQUER).forEach(function (k) {
+  var f = EXPLIQUER[k];
+  EXPLIQUER[k] = function (s) {
+    var R = f(s);
+    if (D.masques && D.masques.social && R && R.controle && !R.controle.ok) {
+      R.controle = null;
+      R.notes = (R.notes || []).concat(["Les écritures des comptes de personnel ne sont pas détaillées avec vos droits ; le montant affiché reste celui calculé sur toutes les écritures."]);
+    }
+    return R;
+  };
+});
+
+/* Page « Comptes et droits » : les droits de la personne connectée ; lien vers la gestion des comptes. */
+SOUS.administrer.push(["ad_droits", "Comptes et droits", "Comptes"]);
+J0_MOTS.ad_droits = "droits accès profil compte utilisateur administrateur parc périmètre";
+PAGES.ad_droits = function (p) {
+  var h = '<div class="titre-page"><div><h1>Comptes et droits</h1><p>Ce que votre compte permet de voir et de modifier</p></div><div class="outils">' +
+    (enLigne() && l49EstAdmin() ? '<a class="btn btn-principal" href="administration.html">Gérer les comptes et les profils</a>' : "") + "</div></div>";
+  if (!enLigne()) { el("contenu").innerHTML = h + '<p class="legende">Démonstration locale : tous les droits.</p>'; return; }
+  var u = etat.utilisateur || {}, dr = DROITS || {};
+  h += '<div class="bloc"><div class="bloc-tete"><h2>Mon compte</h2></div><table class="tab"><tbody>' +
+    "<tr><td>Adresse</td><td>" + esc(u.mail || "") + "</td></tr>" +
+    (dr.code ? "<tr><td>Code</td><td><code>" + esc(dr.code) + "</code></td></tr>" : "") +
+    (dr.libelle ? "<tr><td>Libellé</td><td>" + esc(dr.libelle) + "</td></tr>" : "") +
+    "<tr><td>Profil</td><td>" + esc(dr.profil_libelle || (l49EstAdmin() ? "Administrateur" : "Sans profil (règles par défaut)")) + "</td></tr>" +
+    "<tr><td>Type de compte</td><td>" + esc({ administrateur: "Administrateur", collaborateur: "Collaborateur", lecture: "Lecteur seul" }[roleEnLigne()] || roleEnLigne()) + "</td></tr>" +
+    "<tr><td>Périmètre</td><td>" + (l49EstAdmin() || dr.perimetre_tous ? "Toutes les résidences" : "Résidences et groupes attribués (" + D.residences.length + " résidence" + (D.residences.length > 1 ? "s" : "") + ")") + "</td></tr></tbody></table></div>";
+  var libs = dr.domaines_libelles || {};
+  var doms = Object.keys(libs);
+  if (doms.length) {
+    h += '<div class="bloc"><div class="bloc-tete"><h2>Droits par domaine</h2><span class="legende">Un domaine couvre ses données sur toutes les pages (exemple : le social dans le budget et le rapport mensuel).</span></div><table class="tab"><thead><tr><th>Domaine</th><th>Niveau</th><th>Pages</th></tr></thead><tbody>' +
+      doms.map(function (d) {
+        var n = niveauDomaine(d), pages = [];
+        J0_RUBRIQUES.forEach(function (r) { (SOUS[r[0]] || []).forEach(function (x) { if (domaineDePage(x[0]) === d && pageVisible(x[0])) pages.push(x[1]); }); });
+        var cls = n === "aucun" ? "ko" : n === "consulter" ? "att" : "ok";
+        return "<tr><td>" + esc(libs[d]) + '</td><td><span class="pastille ' + cls + '">' + esc(n === null ? "Par défaut" : NIVEAUX_LIB[n]) + "</span></td><td>" + esc(pages.join(", ") || "Aucune") + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+  h += '<p class="legende">Pour changer vos droits ou votre périmètre, adressez-vous à un administrateur.</p>';
+  el("contenu").innerHTML = h;
+};
+
 appliquerMenu(menuReduit());
 
 demarrer();
@@ -12212,6 +12321,20 @@ function assemblerDonnees(commun, lignes, groupes, liens, profil) {
   X.enLigne = profil ? { email: profil.email, nom: profil.nom, role: profil.role } : null;
   return X;
 }
+/* Lot 49 : chiffres publiés lus par la fonction de la base, qui retire ce que les droits de la personne ne couvrent pas
+   (détail des écritures de personnel sans le domaine Social, soldes bancaires sans la Trésorerie). Repli sur la table
+   quand la migration 028 n'est pas appliquée. */
+function lireDonneesResidences(client) {
+  var table = function () { return lireBase(client.from("donnees_residences").select("residence_id, contenu")); };
+  if (!client.rpc) return table();
+  return Promise.resolve(client.rpc("donnees_residences_lire")).then(function (r) {
+    return r && !r.error && Array.isArray(r.data) ? r.data : table(); }, table);
+}
+/* Lot 49 : droits de la personne connectée (null quand la migration 028 manque). */
+function lireDroits(client) {
+  if (!client.rpc) return Promise.resolve(null);
+  return Promise.resolve(client.rpc("mes_droits")).then(function (r) { return r && !r.error && r.data && typeof r.data === "object" ? r.data : null; }, function () { return null; });
+}
 function lireBase(requete) { return Promise.resolve(requete).then(function (r) { if (r.error) throw r.error; return r.data; }); }
 /* Tables du lot 18b : la page fonctionne avant l'application de la migration 007 (liste vide). */
 function lireFacultatif(requete) { return Promise.resolve(requete).then(function (r) { return r && !r.error ? r.data || [] : []; }, function () { return []; }); }
@@ -12227,7 +12350,7 @@ function lireTout(fabrique, facultatif) {
 function chargerDonnees(client) {
   return Promise.all([
     lireBase(client.from("donnees_communes").select("contenu").eq("id", "SITE").maybeSingle()),
-    lireBase(client.from("donnees_residences").select("residence_id, contenu")),
+    lireDonneesResidences(client),
     lireBase(client.from("groupes").select("*")),
     lireBase(client.from("residence_groupe").select("residence_id, groupe_id")),
     lireBase(client.from("ajustements").select("*").order("id")),
@@ -12317,7 +12440,7 @@ function appliquerLots(X, r) {
    les tests l'appellent avec un client simulé. */
 function demarrerAvecClient(client, profil) {
   ecranDemarrage("Chargement des données…", "Lecture des résidences de votre parc.");
-  return Promise.all([chargerDonnees(client), lireBudget(client).catch(function () { return null; }), lireLots(client).catch(function () { return null; })]).then(function (rr) {
+  return Promise.all([chargerDonnees(client), lireBudget(client).catch(function () { return null; }), lireLots(client).catch(function () { return null; }), lireDroits(client)]).then(function (rr) {
     var x = rr[0];
     if (!x.commun) return ecranDemarrage("Données pas encore publiées", "Les chiffres sont calculés et publiés automatiquement par GitHub Actions (onglet Actions du dépôt, « Tests et publication »). Relancez la publication, puis rechargez cette page.", ["espace.html", "Mon espace"]);
     if (!x.lignes.length) return ecranDemarrage("Aucune résidence dans votre parc", "Aucune résidence n’est encore attribuée à votre compte, ou ses chiffres n’ont pas été publiés. Un administrateur peut vous attribuer des résidences ou un groupe dans Administration.", ["espace.html", "Mon espace"]);
@@ -12341,6 +12464,8 @@ function demarrerAvecClient(client, profil) {
     D.loyers_residences = L39.residences || []; D.loyers_negociations = L39.negociations || []; D.loyers_suivi = L39.suivi || []; D.loyers_habilitations = L39.habilitations || []; D.loyers_journal = L39.journal || [];
     if (rr[1]) appliquerBudget(D, rr[1]); else D.lot41 = false;
     appliquerLots(D, rr[2]);
+    D.droits = rr[3] || null; /* lot 49 */
+    D.masques = { social: x.lignes.some(function (l) { return l.contenu && l.contenu.masque_social; }), tresorerie: x.lignes.some(function (l) { return l.contenu && l.contenu.masque_tresorerie; }) };
     lancerApplication();
     ZCLIENT = client;
     var e = document.getElementById("ecran-demarrage"); if (e) e.classList.remove("visible");

@@ -55,7 +55,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (643 tests au lot 44, dont 105 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (646 tests au lot 45, dont 105 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -501,3 +501,16 @@ Décision : `docs/decisions/0036-exercices-historique-et-periode.md`.
 - Tests : `tests/test_lot44.py` (11), `tests/test_lot44_page.py` (6), `tests/lot44/test_lot44_droits.py` (3) ;
   tests des lots 18, 18b, 18d, 22 et 42 adaptés (lignes antérieures reprises, règle sans limite).
 - Limites : clôture mensuelle saisie (J2) ; un FEC par exercice ; KPI Mews des exercices repris à importer.
+
+## Lot 45 - STATUT : réalisé (dépôt direct de l'export du tableau de bord Mews)
+Décision : `docs/decisions/0037-depot-export-mews-bi.md`. Mise en route et composition du tableau Mews : `docs/lot45_mise_en_route.md`.
+- Données externes : `estExportMewsBi` (onglet « Export info » + feuille « Property name »), `validerExportMewsBi`
+  (même structure de résultat que `validerModeleKpi` : aperçu `rendreDepot`, enregistrement `brancherDepot`, historique
+  `depots_kpi`). Colonnes reconnues par intitulé : `MEWS_BI_COLONNES` (ajouter une ligne pour une nouvelle colonne,
+  jamais par position) ; totaux alimentés seulement pour `MEWS_BI_HOTELIERS` (Tourisme, Étudiants) ; `LOTS_HOT` =
+  capacité / jours. Rattachement : `codeMewsDe` (code avant « - »), `parCodeMews` (code Mews de la fiche, codes « Mews »,
+  autres codes, dossier). Résidence inconnue = point d'attention, pas un refus.
+- Tests : `tests/test_lot45_page.py` (3, données fictives).
+- Limites : `CA_MEWS_FB` à créer dans Paramètres KPI ; PDJ et restaurant non séparés ; taxe de séjour mal classée dans
+  Mews non isolable ; seniors et SAP hors Mews (modèle du catalogue).
+

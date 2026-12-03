@@ -6197,6 +6197,141 @@ function validerModeleKpi(lignes, p) {
   if (!R.erreurs.length && !Object.keys(R.parRes).length) R.erreurs.push({ ligne: "", colonne: "", motif: "aucune ligne pour les résidences du périmètre « " + p.libelle + " »" });
   return R;
 }
+/* ======================================================================================
+   Lot 45 (décision 0037) : dépôt direct de l'export Excel du tableau de bord Mews (Business Intelligence Pro,
+   « Test KPI - CDG ») dans Données externes, sans recopie dans le modèle du catalogue.
+   - Reconnaissance : onglet « Export info » et une feuille dont la première ligne commence par « Property name ».
+   - Résidence : code placé avant le tiret du nom Mews (« ACY - Comfort… » -> ACY), cherché dans le code Mews de la
+     fiche Société, puis dans les codes des autres outils (lot 31), puis le dossier et le code de la résidence.
+     Une résidence inconnue n'arrête pas le dépôt (l'export couvre tout le parc) : elle est listée.
+   - Colonnes : reconnues par leur intitulé (MEWS_BI_COLONNES), jamais par leur position. Une colonne inconnue est
+     signalée et ignorée ; une colonne attendue absente est signalée.
+   - Ventilation : les chiffres Mews sont hôteliers. Ils alimentent les données hôtelières (…_HOT, CA_MEWS_HOTELIER)
+     de toutes les résidences, et aussi les totaux (LN_VENDUES, LN_DISPONIBLES, CA_MEWS_TOTAL) quand le modèle de
+     suivi n'a pas d'autre activité (Tourisme, Étudiants). Une donnée que le modèle ne suit pas est ignorée.
+   - Lots hôteliers = capacité du mois / nombre de jours du mois (moyenne, 2 décimales).
+   - Contrôles (points d'attention) : aucune nuitée vendue, nuitées > capacité, CA hébergement > CA total,
+     résidence absente de l'onglet des réservations.
+   Même aperçu, même enregistrement et même historique que le modèle du catalogue.
+   ====================================================================================== */
+var MEWS_BI_COLONNES = [
+  /* [motif dans l'intitulé normalisé, codes alimentés, codes alimentés seulement si le modèle n'a qu'une activité hôtelière] */
+  { motif: /^total spaces$/, nom: "Capacité (Total spaces)", codes: ["LN_DISPO_HOT"], totaux: ["LN_DISPONIBLES"], lots: true },
+  { motif: /occupied$/, nom: "Nuitées vendues (Occupied)", codes: ["LN_VENDUES_HOT"], totaux: ["LN_VENDUES"] },
+  { motif: /classification name accommodation/, nom: "CA hébergement (Accommodation)", codes: ["CA_MEWS_HEB_HOT"], totaux: [] },
+  { motif: /classification name foodandbeverage/, nom: "CA restauration (FoodAndBeverage)", codes: ["CA_MEWS_FB"], totaux: [] },
+  { motif: /classification name wellness/, nom: "CA spa (Wellness)", codes: ["CA_MEWS_SPA"], totaux: [] },
+  { motif: /^total operating revenue( |$)(?!.*classification name (accommodation|foodandbeverage|wellness)\b)/, nom: "CA total (Total operating revenue)", codes: ["CA_MEWS_HOTELIER"], totaux: ["CA_MEWS_TOTAL"] },
+  { motif: /^guests present/, nom: "Clients présents (Guests present)", codes: ["NUITEES_CLIENTS"], totaux: [] },
+  { motif: /^nombre de reservation id|^count of reservation id/, nom: "Réservations (Reservation ID)", codes: ["NB_SEJOURS"], totaux: [] }
+];
+var MEWS_BI_HOTELIERS = ["TOURISME", "ETUDIANTS"];
+function estExportMewsBi(lignes) {
+  var c = lignes && lignes.classeur; if (!c) return false;
+  var info = Object.keys(c).some(function (n) { return normaliserEntete(n) === "export info"; });
+  return info && Object.keys(c).some(function (n) { var l = (c[n] || [])[0] || []; return normaliserEntete(l[0]) === "property name"; });
+}
+function colonneMewsBi(entete) {
+  var t = normaliserEntete(entete);
+  return MEWS_BI_COLONNES.find(function (c) { return c.motif.test(t); }) || null;
+}
+function codeMewsDe(nom) { var t = String(nom == null ? "" : nom).replace(/[\u00a0\u202f]/g, " ").trim(), m = /^(\S.*?)\s+-\s/.exec(t) || /^([^-]+?)\s*-/.exec(t); return (m ? m[1] : t).trim().toUpperCase(); }
+function joursDuMoisIso(mo) { var a = +mo.slice(0, 4), m = +mo.slice(5, 7); return new Date(Date.UTC(a, m, 0)).getUTCDate(); }
+function parCodeMews() {
+  var P = {}, mettre = function (k, d) { k = String(k || "").trim().toUpperCase(); if (k && d && residence(d) && !P[k]) P[k] = d; };
+  if (typeof SOC !== "undefined" && SOC) {
+    (SOC.res || []).forEach(function (b) { if (b.code_mews) mettre(b.code_mews, b.dossier_pennylane); });
+    (SOC.ids || []).forEach(function (i) { if (/mews/i.test(i.libelle || "")) mettre(i.code, socDossier(i.residence_id)); });
+  }
+  (D.residences_base || []).forEach(function (b) { if (b.code_mews) mettre(b.code_mews, b.dossier_pennylane); });
+  if (typeof SOC !== "undefined" && SOC) (SOC.ids || []).forEach(function (i) { mettre(i.code, socDossier(i.residence_id)); });
+  D.residences.forEach(function (r) { mettre(r.dossier, r.dossier); if (r.code) mettre(r.code, r.dossier); });
+  return P;
+}
+function validerExportMewsBi(lignes, p) {
+  var R = { consolide: true, mews: true, titre: "export du tableau de bord Mews", valeurs: [], statuts: [], erreurs: [], avertissements: [], ecartees: [], controles: [], nonRattachees: [], horsPerimetre: 0,
+    parRes: {}, nouvelles: 0, modifiees: 0, identiques: 0, groupes: [], manquantes: 0, ignorees: 0 };
+  var C = lignes.classeur, P = parCodeMews(), dans = {}, exist = {}, inconnues = {}, sansModele = {}, absentesCat = {};
+  p.dossiers.forEach(function (d) { dans[d] = 1; });
+  MESURES_IMP.forEach(function (x) { exist[x.dossier + "|" + x.mois + "|" + x.mesure] = x.valeur; });
+  var info = Object.keys(C).find(function (n) { return normaliserEntete(n) === "export info"; }), periode = null;
+  (C[info] || []).forEach(function (l) { if (l && normaliserEntete(l[0]) === "date range") periode = String(l[1] || "").trim(); });
+  var feuilles = Object.keys(C).filter(function (n) { var l = (C[n] || [])[0] || []; return normaliserEntete(l[0]) === "property name"; });
+  var trouvees = {}, valeursLues = {}, presentes = {}, vus = {};
+  feuilles.forEach(function (nom) {
+    var L = C[nom], tete = L[0], iMois = -1, cols = [];
+    tete.forEach(function (e, j) {
+      if (j === 0) return;
+      var t = normaliserEntete(e);
+      if (iMois < 0 && /month year$|^mois/.test(t)) { iMois = j; return; }
+      var c = colonneMewsBi(e);
+      if (!c) { if (t) R.avertissements.push({ ligne: 1, colonne: nom, motif: "colonne « " + String(e).slice(0, 80) + " » non reconnue : ignorée" }); return; }
+      if (trouvees[c.nom]) { R.erreurs.push({ ligne: 1, colonne: nom, motif: "colonne « " + c.nom + " » en double" }); return; }
+      trouvees[c.nom] = nom; cols.push({ i: j, c: c });
+    });
+    if (iMois < 0) { R.erreurs.push({ ligne: 1, colonne: nom, motif: "colonne du mois introuvable : la ligne du tableau Mews doit être « Business day item consumed time », regroupée par mois" }); return; }
+    for (var n = 1; n < L.length; n++) {
+      var l = L[n] || [], num = n + 1;
+      if (!l.some(function (v) { return v !== null && v !== undefined && String(v).trim() !== ""; })) continue;
+      var nomM = String(l[0] == null ? "" : l[0]).trim(), code = codeMewsDe(nomM), d = P[code], mo = normaliserMois(l[iMois]);
+      if (!nomM) continue;
+      if (!mo) { R.erreurs.push({ ligne: num, colonne: nom, motif: nomM + " : mois illisible" }); continue; }
+      if (!d) { if (!inconnues[code]) { inconnues[code] = nomM; R.nonRattachees.push({ code: code, nom: nomM }); } continue; }
+      if (!dans[d]) { R.horsPerimetre++; continue; }
+      var cle = nom + "|" + d + "|" + mo;
+      if (vus[cle]) { R.erreurs.push({ ligne: num, colonne: nom, motif: nomResidence(d) + ", " + moisLong(mo) + " : déjà fourni ligne " + vus[cle] }); continue; }
+      vus[cle] = num; (presentes[nom] = presentes[nom] || {})[d + "|" + mo] = 1;
+      var m0 = modeleDe(d);
+      if (!m0) { sansModele[d] = 1; continue; }
+      var pr = R.parRes[d] = R.parRes[d] || { mois: {}, nouvelles: 0, modifiees: 0, identiques: 0, ecartees: 0, manquantes: 0, statuts: {} };
+      pr.mois[mo] = 1;
+      var lu = valeursLues[d + "|" + mo] = valeursLues[d + "|" + mo] || { d: d, mois: mo, ligne: num };
+      cols.forEach(function (k) {
+        var v = l[k.i];
+        if (v === null || v === undefined || String(v).trim() === "") { pr.manquantes++; R.manquantes++; return; }
+        var x = typeof v === "number" ? v : +String(v).replace(/\s| | |€/g, "").replace(",", ".");
+        lu[k.c.nom] = x;
+        var codes = k.c.codes.concat(MEWS_BI_HOTELIERS.indexOf(m0) >= 0 ? k.c.totaux : []);
+        var ajouts = codes.map(function (cd) { return [cd, x]; });
+        if (k.c.lots && isFinite(x)) ajouts.push(["LOTS_HOT", Math.round(x / joursDuMoisIso(mo) * 100) / 100]);
+        ajouts.forEach(function (a) {
+          var el2 = elementCat(a[0]);
+          if (!el2 || el2.type !== "donnee" || !el2.actif) { absentesCat[a[0]] = k.c.nom; return; }
+          if (!suitModele(el2, m0)) { R.ignorees++; return; }
+          var ecarter = !isFinite(a[1]) ? "nombre illisible" : a[1] < 0 && el2.signe !== "signe" ? "valeur négative (donnée positive)" : null;
+          if (ecarter) { R.ecartees.push({ ligne: num, d: d, mois: mo, colonne: el2.libelle, valeur: v, motif: ecarter }); pr.ecartees++; return; }
+          if (el2.unite === "euro") a[1] = Math.round(a[1] * 100) / 100;
+          if (a[1] === 0) a[1] = 0; /* pas de -0 */
+          var ex = exist[d + "|" + mo + "|" + a[0]], e = ex === undefined ? "nouvelles" : Math.abs(ex - a[1]) > 1e-9 ? "modifiees" : "identiques";
+          R[e]++; pr[e]++;
+          if (e !== "identiques") R.valeurs.push({ dossier: d, mois: mo, mesure: a[0], valeur: a[1] });
+        });
+      });
+    }
+  });
+  if (!feuilles.length) R.erreurs.push({ ligne: "", colonne: "", motif: "aucune feuille avec « Property name » en première colonne" });
+  MEWS_BI_COLONNES.forEach(function (c) { if (!trouvees[c.nom]) R.avertissements.push({ ligne: "", colonne: "", motif: "colonne attendue absente : " + c.nom + " (voir la composition du tableau Mews)" }); });
+  Object.keys(absentesCat).forEach(function (cd) { R.avertissements.push({ ligne: "", colonne: absentesCat[cd], motif: "donnée " + cd + " absente ou désactivée dans le catalogue : non importée (créez-la dans Paramètres KPI pour l’importer)" }); });
+  Object.keys(sansModele).forEach(function (d) { R.avertissements.push({ ligne: "", colonne: "", motif: nomResidence(d) + " n’a pas de modèle de suivi : rien n’est importé pour elle (Paramètres KPI)" }); });
+  /* Contrôles de cohérence */
+  var fRes = feuilles.find(function (n) { return C[n][0].some(function (e) { var c = colonneMewsBi(e); return c && c.codes[0] === "NB_SEJOURS"; }); });
+  Object.keys(valeursLues).sort().forEach(function (k) {
+    var u = valeursLues[k], qui = nomResidence(u.d) + ", " + moisLong(u.mois) + " : ";
+    var cap = u["Capacité (Total spaces)"], nuit = u["Nuitées vendues (Occupied)"], heb = u["CA hébergement (Accommodation)"], tot = u["CA total (Total operating revenue)"];
+    if (cap > 0 && !(nuit > 0)) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "aucune nuitée vendue pour une capacité de " + nb(cap) + " (résidence fermée ou sortie de Mews ?)" });
+    if (cap > 0 && nuit > cap) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "nuitées vendues (" + nb(nuit) + ") supérieures à la capacité (" + nb(cap) + ")" });
+    if (isFinite(heb) && isFinite(tot) && heb > tot + 1) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "CA hébergement supérieur au CA total de " + eurC(Math.round((heb - tot) * 100)) });
+    if (fRes && cap > 0 && !(presentes[fRes] || {})[k]) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "absente de l’onglet des réservations" });
+  });
+  if (R.nonRattachees.length) R.avertissements.unshift({ ligne: "", colonne: "", motif: R.nonRattachees.length + " résidence(s) Mews sans correspondance dans le logiciel (code Mews à renseigner dans la fiche Société) : " +
+    R.nonRattachees.slice(0, 12).map(function (x) { return x.code; }).join(", ") + (R.nonRattachees.length > 12 ? "…" : "") });
+  if (periode) R.avertissements.unshift({ ligne: "", colonne: "Export info", motif: "période de l’export Mews : " + periode });
+  if (R.ignorees) R.avertissements.push({ ligne: "", colonne: "", motif: R.ignorees + " valeur(s) non suivie(s) par le modèle de la résidence : ignorées" });
+  if (R.ecartees.length) R.avertissements.push({ ligne: "", colonne: "", motif: R.ecartees.length + " valeur(s) écartée(s) : le reste est importé" });
+  if (!R.erreurs.length && !Object.keys(R.parRes).length)
+    R.erreurs.push({ ligne: "", colonne: "", motif: R.nonRattachees.length && !R.horsPerimetre ? "aucune résidence de l’export n’est rattachée : renseignez le code Mews (ACY, BDB…) dans la fiche Société" : "aucune ligne pour les résidences du périmètre « " + p.libelle + " »" });
+  return R;
+}
 function blocExportModele(p, admin) {
   if (!catDispo()) return '<div class="bloc"><div class="bloc-tete"><h2>Modèle Excel du catalogue</h2></div><p class="legende">Migration 012 non appliquée dans la base : voir <code>docs/lot20_mise_en_route.md</code>.</p></div>';
   var ms = fenetre(), debut = etat.modDebut || ms[0], fin = etat.modFin || ms[ms.length - 1], liste = MOIS.slice();
@@ -6207,7 +6342,7 @@ function blocExportModele(p, admin) {
     '<div class="aj-actions" style="flex-wrap:wrap;margin:0"><label>Du <select id="mod-debut">' + opts(debut) + '</select></label><label>au <select id="mod-fin">' + opts(fin) + "</select></label></div>" +
     '<button class="btn btn-principal" id="mod-export" style="margin-top:8px"' + (ctl.length ? " disabled" : "") + ">Exporter le modèle (" + (p.dossiers.length - sans.length) + " résidence(s))</button></div>" +
     '<div><b>2. Remplir</b><p class="legende">Une ligne par résidence et par mois. Cellule vide = non fournie (jamais zéro). Ne modifiez ni les deux premières lignes des feuilles, ni l’onglet « Lisez-moi ».</p></div>' +
-    '<div><b>3. Redéposer</b><p class="legende">' + (admin ? "Tout est vérifié avant d’enregistrer ; un aperçu s’affiche." : "Réservé aux administrateurs.") + "</p>" +
+    '<div><b>3. Redéposer</b><p class="legende">' + (admin ? "Tout est vérifié avant d’enregistrer ; un aperçu s’affiche. L’export Excel du tableau de bord Mews (« Test KPI - CDG ») se dépose tel quel : pas besoin de le recopier dans le modèle." : "Réservé aux administrateurs.") + "</p>" +
     (admin ? '<label class="btn btn-ligne" for="imp-fichier" style="cursor:pointer">Choisir le fichier…</label><input type="file" id="imp-fichier" accept=".xlsx" style="display:none">' : "") + "</div></div>";
   if (ctl.length) h += '<div class="connexion-etat" style="margin-top:12px"><span class="info-ronde" style="width:18px;height:18px">!</span><div><b>Export bloqué :</b> ' + esc(ctl.map(function (c) { return c.texte; }).join(" ; ")) + ". Corrigez dans Paramètres KPI.</div></div>";
   return h + "</div>";
@@ -6237,7 +6372,8 @@ PAGES.externes = function (p) {
   if (f) f.addEventListener("change", function () { var fi = this.files[0]; this.value = ""; if (!fi) return;
     lireFichierImport(fi).then(function (lignes) {
       etat.import = { nom: fi.name, lignes: lignes, R: estModeleKpi(lignes) ? validerModeleKpi(lignes, p)
-        : refusDepot("fichier non reconnu : déposez le modèle exporté depuis ce bloc (il contient un onglet « Lisez-moi »)") };
+        : estExportMewsBi(lignes) ? validerExportMewsBi(lignes, p) /* lot 45 */
+        : refusDepot("fichier non reconnu : déposez le modèle exporté depuis ce bloc (il contient un onglet « Lisez-moi ») ou l’export Excel du tableau de bord Mews (onglet « Export info »)") };
       majContenu(); })
       .catch(function (e) { etat.import = { nom: fi.name, R: refusDepot("fichier illisible : " + (e.message || e)) }; majContenu(); }); });
   if (el("imp-annuler")) el("imp-annuler").addEventListener("click", function () { etat.import = null; majContenu(); });

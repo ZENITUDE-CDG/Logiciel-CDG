@@ -6086,11 +6086,12 @@ function brancherCatalogue(p) {
   el("contenu").querySelectorAll("[data-cat-bas]").forEach(function (x) { x.onclick = function () { deplacerCat(x.dataset.catBas, 1).then(majContenu, ech); }; });
   if ((b = el("cat-annuler"))) b.onclick = function () { etat.catEdition = null; majContenu(); };
   if ((b = el("cat-ok"))) b.onclick = function () {
+    var bOk = this; /* lot 45 : bouton propre au gestionnaire (b est réaffecté plus bas, null si « Proposer » est absent) */
     var E = etat.catEdition, x = lireFormulaireCat(E), err = controlerElement(x, !E.code);
     if (err) { el("cat-erreur").textContent = err; return; }
-    b.disabled = true;
+    bOk.disabled = true;
     catSauver(x).then(function () { etat.catEdition = null; majContenu(); messageCat("« " + esc(x.libelle) + " » enregistré. Les tableaux de bord et le modèle Excel en tiennent compte.", "info"); })
-      .catch(function (e) { b.disabled = false; el("cat-erreur").textContent = messageErreur(e); });
+      .catch(function (e) { bOk.disabled = false; el("cat-erreur").textContent = messageErreur(e); });
   };
   if ((b = el("cat-supprimer"))) b.onclick = function () { var c = etat.catEdition.code;
     if (!confirm("Supprimer définitivement la donnée " + c + " ? (Impossible si des valeurs sont déjà importées : désactivez-la plutôt.)")) return;
@@ -6102,7 +6103,7 @@ function brancherCatalogue(p) {
     modeleSauver({ id: id, libelle: lib, ordre: (CAT_MODELES.length + 1) * 10, actif: true }).then(majContenu, ech); };
   if ((b = el("cat-proposer"))) b.onclick = function () {
     var l = p.dossiers.filter(function (d) { return !modeleDe(d) && modelePropose(d); }).map(function (d) { return { dossier: d, modele: modelePropose(d) }; });
-    b.disabled = true; resModelesSauver(l).then(function () { majContenu(); messageCat(l.length + " résidence(s) ont reçu leur modèle de suivi.", "info"); }, ech); };
+    this.disabled = true; resModelesSauver(l).then(function () { majContenu(); messageCat(l.length + " résidence(s) ont reçu leur modèle de suivi.", "info"); }, ech); };
   el("contenu").querySelectorAll("[data-res-modele]").forEach(function (s) { s.onchange = function () { resModelesSauver([{ dossier: s.dataset.resModele, modele: s.value || null }]).then(majContenu, ech); }; });
 }
 

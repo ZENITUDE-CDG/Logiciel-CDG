@@ -122,3 +122,25 @@ def test_export_mews_refus(site):
     assert any("en double" in e["motif"] for e in R["erreurs"])
     assert erreurs == []
     pg.close()
+
+
+def test_nouvelle_donnee_quand_toutes_les_residences_ont_un_modele(site):
+    """Correctif : « Enregistrer » ne faisait rien (TypeError) quand le bouton « Proposer les modèles » était absent."""
+    t = tables()
+    t["residence_modele"] = [{"dossier": d, "modele": "TOURISME"} for d in [f"DEMO-200{i}" for i in range(1, 9)] + ["PENNY-TEST"]]
+    pg, erreurs = demarrer(site, tables_en_plus=t)
+    pg.evaluate("choisir('GROUPE'); allerA('administrer', 'parametres')")
+    pg.wait_for_selector("#cat-nouv-don")
+    assert pg.query_selector("#cat-proposer") is None
+    pg.click("#cat-nouv-don")
+    pg.fill("#cat-code", "CA_MEWS_FB")
+    pg.fill("#cat-libelle", "CA restauration HT (F&B, fictif)")
+    pg.select_option("#cat-unite", "euro")
+    pg.select_option("#cat-signe", "signe")
+    pg.check("input[name='cat-modele'][value='TOURISME']")
+    pg.click("#cat-ok")
+    pg.wait_for_selector("#cat-form", state="detached")
+    x = pg.evaluate("tablesTest.kpi_catalogue.find(x => x.code === 'CA_MEWS_FB')")
+    assert x and x["type"] == "donnee" and x["signe"] == "signe" and x["unite"] == "euro"
+    assert erreurs == []
+    pg.close()

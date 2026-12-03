@@ -47,7 +47,12 @@ Tableau de bord privé, filtre de dates du tableau de bord : **Le mois dernier**
 `Number of guests by age category (by day of stay)` (compte aussi le jour du départ), `Person-nights …`.
 L'ordre des colonnes n'a pas d'importance : le logiciel les reconnaît par leur intitulé. Ne pas renommer les métriques.
 
-## 5. Points connus
+## 5. Correctif
+Paramètres KPI : « Enregistrer » ne faisait rien quand toutes les résidences du périmètre avaient déjà un modèle de
+suivi (erreur dans la console : « Cannot set properties of null »). Corrigé : nouvelle donnée, nouvel indicateur et
+modification s'enregistrent normalement.
+
+## 6. Points connus
 - **Taxe de séjour rattachée à la catégorie Hébergement** dans certaines résidences (17 € à Annecy, 394 € à Bordeaux
   Bègles en novembre 2026) : comptée dans le CA hébergement et le CA total. À corriger dans le paramétrage Mews
   (catégorie comptable Taxes), avec les comptables.

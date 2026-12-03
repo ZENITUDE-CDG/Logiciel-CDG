@@ -89,7 +89,7 @@ def test_regles_d_affectation_ebitda():
     assert f("61350010", L) == "LOC_AUT"                         # sans libellé : préfixe
     assert f("64110000", L, "SALAIRES MENAGE") == "MEN_SAL"
     assert f("70611000", L, "HEBERGEMENT - SENIOR") == "LG_SEN"
-    assert f("70611000", L) == "CT_SEJ"
+    assert f("70611000", L) == "LG_SEN"                          # lot 47 : 70611 = hébergement senior
     assert f("75800000", L) == "DIVERS" and f("79100000", L) == "TRANSF"
     assert f("74000000", L) == "H_SUBV" and f("69500000", L) == "H_IS"
     codes = [l[0] for l in L]

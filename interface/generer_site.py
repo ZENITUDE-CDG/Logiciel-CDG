@@ -88,15 +88,18 @@ LIGNES_EBITDA = [
     ("CT_SEJ", "Court séjour", ["7061", "706"], _P, 3),
     ("LG_SEJ", "Long séjour", ["7062"], _P, 3),
     ("LG_ETU", "Long séjour étudiant", ["70:ETUDIANT"], _P, 3),
-    ("LG_SEN", "Long séjour senior", ["7061:SENIOR", "7062:SENIOR", "7091", "=70630009"], _P, 3),
+    # Lot 47 (plan comptable Pennylane du groupe, décembre 2026) : l'hébergement senior est le compte 70611
+    # (« HEBERGEMENT - SENIOR ») et ses sous-comptes (70611001 « HEBERGEMENT CS - SENIOR »). Les autres comptes
+    # 706… « - SENIOR » sont des services aux seniors (conduite, ménage, frais de dossier, linge, SAP…) : CA divers.
+    ("LG_SEN", "Long séjour senior", ["70611", "70611:SENIOR", "7062:SENIOR", "7091", "=70630009"], _P, 3),
     ("CA_HEB", "CA hébergement", ("+", "CT_SEJ", "LG_SEJ", "LG_ETU", "LG_SEN"), _T, 2),
-    ("CA_PARK", "CA parking", ["7064", "70:PARKING", "70:GARAGE"], _P, 3),
+    ("CA_PARK", "CA parking", ["7064", "7064:SENIOR", "70:PARKING", "70:GARAGE"], _P, 3),
     ("CA_MEN", "CA ménages", ["70613"], _P, 3),
     ("CA_SPA", "CA SPA", ["70:SPA"], _P, 3),
     ("CA_INT", "CA internet", ["70:INTERNET", "70:WIFI"], _P, 3),
     ("CA_ELEC", "CA électricité", ["70:ELECTRICITE", "70:ELECTRIQ"], _P, 3),
     ("CA_SALLE", "CA location de salle et séminaire", ["7066", "70:SEMINAIRE", "70:LOCATION SALLE"], _P, 3),
-    ("CA_DIV", "CA divers", ["70", "70612", "7063", "7065", "7067", "7068", "707", "708", "=70740000", "=70613003",
+    ("CA_DIV", "CA divers", ["70", "70612", "7063", "7065", "7067", "7068", "707", "708", "=70740000", "=70613003", "706:SENIOR",
                              "70:NAVETTE"], _P, 3),
     ("CA_ANN", "CA annexes", ("+", "CA_PARK", "CA_MEN", "CA_SPA", "CA_INT", "CA_ELEC", "CA_SALLE", "CA_DIV"), _T, 2),
     ("CA_REST", "CA restauration", ["701", "7011", "7074", "70:RESTAU", "=70630010"], _P, 2),

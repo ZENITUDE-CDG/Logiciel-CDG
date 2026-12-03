@@ -508,7 +508,7 @@ Décision : `docs/decisions/0037-depot-export-mews-bi.md`. Mise en route et comp
   (même structure de résultat que `validerModeleKpi` : aperçu `rendreDepot`, enregistrement `brancherDepot`, historique
   `depots_kpi`). Colonnes reconnues par intitulé : `MEWS_BI_COLONNES` (ajouter une ligne pour une nouvelle colonne,
   jamais par position) ; totaux alimentés seulement pour `MEWS_BI_HOTELIERS` (Tourisme, Étudiants) ; `LOTS_HOT` =
-  capacité / jours. Rattachement : `codeMewsDe` (code avant « - »), `parCodeMews` (code Mews de la fiche, codes « Mews »,
+  capacité / jours. Rattachement : `codeMewsDe` (code avant « - » ; un nom réduit à un code, ex. `RES-TEST`, est gardé entier), `parCodeMews` (code Mews de la fiche, codes « Mews »,
   autres codes, dossier). Résidence inconnue = point d'attention, pas un refus.
 - Correctif Paramètres KPI : « Enregistrer » (`cat-ok`) et « Proposer » utilisaient la variable `b` partagée de
   `brancherCatalogue`, réaffectée ensuite (null quand toutes les résidences ont un modèle) : TypeError, rien ne

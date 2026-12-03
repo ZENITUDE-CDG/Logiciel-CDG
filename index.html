@@ -6236,7 +6236,10 @@ function colonneMewsBi(entete) {
   var t = normaliserEntete(entete);
   return MEWS_BI_COLONNES.find(function (c) { return c.motif.test(t); }) || null;
 }
-function codeMewsDe(nom) { var t = String(nom == null ? "" : nom).replace(/[\u00a0\u202f]/g, " ").trim(), m = /^(\S.*?)\s+-\s/.exec(t) || /^([^-]+?)\s*-/.exec(t); return (m ? m[1] : t).trim().toUpperCase(); }
+function codeMewsDe(nom) { /* « ACY - Comfort… » -> ACY ; « DNNZS- Quality… » -> DNNZS ; code seul (« RES-TEST ») gardé entier */
+  var t = String(nom == null ? "" : nom).replace(/[\u00a0\u202f]/g, " ").trim();
+  if (/^[A-Za-z0-9_-]+$/.test(t)) return t.toUpperCase();
+  var m = /^(\S.*?)\s+-\s/.exec(t) || /^([^-]+?)\s*-/.exec(t); return (m ? m[1] : t).trim().toUpperCase(); }
 function joursDuMoisIso(mo) { var a = +mo.slice(0, 4), m = +mo.slice(5, 7); return new Date(Date.UTC(a, m, 0)).getUTCDate(); }
 function parCodeMews() {
   var P = {}, mettre = function (k, d) { k = String(k || "").trim().toUpperCase(); if (k && d && residence(d) && !P[k]) P[k] = d; };

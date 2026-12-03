@@ -61,6 +61,7 @@ def test_export_mews_reconnu_et_ventile(site):
     assert pg.evaluate("estExportMewsBi(Object.assign([['Résidence (nom Mews)']], { classeur: { 'Données KPI': [['Résidence (nom Mews)', 'Mois']] } }))") is False
     assert pg.evaluate("codeMewsDe('DNNZS- Quality Aparthotel (fictif)')") == "DNNZS"
     assert pg.evaluate("codeMewsDe('BDA - Hôtel-Résidences - Ville (fictif)')") == "BDA"
+    assert pg.evaluate("codeMewsDe('RES-TEST')") == "RES-TEST" and pg.evaluate("codeMewsDe(' res-test ')") == "RES-TEST"
     R = pg.evaluate(f"validerExportMewsBi(L, perimetre('{gid}'))")
     assert R["erreurs"] == []
     v = {(x["dossier"], x["mesure"]): x["valeur"] for x in R["valeurs"]}

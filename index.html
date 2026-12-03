@@ -6207,26 +6207,60 @@ function validerModeleKpi(lignes, p) {
      Une résidence inconnue n'arrête pas le dépôt (l'export couvre tout le parc) : elle est listée.
    - Colonnes : reconnues par leur intitulé (MEWS_BI_COLONNES), jamais par leur position. Une colonne inconnue est
      signalée et ignorée ; une colonne attendue absente est signalée.
-   - Ventilation : les chiffres Mews sont hôteliers. Ils alimentent les données hôtelières (…_HOT, CA_MEWS_HOTELIER)
-     de toutes les résidences, et aussi les totaux (LN_VENDUES, LN_DISPONIBLES, CA_MEWS_TOTAL) quand le modèle de
-     suivi n'a pas d'autre activité (Tourisme, Étudiants). Une donnée que le modèle ne suit pas est ignorée.
-   - Lots hôteliers = capacité du mois / nombre de jours du mois (moyenne, 2 décimales).
+   - Ventilation (lot 46) : tout vient de Mews sauf le CA SAP (XIMI, modèle du catalogue). Les colonnes seniors du
+     tableau (« Capacity GLS », « Occupied in GLS », catégories comptables « … - SENIOR ») sont retranchées des
+     totaux pour obtenir l'hôtelier : capacité, nuitées, CA hébergement, restauration, CA hôtelier, clients présents
+     et réservations (catégories d'espace GLS). Une colonne
+     senior ou petit-déjeuner vide vaut 0 (résidence sans seniors ou sans petit-déjeuner). Une donnée que le modèle
+     de la résidence ne suit pas est ignorée.
+   - Lots = capacité du mois / nombre de jours du mois (moyenne, 2 décimales) ; lots seniors occupés = nuitées
+     seniors / jours.
    - Contrôles (points d'attention) : aucune nuitée vendue, nuitées > capacité, CA hébergement > CA total,
-     résidence absente de l'onglet des réservations.
+     seniors > total, résidence absente de l'onglet des réservations.
    Même aperçu, même enregistrement et même historique que le modèle du catalogue.
    ====================================================================================== */
 var MEWS_BI_COLONNES = [
-  /* [motif dans l'intitulé normalisé, codes alimentés, codes alimentés seulement si le modèle n'a qu'une activité hôtelière] */
-  { motif: /^total spaces$/, nom: "Capacité (Total spaces)", codes: ["LN_DISPO_HOT"], totaux: ["LN_DISPONIBLES"], lots: true },
-  { motif: /occupied$/, nom: "Nuitées vendues (Occupied)", codes: ["LN_VENDUES_HOT"], totaux: ["LN_VENDUES"] },
-  { motif: /classification name accommodation/, nom: "CA hébergement (Accommodation)", codes: ["CA_MEWS_HEB_HOT"], totaux: [] },
-  { motif: /classification name foodandbeverage/, nom: "CA restauration (FoodAndBeverage)", codes: ["CA_MEWS_FB"], totaux: [] },
-  { motif: /classification name wellness/, nom: "CA spa (Wellness)", codes: ["CA_MEWS_SPA"], totaux: [] },
-  { motif: /^total operating revenue( |$)(?!.*classification name (accommodation|foodandbeverage|wellness)\b)/, nom: "CA total (Total operating revenue)", codes: ["CA_MEWS_HOTELIER"], totaux: ["CA_MEWS_TOTAL"] },
-  { motif: /^guests present/, nom: "Clients présents (Guests present)", codes: ["NUITEES_CLIENTS"], totaux: [] },
-  { motif: /^nombre de reservation id|^count of reservation id/, nom: "Réservations (Reservation ID)", codes: ["NB_SEJOURS"], totaux: [] }
+  /* Ordre significatif : la première colonne dont le motif reconnaît l'intitulé normalisé l'emporte.
+     vide0 : cellule vide = 0 (colonnes seniors et petit-déjeuner, vides pour les résidences qui n'en ont pas). */
+  { id: "CAP", motif: /^total spaces$/, nom: "Capacité (Total spaces)" },
+  { id: "CAP_SEN", motif: /^capacity gls$/, nom: "Capacité seniors (Capacity GLS)", vide0: true },
+  { id: "OCC_SEN", motif: /^occupied in gls$/, nom: "Nuitées seniors (Occupied in GLS)", vide0: true },
+  { id: "OCC", motif: /occupied$/, nom: "Nuitées vendues (Occupied)" },
+  { id: "HEB", motif: /classification name accommodation/, nom: "CA hébergement (Accommodation)" },
+  { id: "FB", motif: /classification name foodandbeverage/, nom: "CA restauration (FoodAndBeverage)" },
+  { id: "SPA", motif: /classification name wellness/, nom: "CA spa (Wellness)" },
+  { id: "HEB_SEN", motif: /^ca hebergement seniors?\b|^total operating revenue .*hebergement.*senior/, nom: "CA hébergement seniors", vide0: true },
+  { id: "RESTO_SEN", motif: /^ca restauration seniors?\b|^total operating revenue .*restauration .*senior/, nom: "CA restauration seniors", vide0: true },
+  { id: "AUTRES_SEN", motif: /^ca autres seniors?\b|^total operating revenue .*(frais de dossier|honoraire|jeton laverie).*senior/, nom: "CA autres seniors", vide0: true },
+  { id: "PDJ_CA", motif: /^ca pdj\b|^total operating revenue .*petit dejeuner/, nom: "CA petit-déjeuner hôtelier", vide0: true },
+  { id: "PDJ_NB", motif: /^pdj servis\b|^product volume/, nom: "Petits-déjeuners servis", vide0: true },
+  { id: "TOT", motif: /^total operating revenue( |$)(?!.*(classification name (accommodation|foodandbeverage|wellness)\b|accounting category name))/, nom: "CA total (Total operating revenue)" },
+  { id: "CLI_SEN", motif: /^clients presents seniors?\b|^guests present.*\bgls\b/, nom: "Clients présents seniors", vide0: true },
+  { id: "CLI", motif: /^guests present/, nom: "Clients présents (Guests present)" },
+  { id: "RES_SEN", motif: /^reservations? seniors?\b|^(nombre de|count of) reservation id.*\bgls\b/, nom: "Réservations seniors", vide0: true },
+  { id: "RES", motif: /^nombre de reservation id|^count of reservation id/, nom: "Réservations (Reservation ID)" }
 ];
-var MEWS_BI_HOTELIERS = ["TOURISME", "ETUDIANTS"];
+var MEWS_BI_NOM = {}; MEWS_BI_COLONNES.forEach(function (c) { MEWS_BI_NOM[c.id] = c.nom; });
+function deriverMewsBi(u, jours) {
+  /* Valeurs lues (u, par identifiant de colonne) -> [code, valeur, colonne source]. Rien n'est produit sans sa colonne. */
+  var out = [], a = function (k) { return typeof u[k] === "number" && isFinite(u[k]); }, z = function (k) { return a(k) ? u[k] : 0; };
+  var r2 = function (x) { return Math.round(x * 100) / 100; }, mettre = function (cd, v, src) { out.push([cd, v, MEWS_BI_NOM[src]]); };
+  if (a("CAP")) { var h = u.CAP - z("CAP_SEN"); mettre("LN_DISPONIBLES", u.CAP, "CAP"); mettre("LN_DISPO_HOT", h, "CAP"); mettre("LOTS_HOT", r2(h / jours), "CAP"); }
+  if (a("CAP_SEN")) { mettre("LN_DISPO_SEN", u.CAP_SEN, "CAP_SEN"); mettre("LOTS_SEN", r2(u.CAP_SEN / jours), "CAP_SEN"); }
+  if (a("OCC")) { mettre("LN_VENDUES", u.OCC, "OCC"); mettre("LN_VENDUES_HOT", u.OCC - z("OCC_SEN"), "OCC"); }
+  if (a("OCC_SEN")) { mettre("NUITEES_SEN", u.OCC_SEN, "OCC_SEN"); mettre("LOTS_SEN_OCC", r2(u.OCC_SEN / jours), "OCC_SEN"); }
+  if (a("HEB")) mettre("CA_MEWS_HEB_HOT", u.HEB - z("HEB_SEN"), "HEB");
+  if (a("HEB_SEN")) mettre("CA_MEWS_HEB_SEN", u.HEB_SEN, "HEB_SEN");
+  if (a("RESTO_SEN")) mettre("CA_RESTO_SEN", u.RESTO_SEN, "RESTO_SEN");
+  if (a("FB")) { mettre("CA_MEWS_FB", u.FB - z("RESTO_SEN"), "FB"); if (a("PDJ_CA")) mettre("CA_MEWS_RESTO", u.FB - z("RESTO_SEN") - u.PDJ_CA, "FB"); }
+  if (a("PDJ_CA")) mettre("CA_MEWS_PDJ", u.PDJ_CA, "PDJ_CA");
+  if (a("PDJ_NB")) mettre("COUVERTS_PDJ", u.PDJ_NB, "PDJ_NB");
+  if (a("SPA")) mettre("CA_MEWS_SPA", u.SPA, "SPA");
+  if (a("TOT")) { mettre("CA_MEWS_TOTAL", u.TOT, "TOT"); mettre("CA_MEWS_HOTELIER", u.TOT - z("HEB_SEN") - z("RESTO_SEN") - z("AUTRES_SEN"), "TOT"); }
+  if (a("CLI")) mettre("NUITEES_CLIENTS", u.CLI - z("CLI_SEN"), "CLI");
+  if (a("RES")) mettre("NB_SEJOURS", u.RES - z("RES_SEN"), "RES");
+  return out;
+}
 function estExportMewsBi(lignes) {
   var c = lignes && lignes.classeur; if (!c) return false;
   var info = Object.keys(c).some(function (n) { return normaliserEntete(n) === "export info"; });
@@ -6292,36 +6326,44 @@ function validerExportMewsBi(lignes, p) {
       var lu = valeursLues[d + "|" + mo] = valeursLues[d + "|" + mo] || { d: d, mois: mo, ligne: num };
       cols.forEach(function (k) {
         var v = l[k.i];
-        if (v === null || v === undefined || String(v).trim() === "") { pr.manquantes++; R.manquantes++; return; }
+        if (v === null || v === undefined || String(v).trim() === "" || /^[-–—]$/.test(String(v).trim())) {
+          if (k.c.vide0) { lu[k.c.id] = 0; return; }
+          pr.manquantes++; R.manquantes++; return;
+        }
         var x = typeof v === "number" ? v : +String(v).replace(/\s| | |€/g, "").replace(",", ".");
-        lu[k.c.nom] = x;
-        var codes = k.c.codes.concat(MEWS_BI_HOTELIERS.indexOf(m0) >= 0 ? k.c.totaux : []);
-        var ajouts = codes.map(function (cd) { return [cd, x]; });
-        if (k.c.lots && isFinite(x)) ajouts.push(["LOTS_HOT", Math.round(x / joursDuMoisIso(mo) * 100) / 100]);
-        ajouts.forEach(function (a) {
-          var el2 = elementCat(a[0]);
-          if (!el2 || el2.type !== "donnee" || !el2.actif) { absentesCat[a[0]] = k.c.nom; return; }
-          if (!suitModele(el2, m0)) { R.ignorees++; return; }
-          var ecarter = !isFinite(a[1]) ? "nombre illisible" : a[1] < 0 && el2.signe !== "signe" ? "valeur négative (donnée positive)" : null;
-          if (ecarter) { R.ecartees.push({ ligne: num, d: d, mois: mo, colonne: el2.libelle, valeur: v, motif: ecarter }); pr.ecartees++; return; }
-          if (el2.unite === "euro") a[1] = Math.round(a[1] * 100) / 100;
-          if (a[1] === 0) a[1] = 0; /* pas de -0 */
-          var ex = exist[d + "|" + mo + "|" + a[0]], e = ex === undefined ? "nouvelles" : Math.abs(ex - a[1]) > 1e-9 ? "modifiees" : "identiques";
-          R[e]++; pr[e]++;
-          if (e !== "identiques") R.valeurs.push({ dossier: d, mois: mo, mesure: a[0], valeur: a[1] });
-        });
+        if (!isFinite(x)) { R.ecartees.push({ ligne: num, d: d, mois: mo, colonne: k.c.nom, valeur: v, motif: "nombre illisible" }); pr.ecartees++; return; }
+        lu[k.c.id] = x;
       });
     }
+  });
+  /* Ventilation : une seule fois par résidence et par mois, toutes feuilles lues (KPI + réservations). */
+  Object.keys(valeursLues).sort().forEach(function (k) {
+    var lu = valeursLues[k], d = lu.d, mo = lu.mois, num = lu.ligne, m0 = modeleDe(d), pr = R.parRes[d];
+    deriverMewsBi(lu, joursDuMoisIso(mo)).forEach(function (a) {
+      var el2 = elementCat(a[0]);
+      if (!el2 || el2.type !== "donnee" || !el2.actif) { absentesCat[a[0]] = a[2]; return; }
+      if (!suitModele(el2, m0)) { R.ignorees++; return; }
+      var ecarter = !isFinite(a[1]) ? "nombre illisible" : a[1] < 0 && el2.signe !== "signe" ? "valeur négative (donnée positive)" : null;
+      if (ecarter) { R.ecartees.push({ ligne: num, d: d, mois: mo, colonne: el2.libelle, valeur: Math.round(a[1] * 100) / 100, motif: ecarter }); pr.ecartees++; return; }
+      if (el2.unite === "euro") a[1] = Math.round(a[1] * 100) / 100;
+      if (a[1] === 0) a[1] = 0; /* pas de -0 */
+      var ex = exist[d + "|" + mo + "|" + a[0]], e = ex === undefined ? "nouvelles" : Math.abs(ex - a[1]) > 1e-9 ? "modifiees" : "identiques";
+      R[e]++; pr[e]++;
+      if (e !== "identiques") R.valeurs.push({ dossier: d, mois: mo, mesure: a[0], valeur: a[1] });
+    });
   });
   if (!feuilles.length) R.erreurs.push({ ligne: "", colonne: "", motif: "aucune feuille avec « Property name » en première colonne" });
   MEWS_BI_COLONNES.forEach(function (c) { if (!trouvees[c.nom]) R.avertissements.push({ ligne: "", colonne: "", motif: "colonne attendue absente : " + c.nom + " (voir la composition du tableau Mews)" }); });
   Object.keys(absentesCat).forEach(function (cd) { R.avertissements.push({ ligne: "", colonne: absentesCat[cd], motif: "donnée " + cd + " absente ou désactivée dans le catalogue : non importée (créez-la dans Paramètres KPI pour l’importer)" }); });
   Object.keys(sansModele).forEach(function (d) { R.avertissements.push({ ligne: "", colonne: "", motif: nomResidence(d) + " n’a pas de modèle de suivi : rien n’est importé pour elle (Paramètres KPI)" }); });
   /* Contrôles de cohérence */
-  var fRes = feuilles.find(function (n) { return C[n][0].some(function (e) { var c = colonneMewsBi(e); return c && c.codes[0] === "NB_SEJOURS"; }); });
+  var fRes = feuilles.find(function (n) { return C[n][0].some(function (e) { var c = colonneMewsBi(e); return c && c.id === "RES"; }); });
   Object.keys(valeursLues).sort().forEach(function (k) {
     var u = valeursLues[k], qui = nomResidence(u.d) + ", " + moisLong(u.mois) + " : ";
-    var cap = u["Capacité (Total spaces)"], nuit = u["Nuitées vendues (Occupied)"], heb = u["CA hébergement (Accommodation)"], tot = u["CA total (Total operating revenue)"];
+    var cap = u.CAP, nuit = u.OCC, heb = u.HEB, tot = u.TOT;
+    if (u.CAP_SEN > 0 && isFinite(cap) && u.CAP_SEN > cap) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "capacité seniors (" + nb(u.CAP_SEN) + ") supérieure à la capacité totale (" + nb(cap) + ")" });
+    if (u.OCC_SEN > 0 && u.OCC_SEN > (u.CAP_SEN || 0)) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "nuitées seniors (" + nb(u.OCC_SEN) + ") supérieures à la capacité seniors (" + nb(u.CAP_SEN || 0) + ")" });
+    if (u.HEB_SEN > 0 && isFinite(heb) && u.HEB_SEN > heb + 1) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "CA hébergement seniors supérieur au CA hébergement total" });
     if (cap > 0 && !(nuit > 0)) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "aucune nuitée vendue pour une capacité de " + nb(cap) + " (résidence fermée ou sortie de Mews ?)" });
     if (cap > 0 && nuit > cap) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "nuitées vendues (" + nb(nuit) + ") supérieures à la capacité (" + nb(cap) + ")" });
     if (isFinite(heb) && isFinite(tot) && heb > tot + 1) R.avertissements.push({ ligne: u.ligne, colonne: "", motif: qui + "CA hébergement supérieur au CA total de " + eurC(Math.round((heb - tot) * 100)) });

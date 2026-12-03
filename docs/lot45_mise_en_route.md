@@ -19,7 +19,7 @@ verte de « Tests et publication » dans **Actions**. Aucune migration Supabase.
 2. **⋯ > Exporter > Excel** (ou export programmé reçu par e-mail).
 3. Logiciel : choisir le groupe dans le ruban, **Données externes**, **Choisir le fichier…**, déposer l'export tel quel.
 4. Lire l'aperçu et les points d'attention, puis **Importer**.
-Les données hors Mews (CA SAP, seniors, PDJ séparé du restaurant) restent dans le modèle du catalogue, à déposer à part.
+Seul le CA SAP (XIMI) reste dans le modèle du catalogue, à déposer à part (seniors et petit-déjeuner : lot 46).
 
 ## 4. Composition du tableau Mews « Test KPI - CDG » (référence)
 Tableau de bord privé, filtre de dates du tableau de bord : **Le mois dernier**. Deux visualisations de type tableau.
@@ -45,7 +45,7 @@ Tableau de bord privé, filtre de dates du tableau de bord : **Le mois dernier**
 
 À ne pas utiliser : `Room nights …` et `Number of occupied rooms` (une unité par facture sur les longs séjours),
 `Number of guests by age category (by day of stay)` (compte aussi le jour du départ), `Person-nights …`.
-L'ordre des colonnes n'a pas d'importance : le logiciel les reconnaît par leur intitulé. Ne pas renommer les métriques.
+L’ordre des colonnes n’a pas d’importance : le logiciel les reconnaît par leur intitulé. Ne pas renommer les métriques. Métriques seniors et petit-déjeuner : `docs/lot46_mise_en_route.md`.
 
 ## 5. Correctif
 Paramètres KPI : « Enregistrer » ne faisait rien quand toutes les résidences du périmètre avaient déjà un modèle de

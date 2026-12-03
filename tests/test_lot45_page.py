@@ -71,8 +71,9 @@ def test_export_mews_reconnu_et_ventile(site):
     assert v[("DEMO-2001", "CA_MEWS_HEB_HOT")] == 60000.5 and v[("DEMO-2001", "CA_MEWS_HOTELIER")] == 70000.25 and v[("DEMO-2001", "CA_MEWS_TOTAL")] == 70000.25
     assert v[("DEMO-2001", "NUITEES_CLIENTS")] == 1200 and v[("DEMO-2001", "NB_SEJOURS")] == 310 and v[("DEMO-2001", "CA_MEWS_SPA")] == 0
     assert all(x["mois"] == "2026-11" for x in R["valeurs"])
-    # Seniors : seulement l'hôtelier, jamais les totaux ; le spa n'est pas suivi par ce modèle
-    assert ("DEMO-2003", "LN_VENDUES_HOT") in v and ("DEMO-2003", "LN_VENDUES") not in v and ("DEMO-2003", "CA_MEWS_TOTAL") not in v
+    # Seniors (lot 46 : tout vient de Mews) : totaux importés ; sans colonnes seniors, rien n'est retranché ;
+    # le spa n'est pas suivi par ce modèle
+    assert v[("DEMO-2003", "LN_VENDUES")] == 300 and v[("DEMO-2003", "CA_MEWS_TOTAL")] == 21000
     assert ("DEMO-2003", "CA_MEWS_SPA") not in v and R["ignorees"] > 0
     motifs = " | ".join(a["motif"] for a in R["avertissements"])
     assert "1 résidence(s) Mews sans correspondance" in motifs and "ZZZ" in motifs

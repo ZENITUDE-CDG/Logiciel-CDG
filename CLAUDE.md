@@ -55,7 +55,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (647 tests au lot 45, dont 105 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (650 tests au lot 46, dont 105 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -507,13 +507,26 @@ Décision : `docs/decisions/0037-depot-export-mews-bi.md`. Mise en route et comp
 - Données externes : `estExportMewsBi` (onglet « Export info » + feuille « Property name »), `validerExportMewsBi`
   (même structure de résultat que `validerModeleKpi` : aperçu `rendreDepot`, enregistrement `brancherDepot`, historique
   `depots_kpi`). Colonnes reconnues par intitulé : `MEWS_BI_COLONNES` (ajouter une ligne pour une nouvelle colonne,
-  jamais par position) ; totaux alimentés seulement pour `MEWS_BI_HOTELIERS` (Tourisme, Étudiants) ; `LOTS_HOT` =
+  jamais par position) ; ventilation : voir lot 46 ; `LOTS_HOT` =
   capacité / jours. Rattachement : `codeMewsDe` (code avant « - » ; un nom réduit à un code, ex. `RES-TEST`, est gardé entier), `parCodeMews` (code Mews de la fiche, codes « Mews »,
   autres codes, dossier). Résidence inconnue = point d'attention, pas un refus.
 - Correctif Paramètres KPI : « Enregistrer » (`cat-ok`) et « Proposer » utilisaient la variable `b` partagée de
   `brancherCatalogue`, réaffectée ensuite (null quand toutes les résidences ont un modèle) : TypeError, rien ne
   s'enregistrait. Règle : dans un gestionnaire, utiliser `this` ou une variable propre, jamais `b`.
 - Tests : `tests/test_lot45_page.py` (4, données fictives, dont le correctif).
-- Limites : `CA_MEWS_FB` à créer dans Paramètres KPI ; PDJ et restaurant non séparés ; taxe de séjour mal classée dans
-  Mews non isolable ; seniors et SAP hors Mews (modèle du catalogue).
+- Limites : `CA_MEWS_FB` à créer dans Paramètres KPI ; taxe de séjour mal classée dans Mews non isolable ; SAP hors
+  Mews (modèle du catalogue). Seniors et PDJ : voir lot 46.
+
+## Lot 46 - STATUT : réalisé (seniors et petit-déjeuner depuis l'export Mews)
+Décision : `docs/decisions/0038-seniors-et-pdj-depuis-mews.md`. Mise en route : `docs/lot46_mise_en_route.md`.
+- Tout vient de Mews sauf le CA SAP (XIMI). Seniors = catégories d'espace « GLS » (métriques `Capacity GLS`,
+  `Occupied in GLS`, clients et réservations filtrés sur les catégories d'espace GLS) et catégories comptables
+  « - SENIOR » ; PDJ = catégories « Petit-déjeuner… » (CA et `Product volume`). Neuf métriques renommées ajoutées
+  au tableau Mews « Test KPI - CDG ».
+- `MEWS_BI_COLONNES` : colonnes avec `id` (ordre significatif, `vide0` = cellule vide vaut 0) ; `deriverMewsBi`
+  calcule les données du catalogue une seule fois par résidence et par mois, après lecture de toutes les feuilles
+  (hôtelier = total − seniors). `MEWS_BI_HOTELIERS` supprimé : totaux importés pour tous les modèles.
+- Tests : `tests/test_lot46_page.py` (3, données fictives) ; `tests/test_lot45_page.py` adapté.
+- Limites : Téléassistance Senior classée en « autres seniors » (à confirmer) ; une nouvelle catégorie GLS ou
+  « - SENIOR » créée dans Mews doit être ajoutée aux filtres des métriques.
 

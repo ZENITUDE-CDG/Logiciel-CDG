@@ -55,7 +55,7 @@
 
 ## Commandes
 - Installation : `pip install -r requirements.txt`.
-- Tests : `python -m pytest` (652 tests au lot 47, dont 105 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
+- Tests : `python -m pytest` (655 tests au lot 48, dont 105 sur la base PostgreSQL, ignorés sans elle ; détail historique : 70 cas de configuration, 9 du lot 2, 9 du lot 3, 11 du lot 4, 7 du lot 5, 15 du lot 6, 5 du lot 7, 2 du lot 9, 110 du lot 11, 20 du lot 12, 39 du lot 13, 18 du lot 14, 21 du lot 15, 5 du lot 16, 5 du lot 17 ; les tests de page des lots 9, 11, 13 à 17 demandent Playwright et Chromium, sinon ils sont ignorés ; ceux des lots 12 à 15 sur la base demandent PostgreSQL (`ZENITUDE_ENV=test` et `DATABASE_URL`, migrations appliquées), sinon ils sont ignorés).
 - Tests et publication automatiques : `.github/workflows/tests-et-publication.yml`. À chaque dépôt, toute la suite tourne sur GitHub (onglet Actions) avec une base PostgreSQL temporaire créée depuis `migrations/` (aucun secret, Supabase jamais touché). Puis, sur main seulement et si les tests passent, `python interface/publier_supabase.py` publie les chiffres dans la base de test avec le secret GitHub `SUPABASE_SECRET_KEY` (décision 0007). Essai sans envoi : `python interface/publier_supabase.py --essai <dossier>`.
 - Installation de la base de test : `python scripts/assembler_installation.py` régénère `scripts/installation_supabase.sql` (remise à zéro + migrations + données de départ) ; un test vérifie qu'il est à jour.
 - Versions : `python -m zenitude.config versions <dossier> deposer|approuver|appliquer|revenir|publier|statut ...`.
@@ -537,5 +537,19 @@ Décision : `docs/decisions/0039-plan-comptable-ca-seniors.md`.
   libellé), 7062 « SENIOR », 7091, 70630009 ; les autres comptes 706… « - SENIOR » (services : conduite, ménage,
   frais de dossier, linge, SAP 7063…) passent en `CA_DIV` (règle `706:SENIOR`), le parking senior en `CA_PARK`.
   Avant : `7061:SENIOR` envoyait ces services dans l'hébergement senior.
-- Restauration seniors (70110004, 70130002/5/6) reste dans `CA_REST` : séparation à faire avec la vue Ajusté des KPI.
+- Lot 48 : services seniors en ligne `SRV_SEN` (annexes), restauration découpée `REST_HOT` / `REST_SEN`.
 - Tests : `tests/test_lot47.py` (2) ; `tests/test_lot15.py` adapté (70611 sans libellé = `LG_SEN`).
+
+## Lot 48 - STATUT : réalisé (une source par vue pour les indicateurs)
+Décision : `docs/decisions/0040-source-unique-des-indicateurs.md`. Migration : `migrations/027_lignes_ca_seniors.sql`.
+- CR de gestion : `SRV_SEN` « Services seniors » (7063, 706 « SENIOR ») dans `CA_ANN` ; `CA_REST` devient le total de
+  `REST_HOT` (701, 7011, 7074, « RESTAU ») et `REST_SEN` (701 « SENIOR », 70630010). Bloc budget « CA » et lignes de
+  budget déjà saisies mis à jour par la migration 027.
+- Indicateurs du catalogue : `valeurIndicateur(ind, ds, ms, aj)` ; vue Réel = données Mews ; vue Ajusté = montants
+  remplacés par le CR de gestion ajusté (`IND_AJUSTE`, `montantCompta`, cache `CPT_MOIS` vidé par `ajVider`),
+  volumes Mews. CA restaurant, PDJ et SAP restent Mews / modèle dans les deux vues.
+- KPI du moteur (Synthèse, Rapport, Comparaison…) : `resultatFen` prend la valeur de l'indicateur du catalogue
+  équivalent (`KPI_CAT` : TO-SEN→TO_RES, PRIX-MOYEN→PM, REVPAR, REVPAC, DMS, CAPTAGE-PDJ→CAPTAGE_PDJ) ; le détail du
+  calcul renvoie à celui du catalogue. Sans catalogue (migration 012 absente), formule du moteur inchangée.
+- « Indicateurs suivis » a désormais le choix de vue (retirée de `PAGES_SANS_VUE`) et affiche la source.
+- Tests : `tests/test_lot48_page.py` (2) ; `tests/test_lot47.py` adapté (3).

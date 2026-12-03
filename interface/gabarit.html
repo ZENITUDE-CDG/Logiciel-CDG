@@ -1170,7 +1170,7 @@ function ajCharger() {
       comptes: (x.comptes || []).filter(function (c) { return RE_COMPTE.test(c.numero || "") && c.libelle; }) };
   } catch (e) {}
 }
-function ajVider() { SOLDES = {}; RES_CACHE = {}; LISS = {}; EXPL_CACHE = {}; }
+function ajVider() { SOLDES = {}; RES_CACHE = {}; LISS = {}; EXPL_CACHE = {}; CPT_MOIS = {}; }
 function ajSauver() {
   ajVider();
   if (enLigne()) return;
@@ -1501,6 +1501,15 @@ function resultatFen(dossiers, mois, ajuste) {
     }
   };
   D.kpi.forEach(function (k) {
+    /* Lot 48 : un KPI qui a son équivalent dans le catalogue prend sa valeur (source unique : Mews en vue Réel,
+       comptabilité ajustée pour les montants en vue Ajusté). */
+    var ic = indCatDe(k.code, dossiers);
+    if (ic) {
+      var r = valeurIndicateur(ic, dossiers, mois, ajuste);
+      res[k.code] = r.nc ? { statut: "non calculable", valeur: null, affichage: "non calculable", motif: r.motif, catalogue: ic.code }
+        : { statut: "calculé", valeur: r.v, affichage: affichageKPI(r.v, k.unite), motif: null, catalogue: ic.code };
+      return;
+    }
     var v = ctx.kpi(k.code);
     res[k.code] = v && v.nc ? { statut: "non calculable", valeur: null, affichage: "non calculable", motif: v.motif }
       : { statut: "calculé", valeur: v, affichage: affichageKPI(v, k.unite), motif: null };
@@ -1626,7 +1635,7 @@ function libFenetre() {
   return f.length === 1 ? moisLong(f[0]) : a + " → " + b;
 }
 var PAGES_PERIODE = ["rapport_activite", "prompts", "so_remun", "so_productivite", "so_paie", "so_budget", "so_synthese", "so_effectifs", "so_absences", "so_controle", "cp_ca", "synthese", "suivi", "indicateurs", "provisions", "ecarts", "tr_position", "tr_banques", "tr_analyse", "tr_creances", "tr_dettes", "equilibre", "externes"];
-var PAGES_SANS_VUE = ["prompts", "so_remun", "so_productivite", "so_paie", "so_budget", "so_postes", "so_synthese", "so_effectifs", "so_absences", "so_controle", "so_import", "cp_ca", "suivi", "tr_position", "tr_banques", "tr_analyse", "tr_creances", "tr_dettes", "equilibre", "externes"];
+var PAGES_SANS_VUE = ["prompts", "so_remun", "so_productivite", "so_paie", "so_budget", "so_postes", "so_synthese", "so_effectifs", "so_absences", "so_controle", "so_import", "cp_ca", "tr_position", "tr_banques", "tr_analyse", "tr_creances", "tr_dettes", "equilibre", "externes"];
 function raccourcis(p) {
   var iD = idxMois(D.meta.dernier_mois_importe), an = String(D.meta.annee), n = MOIS.length;
   var r = [["Dernier mois importé", iD, iD + 1], ["12 derniers mois", Math.max(0, iD - 11), iD + 1]];
@@ -4733,6 +4742,8 @@ function feuillesArbre(n, out) {
   return out;
 }
 EXPLIQUER.kpi = function (s) {
+  var icx = indCatDe(s.k, s.d);
+  if (icx) return EXPLIQUER.ind({ c: icx.code, d: s.d, m: s.m, a: s.a });
   var k = D.kpi.find(function (x) { return x.code === s.k; }), r = resultatFen(s.d, s.m, s.a)[s.k];
   var R = { titre: k.nom, sous: libPerim(s.d) + ", " + libMois(s.m) + " (" + libVue(s.a) + ")", valeur: r.statut === "calculé" ? r.affichage : "non calculable",
     formule: k.formule + " : " + k.definition, partsTitre: "Éléments de la formule", parts: [],
@@ -5792,8 +5803,47 @@ function rubriquesCat(liste) { var r = []; liste.forEach(function (x) { if (r.in
    Résidences retenues : celles dont le modèle suit l'indicateur. Couples (résidence, mois) retenus : ceux où
    TOUTES les données du numérateur et du dénominateur sont présentes ; une absence n'est jamais un zéro. La
    couverture (couples retenus / couples attendus) est affichée quand elle est incomplète. */
-function valeurIndicateur(ind, dossiers, mois) {
-  var R = { num: 0, den: 0, retenus: 0, attendus: 0, parts: [], sansModele: 0 }, codes = ind.numerateur.concat(ind.denominateur || []);
+/* Lot 48 (décision 0040) : une seule source par vue.
+   Vue Réel : toutes les données des indicateurs viennent de Mews (Données externes).
+   Vue Ajusté : les montants en euros viennent du CR de gestion ajusté (comptabilité + provisions, lissages,
+   décalages), découpé tourisme / seniors (lot 47) ; les volumes (nuitées, capacité, clients, réservations, petits-
+   déjeuners) restent Mews. Une donnée sans équivalent comptable (CA restaurant ou petit-déjeuner séparés, CA SAP)
+   reste celle de Mews ou du modèle dans les deux vues. */
+var IND_AJUSTE = {
+  CA_MEWS_HEB_HOT: [[1, "CT_SEJ"], [1, "LG_SEJ"], [1, "LG_ETU"]],
+  CA_MEWS_HEB_SEN: [[1, "LG_SEN"]],
+  CA_RESTO_SEN: [[1, "REST_SEN"]],
+  CA_MEWS_FB: [[1, "REST_HOT"]],
+  CA_MEWS_SPA: [[1, "CA_SPA"]],
+  CA_MEWS_TOTAL: [[1, "CA"]],
+  CA_MEWS_HOTELIER: [[1, "CA"], [-1, "LG_SEN"], [-1, "REST_SEN"], [-1, "SRV_SEN"]]
+};
+var CPT_MOIS = {};
+function montantCompta(d, m, termes) {
+  /* Montant (euros) d'une combinaison de lignes du CR de gestion ajusté, pour une résidence et un mois ; undefined
+     si la comptabilité du mois n'est pas importée, NaN si un ajustement n'est pas calculable. */
+  if (!(COUV[d] || {})[m]) return undefined;
+  var cle = d + "|" + m;
+  if (!CPT_MOIS[cle]) CPT_MOIS[cle] = tableauJS(D.lignes_ebitda, [d], [m], true, ["TAUX_EBITDA", "EBITDA", "CA"]).mois[m] || {};
+  var L = CPT_MOIS[cle], t = 0;
+  for (var i = 0; i < termes.length; i++) { var v = L[termes[i][1]]; if (v === NC) return NaN; t += termes[i][0] * (v || 0); }
+  return Math.round(t) / 100;
+}
+var KPI_CAT = { "TO-SEN": "TO_RES", "PRIX-MOYEN": "PM", "REVPAR": "REVPAR", "REVPAC": "REVPAC", "DMS": "DMS", "CAPTAGE-PDJ": "CAPTAGE_PDJ" };
+function indCatDe(code, ds) {
+  try {
+    if (!KPI_CAT[code] || typeof CAT === "undefined" || !catDispo()) return null;
+    var ind = CAT.find(function (x) { return x.code === KPI_CAT[code] && x.type === "indicateur" && x.actif; });
+    return ind && ds.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(ind, m0); }) ? ind : null;
+  } catch (e) { return null; }
+}
+function sourceIndicateur(ind, aj) {
+  var cs = ind.numerateur.concat(ind.denominateur || []), compta = aj && cs.some(function (c) { return IND_AJUSTE[c]; });
+  return compta ? "Vue Ajusté : montants du CR de gestion ajusté (comptabilité, provisions, lissages), volumes Mews" : "Vue Réel : données Mews (Données externes)";
+}
+function valeurIndicateur(ind, dossiers, mois, aj) {
+  aj = aj === undefined ? ajuste() : !!aj;
+  var R = { num: 0, den: 0, retenus: 0, attendus: 0, parts: [], sansModele: 0, ajuste: aj }, codes = ind.numerateur.concat(ind.denominateur || []);
   dossiers.forEach(function (d) {
     var m0 = modeleDe(d);
     if (!m0) { R.sansModele++; return; }
@@ -5801,7 +5851,7 @@ function valeurIndicateur(ind, dossiers, mois) {
     mois.forEach(function (m) {
       R.attendus++;
       var e = (EXPL[d] || {})[m] || {}, vals = {};
-      if (codes.some(function (c) { var v = e[c]; vals[c] = v; return v === undefined || v === null || isNaN(v); })) return;
+      if (codes.some(function (c) { var v = aj && IND_AJUSTE[c] ? montantCompta(d, m, IND_AJUSTE[c]) : e[c]; vals[c] = v; return v === undefined || v === null || isNaN(v); })) return;
       var n = ind.numerateur.reduce(function (s, c) { return s + vals[c]; }, 0), q = (ind.denominateur || []).reduce(function (s, c) { return s + vals[c]; }, 0);
       R.num += n; R.den += q; R.retenus++; R.parts.push({ d: d, m: m, num: n, den: q });
     });
@@ -5839,11 +5889,12 @@ function celluleInd(ind, ds, ms) {
     formatUnite(r.v, ind.unite) + (partiel ? "<sup>*</sup>" : "") + "</td>", r: r };
 }
 EXPLIQUER.ind = function (s) {
-  var ind = elementCat(s.c), r = valeurIndicateur(ind, s.d, s.m), lib = function (cs) { return cs.map(function (c) { var x = elementCat(c); return x ? x.libelle : c; }).join(" + "); };
+  var ind = elementCat(s.c), r = valeurIndicateur(ind, s.d, s.m, s.a), lib = function (cs) { return cs.map(function (c) { var x = elementCat(c); return x ? x.libelle : c; }).join(" + "); };
   var R = { titre: ind.libelle, sous: libPerim(s.d) + ", " + libMois(s.m), valeur: r.nc ? "non calculable" : formatUnite(r.v, ind.unite),
     formule: (+ind.facteur !== 1 ? ind.facteur + " × " : "") + "somme(" + lib(ind.numerateur) + ")" + ((ind.denominateur || []).length ? " ÷ somme(" + lib(ind.denominateur) + ")" : ""),
     partsTitre: "Résidences et mois retenus", parts: [], notes: ["Indicateur du catalogue (Paramètres KPI). Sommes faites d’abord sur les résidences et les mois, puis le rapport : jamais une moyenne de ratios. Un mois n’est retenu que si toutes ses données sont présentes."] };
   if (r.nc) R.notes.unshift(r.motif);
+  R.notes.unshift(sourceIndicateur(ind, r.ajuste) + ".");
   if (r.retenus < r.attendus) R.notes.push("Couverture : " + r.retenus + " résidence-mois sur " + r.attendus + " (les autres manquent d’au moins une donnée).");
   if (r.sansModele) R.notes.push(r.sansModele + " résidence(s) sans modèle de suivi, non comptée(s).");
   R.parts.push({ lib: "Total numérateur", val: valNum(r.num) });
@@ -5855,7 +5906,7 @@ EXPLIQUER.ind = function (s) {
 /* ---------- Tableau de bord « Indicateurs suivis » ---------- */
 PAGES.suivi = function (p) {
   var ms = fenetre(), msN1 = ms.map(function (m) { return (+m.slice(0, 4) - 1) + m.slice(4); });
-  var h = enTete("Indicateurs suivis", p, "Indicateurs et données du catalogue (Paramètres KPI)") + bandeauSansModele(p);
+  var h = enTete("Indicateurs suivis", p, "Indicateurs et données du catalogue (Paramètres KPI). " + (ajuste() ? "Vue Ajusté : montants de la comptabilité ajustée, volumes Mews." : "Vue Réel : données Mews.")) + bandeauSansModele(p);
   if (!catDispo()) { el("contenu").innerHTML = h + '<div class="bloc vide-etat"><h2>Catalogue indisponible</h2><p>Migration 012 non appliquée : voir docs/lot20_mise_en_route.md.</p></div>'; return; }
   var inds = CAT.filter(function (x) { return x.type === "indicateur" && x.actif && p.dossiers.some(function (d) { var m0 = modeleDe(d); return m0 && suitModele(x, m0); }); });
   var tete = "<th>Indicateur</th>" + ms.map(function (m) { return '<th class="num">' + moisCourt(m) + "</th>"; }).join("") + '<th class="num">Période</th><th class="num">N-1</th><th class="num">Évol.</th><th class="num">Seuil</th>';
@@ -8104,7 +8155,7 @@ var AN_RATIOS = [
 ];
 var AN_RAPPROCHEMENTS = [
   ["CA", "CA total comptable / CA total Mews", ["CA"], ["CA_MEWS_TOTAL"]],
-  ["CA_REST", "CA restauration comptable / CA restaurant et petit-déjeuner Mews", ["CA_REST"], ["CA_MEWS_RESTO", "CA_MEWS_PDJ"]]
+  ["CA_REST", "CA restauration hôtelière comptable / CA restaurant et petit-déjeuner Mews", ["REST_HOT"], ["CA_MEWS_RESTO", "CA_MEWS_PDJ"]]
 ];
 var AN_BASES = { ca: ["En % du chiffre d’affaires", ["lig", ["CA"]]], nuitee: ["Par nuitée vendue", ["mes", ["LN_VENDUES"]]], capacite: ["Par logement-nuit disponible", ["mes", ["LN_DISPONIBLES"]]] };
 var AN_STATUTS = { a_analyser: ["À analyser", "att"], explique: ["Expliqué", "ok"], a_corriger: ["À corriger", "ko"], corrige: ["Corrigé", "ok"] };
@@ -9960,7 +10011,7 @@ var BU_HSTAT = { travail: ["Travail", "att"], validee: ["Validée", "ok"], propo
 var BU_ARB = { demande: ["Demande", "att"], accepte: ["Acceptée", "ok"], refuse: ["Refusée", "ko"], sans_suite: ["Sans suite", "ko"] };
 var BU_BLOCS_DEFAUT = [
   { code: "ACTIVITE", libelle: "Activité (unités, occupation, prix moyen)", lignes: [], roles: ["rm"], obligatoire: true, automatique: false, ordre: 10 },
-  { code: "CA", libelle: "Chiffre d’affaires", lignes: ["CT_SEJ", "LG_SEJ", "LG_ETU", "LG_SEN", "CA_PARK", "CA_MEN", "CA_SPA", "CA_INT", "CA_ELEC", "CA_SALLE", "CA_DIV", "CA_REST"], roles: ["rm"], obligatoire: true, automatique: false, ordre: 20 },
+  { code: "CA", libelle: "Chiffre d’affaires", lignes: ["CT_SEJ", "LG_SEJ", "LG_ETU", "LG_SEN", "CA_PARK", "CA_MEN", "CA_SPA", "CA_INT", "CA_ELEC", "CA_SALLE", "CA_DIV", "SRV_SEN", "REST_HOT", "REST_SEN"], roles: ["rm"], obligatoire: true, automatique: false, ordre: 20 },
   { code: "CV", libelle: "Charges variables", lignes: ["COMM", "MEN_ST", "BLANCH", "PROD_ENT", "PROD_ACC", "EAU", "ELEC", "GAZ", "ACH_REST"], roles: ["ds"], obligatoire: false, automatique: false, ordre: 30 },
   { code: "PERSONNEL", libelle: "Masse salariale", lignes: ["MEN_SAL", "MEN_CS", "MEN_CP", "MEN_PRI", "MEN_INT", "SAL_HB", "CS_HB", "CP_HB", "PRI_HB", "INT_HB", "REST_SAL", "REST_CS", "REST_CP", "REST_PRI", "REST_INT"], roles: ["rh"], obligatoire: true, automatique: false, ordre: 40 },
   { code: "CF", libelle: "Charges d’exploitation fixes", lignes: ["MISSION", "VOYAGE", "PETITES", "FOURN_ADM", "LOC_POUB", "LOC_TV", "LOC_INFO", "LOC_VEH", "LOC_AUT", "ENTRET", "MAINT", "MAINT_INFO", "GARD", "POSTE", "ASSUR", "HONO", "BANQUE", "CH_LOC", "TEOM", "PUB", "TAXES", "DIVERS", "TRANSF"], roles: ["ds"], obligatoire: true, automatique: false, ordre: 50 },

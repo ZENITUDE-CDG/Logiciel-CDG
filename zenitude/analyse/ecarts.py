@@ -95,7 +95,7 @@ RATIOS = [
 # Rapprochements CA comptable / CA Mews : (code objet, libellé, lignes comptables, données Mews)
 RAPPROCHEMENTS = [
     ("CA", "CA total comptable / CA total Mews", ["CA"], ["CA_MEWS_TOTAL"]),
-    ("CA_REST", "CA restauration comptable / CA restaurant et petit-déjeuner Mews", ["CA_REST"], ["CA_MEWS_RESTO", "CA_MEWS_PDJ"]),
+    ("CA_REST", "CA restauration hôtelière comptable / CA restaurant et petit-déjeuner Mews", ["REST_HOT"], ["CA_MEWS_RESTO", "CA_MEWS_PDJ"]),
 ]
 BASES_BENCH = {
     "ca": ("En % du chiffre d’affaires", ("lig", ["CA"])),
